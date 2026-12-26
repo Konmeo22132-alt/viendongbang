@@ -104,32 +104,50 @@ func blast(at:Vector3,r:float,dmg:float)->void:
 		var d:float=p.p.distance_to(at); if p.hp>0 and d<r+1.2: hurt_prop(p,dmg*clampf(1.2-d/(r+1.2),0,1),at)
 	for i in trees.size():
 		var t=trees[i]; if t.fall==0 and t.p.distance_to(at)<r*.75 and dmg>40 and t.k<8: t.dir=((t.p-at)*Vector3(1,0,1)).normalized(); t.dir.y=.05; t.fall=.01; falling.append(i); if t.b.is_valid(): PhysicsServer3D.free_rid(t.b); bodies.erase(t.b); t.b=RID(); set_h(t.p,0.0)
-func collapse(b:Building)->void:
-	if b.collapsed: return
-	b.show_floor(99); b.collapsed=true; b.phys(); fx.sound("collapse",b.center(),6); fx.shake=1.2; sim.crushed(b); var r:=b.rect(); var tw:=create_tween().set_parallel(true); var T:=1.1+b.fl*.35
-	for f in b.nodes.size(): tw.tween_property(b.nodes[f],"position:y",-f*b.H-(.5 if f<b.fl else 1.2),T*(.45+.55*f/b.fl)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	for f in b.fl:
-		get_tree().create_timer(f*.3).timeout.connect(func():
-			for i in 9+b.nx: var q:=Vector3(randf_range(r.position.x,r.end.x),randf_range(.5,3+(b.fl-f)*1.4),randf_range(r.position.y,r.end.y)); var o:Vector3=(q-b.center()); o.y=0; fx.puff(q+o.normalized()*2,randf_range(9,16),Color(.66,.62,.57,.85),randf_range(5,9),o.normalized()*randf_range(1.5,4)+Vector3(0,.7,0))
-			fx.debris(b.center()+Vector3(0,(b.fl-f)*2.2,0),Vector3.ZERO,60,b.tint*Color(.7,.68,.64),.5,8))
+func collapse(b:Building)->void: # ca toa nha do day chuyen
+	for k in b.ns: if b.top[k]>0: get_tree().create_timer(k*.32,false).timeout.connect(fall.bind(b,k,0))
+func fall(b:Building,k:int,f:int)->void: # doan k do tu tang f tro len
+	if f>=b.top[k]: return
+	var t:=b.top[k]; var r:=b.srect(k); var c:=Vector3(r.get_center().x,0,r.get_center().y); var T:=1.0+(t-f)*.32; var tw:=create_tween().set_parallel(true); var gs:=[]
+	b.show_floor(99)
+	for q in range(f,t+1):
+		var n:=MeshInstance3D.new(); n.mesh=b.ghost(k,q); add_child(n); gs.append(n); var u:=float(q-f+1)/(t-f+1)
+		tw.tween_property(n,"position",Vector3(randf_range(-.8,.8),-(q-f)*b.H-(1.0 if f==0 else b.H*.8),randf_range(-.8,.8)),T*(.45+.55*u)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); tw.tween_property(n,"rotation",Vector3(randf_range(-.07,.07),0,randf_range(-.07,.07)),T*(.45+.55*u)).set_ease(Tween.EASE_IN)
+	b.top[k]=f; if b.top.max()==0: b.collapsed=true
+	b.fix_stairs(); for q in b.fl+1: b.build(q)
+	b.phys(); b.dirty.clear(); fx.sound("collapse",c,6 if t-f>1 else 0); fx.shake=minf(1.5,fx.shake+.25+.15*(t-f)); sim.crushed(b,r,f)
+	for q in range(f,t):
+		get_tree().create_timer((q-f)*.26,false).timeout.connect(func():
+			for i in 5+int(r.size.length()*.35): var p:=Vector3(randf_range(r.position.x,r.end.x),randf_range(.5,3+(t-q)*1.4)+f*b.H*.6,randf_range(r.position.y,r.end.y)); var o:Vector3=p-c; o.y=0; fx.puff(p+o.normalized()*2,randf_range(7,13),Color(.66,.62,.57,.85),randf_range(4,8),o.normalized()*randf_range(1.5,4)+Vector3(0,.7,0))
+			fx.debris(c+Vector3(0,(t-q)*2.0+f*b.H*.5,0),Vector3.ZERO,34,b.tint*Color(.7,.68,.64),.5,8))
 	tw.chain().tween_callback(func():
-		for n in b.nodes: n.queue_free()
-		var m:=MB.new(); var A:=r.get_area(); var c:=b.center(); var hh:=.5+b.fl*.35
-		for i in int(A*.42):
-			var q:=Vector3(randf_range(r.position.x-1,r.end.x+1),0,randf_range(r.position.y-1,r.end.y+1)); var e:=1-maxf(absf(q.x-c.x)/r.size.x,absf(q.z-c.z)/r.size.y)*1.7; q.y=maxf(.05,e*hh*randf_range(.4,1.1)); var sl:=randf()<.35
-			m.box(q,Vector3(randf_range(1.2,2.8),.2,randf_range(1,2)) if sl else Vector3(randf_range(.3,1),randf_range(.2,.7),randf_range(.3,1)),(b.tint*Color(.8,.78,.74) if randf()<.6 else Color(.36,.31,.27)).darkened(randf()*.35)*Color(1,1,1,0),b.lay if sl else (5 if randf()<.25 else 7),63,Basis(Vector3(randf()-.5,.3,randf()-.5).normalized(),randf_range(-.7,.7)))
-		for s in 4: for i in b.cnt(s):
-			if randf()<.45: var hg:=randf_range(.7,2.3); var p:=b.pt(s,(i+.5)*3,hg*.5,.15); m.box(p,(Vector3(.3,hg,randf_range(1,2.9)) if s<2 else Vector3(randf_range(1,2.9),hg,.3)),b.tint.darkened(.3)*Color(1,1,1,0),b.lay)
-		var n:=MeshInstance3D.new(); n.mesh=m.mesh(); add_child(n)
-		for i in int(A/9): var q:=Vector3(randf_range(r.position.x,r.end.x),0,randf_range(r.position.y,r.end.y)); ground.crater(q,2.2,.8)
-		var x:=r.position.x+.3
-		while x<r.end.x:
-			var z:=r.position.y+.3
-			while z<r.end.y: 
-				var lo:=randf()<.13; set_h(Vector3(x,0,z),.9 if lo else 0.0); if lo: solid(Vector3(x,.4,z),Vector3(.6,.8,.6),0,null)
-				z+=.6
-			x+=.6
-		nav_dirty=true)
+		for n in gs: n.queue_free()
+		if f==0: rubble(b,k)
+		else: spill(b,k))
+	for j in [k-1,k+1]: # keo do doan ben canh neu no cung da yeu
+		if j>=0 and j<b.ns and b.top[j]>f and b.weak(j,f)>(.2 if f==0 else .3): get_tree().create_timer(.7,false).timeout.connect(fall.bind(b,j,f))
+func _rub(m:MB,g:RandomNumberGenerator,q:Vector3,b:Building)->void:
+	var big:=g.randf()<.35; m.box(q,Vector3(g.randf_range(1.2,2.8),.2,g.randf_range(1,2)) if big else Vector3(g.randf_range(.3,1),g.randf_range(.2,.7),g.randf_range(.3,1)),(b.tint*Color(.8,.78,.74) if g.randf()<.6 else Color(.36,.31,.27)).darkened(g.randf()*.35)*Color(1,1,1,0),b.lay if big else (5 if g.randf()<.25 else 7),63,Basis(Vector3(g.randf()-.5,.3,g.randf()-.5).normalized(),g.randf_range(-.7,.7)))
+func spill(b:Building,k:int)->void: # gach do ra chan tuong khi chi gay tang tren
+	var g:=RandomNumberGenerator.new(); g.seed=b.id*100+k; var r:=b.srect(k); var m:=MB.new()
+	for i in int(r.size.length()*2.2): var s:=(2 if g.randf()<.5 else 3) if b.ax==0 else (0 if g.randf()<.5 else 1); var u:=g.randf_range(b.sa(k),b.sb(k)); _rub(m,g,b.pt(s,u,g.randf_range(.1,.5),-g.randf_range(.3,2.8)),b)
+	var n:=MeshInstance3D.new(); n.mesh=m.mesh(); add_child(n)
+func rubble(b:Building,k:int)->void:
+	var g:=RandomNumberGenerator.new(); g.seed=b.id*100+k; var r:=b.srect(k); var m:=MB.new(); var c:=r.get_center(); var hh:=.5+b.fl*.35
+	for i in int(r.get_area()*.42):
+		var q:=Vector3(g.randf_range(r.position.x-1,r.end.x+1),0,g.randf_range(r.position.y-1,r.end.y+1)); var e:=1-maxf(absf(q.x-c.x)/r.size.x,absf(q.z-c.y)/r.size.y)*1.5; q.y=maxf(.05,e*hh*g.randf_range(.4,1.1)); _rub(m,g,q,b)
+	for s in 4: for i in b.cnt(s):
+		if b.sec(s,i)==k and g.randf()<.45: var hg:=g.randf_range(.7,2.3); m.box(b.pt(s,(i+.5)*3,hg*.5,.15),(Vector3(.3,hg,g.randf_range(1,2.9)) if s<2 else Vector3(g.randf_range(1,2.9),hg,.3)),b.tint.darkened(.3)*Color(1,1,1,0),b.lay)
+	var n:=MeshInstance3D.new(); n.mesh=m.mesh(); add_child(n)
+	for i in int(r.get_area()/9): ground.crater(Vector3(g.randf_range(r.position.x,r.end.x),0,g.randf_range(r.position.y,r.end.y)),2.2,.8)
+	var x:=r.position.x+.3
+	while x<r.end.x:
+		var z:=r.position.y+.3
+		while z<r.end.y:
+			var lo:=g.randf()<.13; set_h(Vector3(x,0,z),.9 if lo else 0.0); if lo: solid(Vector3(x,.4,z),Vector3(.6,.8,.6),0,null)
+			z+=.6
+		x+=.6
+	b.nav(); nav_dirty=true
 func vnav()->void: # luoi xe 1.5 m
 	nav_dirty=false
 	for y in 128: for x in 128:
@@ -168,7 +186,7 @@ func vpath(a:Vector3,b:Vector3)->PackedVector3Array:
 		pr=d
 	return out
 func bld_at(p:Vector3)->Building:
-	for b in blds: if not b.collapsed and b.rect().has_point(Vector2(p.x,p.z)): return b
+	for b in blds: if not b.collapsed and b.rect().has_point(Vector2(p.x,p.z)) and b.top_at(p)>0: return b
 	return null
 var _n:=0
 func _process(d:float)->void:

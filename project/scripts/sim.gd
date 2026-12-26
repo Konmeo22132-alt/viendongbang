@@ -144,7 +144,7 @@ func windows(b:Building,f:int,face:Vector3)->Array:
 	var a:=[]
 	for s in 4:
 		for i in b.cnt(s):
-			if b.pan[b.key(f,s,i)][0] in [1,3,9]: 
+			if f<b.top[b.sec(s,i)] and b.pan[b.key(f,s,i)][0] in [1,3,9]: 
 				for o in ([1.5] if not b.gable else [1.2,1.9]): var p:=b.pt(s,i*3+o,f*b.H,.85); a.append([b.out(s).dot(face)*-14.0,p,b.out(s)])
 	return a
 func cover_spots(c:Vector3,r:float,face:Vector3)->Array:
@@ -172,7 +172,7 @@ func order_move(sel:Array,p:Vector3,attack:=false,floor_:=-1,face:=Vector3.ZERO)
 func assign(s:Squad,floor_:=-1)->void:
 	var b:=town.bld_at(s.dest); var al:=s.alive(); var c:Array; var f:=0
 	if b:
-		f=clampi(floor_,0,b.fl-1) if floor_>=0 else 0; c=windows(b,f,s.face); for q in c: q[0]+=q[1].distance_to(Vector3(s.dest.x,f*b.H,s.dest.z))*.8
+		f=clampi(floor_,0,maxi(0,b.top.max()-1)) if floor_>=0 else 0; c=windows(b,f,s.face); for q in c: q[0]+=q[1].distance_to(Vector3(s.dest.x,f*b.H,s.dest.z))*.8
 		c.sort_custom(func(m,n): return m[0]<n[0])
 	else: c=cover_spots(s.dest,7.0,s.face)
 	for u in al: free_slot(u)
@@ -192,7 +192,7 @@ func go(u:Unit,p:Vector3,b=null,f:=0)->void: # ghep duong di co cau thang
 	if b and f>0: u.path.append_array(town.path(a,b.stairs)); u.path.append(b.stairs); u.path.append(b.stairs+Vector3(0,f*b.H,0)); _cor(u,b.stairs+Vector3(0,f*b.H,0),p,f*b.H)
 	else: u.path.append_array(town.path(a,p)); if b: u.path.append(p)
 func _cor(u:Unit,a:Vector3,p:Vector3,y:float)->void:
-	var z:float=(u.slot[3].center().z if u.slot and u.slot[3] else (u.bld.center().z if u.bld else a.z))-.3
+	var z:float=u.slot[3].corr(a) if u.slot and u.slot[3] else (u.bld.corr(a) if u.bld else a.z)
 	if absf(a.x-p.x)>2: u.path.append(Vector3(a.x,y,z)); u.path.append(Vector3(p.x,y,z))
 	u.path.append(p)
 # ---------- linh suy nghi
@@ -252,11 +252,13 @@ func _aid(u:Unit)->void:
 func assign_one(u:Unit)->void:
 	if u.slot: go(u,u.slot[0],u.slot[3],u.slot[4]); return
 	for q in cover_spots(u.sq.dest,8,threat(u.team,u.sq.dest)): if not taken.has(q[3]): take(u,q[3],q[1],q[2]); go(u,q[1]); return
-func crushed(b:Building)->void:
-	for u in units: if u.bld==b and u.st!=Unit.DEAD:
+func crushed(b:Building,r:=Rect2(),f:=0)->void:
+	if r.size==Vector2.ZERO: r=b.rect()
+	for u in units: if u.slot and u.slot[3]==b and u.slot[4]>=f and r.has_point(Vector2(u.slot[0].x,u.slot[0].z)): free_slot(u); u.path.clear(); u.pi=0
+	for u in units: if u.bld==b and u.st!=Unit.DEAD and r.grow(.4).has_point(Vector2(u.pos.x,u.pos.z)):
+		if u.fl<f: u.supp=1.3; u.act=1.6; u.acta="dazed"; continue
 		drop(u); u.bld=null; u.fl=0; u.pos.y=0; if randf()<.75 or u.st==Unit.DOWN: u.hp=0; die(u,"die_front")
 		else: u.hp=30; u.act=2; u.acta="dazed"
-	for u in units: if u.slot and u.slot[3]==b: free_slot(u); u.path.clear()
 func upd(u:Unit,d:float)->void:
 	if u.st==Unit.DEAD: u.anim(d); return
 	u.seen-=d
