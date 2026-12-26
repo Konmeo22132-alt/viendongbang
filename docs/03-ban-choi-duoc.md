@@ -1,30 +1,42 @@
-# Viễn Đông Băng: bản chơi được đầu tiên (26/12/2026)
+# Viễn Đông Băng: tình trạng bản chơi được (cập nhật 26/12/2026)
 
-Chạy: nhấp đúp `Choi game.bat`. Phím điều khiển ghi ở màn hình đầu. Phím M tắt/bật tiếng.
+Chạy: nhấp đúp `Choi game.bat`. Người mới nên vào **Huấn luyện** trước.
 
 ## Đã có
-- Bản đồ thị trấn tuyết 192 × 192 m: 4 chung cư, 19 nhà gỗ, xe, cây, hàng rào, 3 điểm chiếm A/B/C.
-- Nhà ghép từ ô tường: thủng từng ô, sập khi một tầng mất khoảng 30% tường; mở mái nhìn vào trong.
-- Mặt đất giữ hố đạn, vết xích, dấu chân, máu trong suốt trận.
-- Lính: tìm chỗ nấp, bị áp chế, nằm bò, ném lựu đạn, bắn RPG, kéo và băng bó thương binh; giao diện ghi lý do đang làm gì.
-- Xe tăng và thiết giáp; tướng AI chiếm điểm và gọi tiếp viện.
-- Khói lửa từ mô phỏng chất lưu tự viết; âm thanh tổng hợp bằng code.
+- **Chế độ**: huấn luyện 10 bước, chiến dịch 5 nhiệm vụ (sáng sớm, ban ngày, chiều, đêm, bão tuyết), đánh nhanh 4 độ khó, chơi mạng 2 người, lưu/tải (F5, F9, hai ô ở menu Esc).
+- **Quân**: bộ binh, hỏa lực, chống tăng, công binh; tăng, thiết giáp chở 8, xe tiếp tế chở 10, pháo tự hành, drone trinh sát, drone cảm tử.
+- **Công sự**: chiến hào, bao cát, dây thép gai, răng rồng, mìn, ụ súng máy, lô cốt. Bấm, kéo, thả.
+- **Căn cứ**: sở chỉ huy, hầm tiền phương (quân mới tới tại đây), kho tiếp tế (thêm xe chở điểm), trạm quân y, xưởng sửa xe.
+- **Hậu cần**: lính và xe có đạn hữu hạn; bù quân, chữa thương, sửa xe, cấp đạn ở căn cứ hoặc cạnh xe tiếp tế.
+- **Phá hủy**: tường thủng từng ô, nhà sập từng đoạn và từng tầng, đoạn yếu bên cạnh có thể sập theo.
+- **Tướng máy** (`ai.gd`): gom quân, ghim mặt trước, vòng sườn, xe chờ bộ binh, rút về bù quân, co cụm rồi phản công khi yếu, đào hào, dùng pháo và drone.
+- **Cài đặt**: 4 kênh âm lượng, bóng, hiệu ứng, khử răng cưa, độ phân giải 3D, tuyết, đồng bộ dọc, toàn màn hình, camera, đổi mọi phím.
 
-## Mã nguồn
-- `tools/gen/*.py` sinh tài sản vào `project/assets` (soldier, tex, vehicles, fluid, audio).
-- `project/scripts`: main (điều khiển), sim (chiến đấu, AI), town + building (bản đồ, phá hủy), ground, fx, hud, rig (camera, ánh sáng).
+## Chơi mạng
+Máy chủ tính toàn bộ trận, máy khách gửi lệnh (`net.gd`, cổng UDP 24555). Cùng LAN thì nhập địa chỉ hiện ở máy chủ. Windows sẽ hỏi quyền tường lửa ở lần tạo phòng đầu tiên. Hai máy phải cùng phiên bản game. Không có mã hóa hay máy chủ trung gian.
 
-## Thử nghiệm
-- `tools/play.sh ai|me|inp "giây|x,z,cỡ|tên;..."` và `tools/shot.sh`: câm tiếng, cửa sổ ngoài màn hình, chuột ảo.
-- `tools/testproj` chứa liên kết (junction) tới thư mục thật trong `project`: đừng xóa bằng lệnh xóa đệ quy đi theo liên kết. Đổi `project.godot` thì chép lại sang đó.
+## Mã nguồn (`project/scripts`)
+main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) · sim (chiến đấu, kinh tế) · ai · works (hào, căn cứ) · town + building (bản đồ, phá hủy) · store (lưu) · net · cfg (cài đặt) · hud · fx · ground · rig. Tài sản sinh từ `tools/gen/*.py`.
+
+## Kiểm thử (câm tiếng, không đụng chuột thật)
+| Lệnh | Việc |
+|---|---|
+| `tools/check.sh` | cú pháp + `lint.py` dò lỗi `else` bám nhầm. `IMP=1` khi thêm class |
+| `tools/probe.sh xay,hao,xe,phao,quan` | từng tính năng; thêm `luu`, `hl` (huấn luyện); `CF='{"mode":"mission","id":0}' ... nv` cho nhiệm vụ |
+| `tools/giai.sh "1 2 3"` | nhiều trận máy đấu máy. `REAL=1 D0=1 D1=3` để đo độ khó |
+| `tools/play.sh inp ""` | bấm thử toàn bộ giao diện bằng chuột ảo |
+| `tools/mang.sh` | hai bản game chơi mạng trên cùng máy |
+
+`tools/testproj` chứa liên kết (junction) tới thư mục thật trong `project`: đừng xóa đệ quy.
+
+## Số đo
+- Máy đấu máy cùng trình độ, 4 trận: sau 13 đến 14 phút cả bốn vẫn chưa ngã ngũ, cách nhau 4 đến 88 vé.
+- Tướng "Thường" thắng mức Dễ 207–0, thua mức Rất khó 0–151 (mỗi mức một trận với luật hiện tại).
+- UHD 620, 1280 × 720: khoảng 48 đến 57 khung/giây khi giao tranh.
 
 ## Còn thiếu
-- Một bản đồ, một chế độ, chưa có lưu game, chưa có chỉnh độ khó.
-- Animation lính làm bằng tay trong code, chưa mềm như mocap.
-- Tòa nhà sập nguyên khối, chưa sập từng phần.
-- Xe chưa chở lính; chưa có pháo binh, drone, nhạc nền, tiếng người.
-- Âm thanh tổng hợp chưa được nghe kiểm tra bằng tai.
-
-## Hiệu ứng và trailer (cập nhật)
-- Hiệu ứng: cầu lửa nhiều lớp, lửa đổi màu theo nhiệt, mảnh văng kéo khói, tia lửa, lưỡi lửa đầu nòng, vỏ đạn, đạn nảy, vệt khói tên lửa, cháy trong nhà, tối góc nhẹ (`fx.gd`, `puff/glow/grade.gdshader`).
-- Trailer: `trailer/Vien-Dong-Bang-trailer.mp4`. Cảnh dàn dựng trong `project/scripts/trailer.gd`. Làm lại: `tools/gen/music.py`, rồi `tools/rec.sh 1` tới `11`, rồi `tools/cut.py final`.
+- Chưa có người thật chơi trọn trận: độ khó mới đo bằng máy đấu máy.
+- Chơi mạng mới thử hai bản trên cùng một máy, chưa thử hai máy thật hay đường truyền xấu.
+- Âm thanh chưa được nghe kiểm tra bằng tai; chưa có nhạc nền trong trận, chưa có tiếng người.
+- Mới một bản đồ. Động tác lính làm bằng code, mềm hơn trước nhưng chưa bằng mocap.
+- Trailer quay trước khi có hào, căn cứ, pháo, drone.

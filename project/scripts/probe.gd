@@ -83,10 +83,11 @@ func t_phao()->void:
 	g.war.run(0,["fire",one(h),e.pos]); var am:int=h.ammo; await until(func(): return h.ammo<=am-3,60); await until(func(): return false,6); ck("phao ban cau vong",h.ammo<am,"dan %d->%d, tang dich %.0f->%.0f, gan nhat ?"%[am,h.ammo,hp,e.hp])
 	var d=sq("drone",27,60); g.war.run(0,["move",one(d),Vector3(27,0,-40),false,-1,Vector3.ZERO]); await until(func(): return e.seen>0,40); ck("drone soi thay dich",e.seen>0,"cao %.0f"%d.pos.y); h.gp=null
 	e=sq("rifle",27,-40,1).m[0] if e.dead else e; hp=e.hp; h.ammo=20; await until(func(): return h.ammo<=17,50); ck("phao tu ban theo drone",h.ammo<20,"dan %d hp %.0f->%.0f"%[h.ammo,hp,e.hp])
-	e=sq("apc",27,-30,1); var f=sq("fpv",27,40); hp=e.hp; e.seen=3; g.war.run(0,["atk",one(f),"v",e.id]); var t:=await until(func(): return f.dead,40); ck("drone cam tu",f.dead and e.hp<hp-80,"%.0fs hp %.0f->%.0f"%[t,hp,e.hp])
+	h.hold_fire=true; e=sq("apc",27,-30,1); var f=sq("fpv",27,40); hp=e.hp; e.seen=3; g.war.run(0,["atk",one(f),"v",e.id]); var t:=await until(func(): return f.dead,40); ck("drone cam tu",f.dead and e.hp<hp-80,"%.0fs hp %.0f->%.0f"%[t,hp,e.hp])
 func t_quan()->void:
 	var r=sq("rifle",14,76); await until(func(): return false,1); for i in 3: var u=r.m[i]; u.hp=0; u.st=Unit.DEAD
 	g.war.run(0,["retreat",one(r)]); var t:=await until(func(): return r.alive().size()>=5,60); ck("bu quan o so chi huy",r.alive().size()>3,"%d nguoi sau %.0fs"%[r.alive().size(),t])
+	print("   doi o ",r.center()," lenh ",r.order," can cu ",g.works.items.map(func(i): return [i.k,i.team,i.done,snappedf(i.t,.1)])," diem ",s.pts," nguoi ",s.pop(0),"/",s.limit)
 	t=await until(func(): return s.vehs.any(func(v): return v.auto and v.team==0),60); ck("doan xe tiep te",s.vehs.any(func(v): return v.auto and v.team==0),"%.0fs"%t)
 func t_luu()->void:
 	await until(func(): return false,45); ck("luu",Store.save(g,"thu")); var a:=sum(); print("truoc ",a); set_meta("a",a); Net.note=str(a); g.boot_probe=true; process_mode=PROCESS_MODE_DISABLED; g.go({mode="load",slot="thu"}); await Signal(self,"tree_exited"); await Signal(self,"tree_entered")

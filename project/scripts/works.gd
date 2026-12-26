@@ -140,11 +140,11 @@ func spawn_at(team:int)->Vector3: # bo binh toi ham tien phuong gan diem nong nh
 		var hot:=false; for u in sim.units: if u.team!=team and u.st==Unit.ALIVE and u.pos.distance_squared_to(i.p)<400: hot=true; break
 		if not hot and i.p.length()<bs: bs=i.p.length(); b=i
 	return b.p+Vector3(0,0,4.5).rotated(Vector3.UP,b.yaw) if b else Vector3.INF
-func _process(d:float)->void:
+func _process(_d:float)->void:
 	if md: md=false; mtex.update(mask)
 	for t in rt: _mesh(t)
-	rt.clear(); if sim.puppet: return
-	tk+=d; if tk>.5: tick(tk); tk=0
+	rt.clear()
+func adv(d:float)->void: tk+=d; if tk>.5: tick(tk); tk=0 # goi tu sim.step de cung dong ho
 # ---------- hao
 func _flag(p:Vector3,b:int,on:bool)->void:
 	var c:=town.cell(p); var k:=c.y*Town.N+c.x; town.fl2[k]=(town.fl2[k]|b) if on else (town.fl2[k]&~b); town.astar.set_point_weight_scale(c,7.0 if town.fl2[k]&2 else (.8 if town.fl2[k]&1 else 1.0))

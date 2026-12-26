@@ -467,7 +467,7 @@ func pup(d:float)->void: # may khach: noi suy theo tin cua may chu
 	if dmgt<time: dmgt=time+4; _prune()
 	_draw_units(d)
 func step(d:float)->void:
-	time+=d; var t0:=Time.get_ticks_usec(); fx.on=rec; fx.out=netq
+	time+=d; var t0:=Time.get_ticks_usec(); fx.on=rec; fx.out=netq; works.adv(d)
 	for u in units: upd(u,d)
 	prof[0]+=Time.get_ticks_usec()-t0; t0=Time.get_ticks_usec()
 	for v in vehs.duplicate():
@@ -506,13 +506,13 @@ func _draw_units(dt:=.016)->void:
 	for v in vehs: if is_instance_valid(v.hull): v.hull.visible=v.team==me or v.dead or v.seen>0 or both_ai or v.nest!=null
 
 # ---------- kinh te: ben dang thua duoc bu mot phan de tran dau khong troi ve mot phia
-var aided:=[false,false]
+var aided:=[0,0] # so lan da nhan vien binh khan cap
 func economy(d:float,own:Array)->void:
 	for t in 2:
 		var gap:float=(tickets[1-t]-tickets[t])/maxf(60,tickets[0]+tickets[1]); var big:=pop(t)/float(limit)
 		pts[t]=minf(1500,pts[t]+d*(1.9+.35*own[t])*(1+clampf(gap*1.8,-.2,.9))*(1.55-1.15*big)*inc[t])
-		if not aided[t] and bleed>0 and tickets[t]<tickets[1-t]*.62 and time>150: aided[t]=true; pts[t]+=260*minf(1.2,inc[t]); say("Viện binh khẩn cấp: thêm điểm tiếp viện",null,Color(.6,.9,.6),t)
-		tickets[1-t]=maxf(0,tickets[1-t]-d*bleed*[0,.10,.20,.30][clampi(own[t]-own[1-t],0,3)])
+		if aided[t]<3 and bleed>0 and tickets[t]<tickets[1-t]*[.80,.60,.40][aided[t]] and time>150: aided[t]+=1; pts[t]+=280*minf(1.2,inc[t]); say("Viện binh khẩn cấp: thêm điểm tiếp viện",null,Color(.6,.9,.6),t)
+		tickets[1-t]=maxf(0,tickets[1-t]-d*bleed*[0,.07,.12,.16][clampi(own[t]-own[1-t],0,3)])
 # ---------- cho linh
 func board(s:Squad,v:Vehicle)->bool:
 	var cap:=8 if v.kind=="apc" else (10 if v.kind=="truck" else 0)
