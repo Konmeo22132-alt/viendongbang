@@ -3,7 +3,7 @@ var focus:=Vector3(27,0,30); var size:=42.0; var tsize:=42.0; var yaw:=PI/4; var
 func _ready()->void:
 	cam=Camera3D.new(); add_child(cam); cam.projection=Camera3D.PROJECTION_ORTHOGONAL; cam.keep_aspect=Camera3D.KEEP_HEIGHT; cam.current=true
 	sun=DirectionalLight3D.new(); add_child(sun); sun.look_at_from_position(Vector3(.66,.47,-.62)*10,Vector3.ZERO); sun.light_color=Color(1,.90,.76); sun.light_energy=.91; sun.shadow_enabled=true; sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL; sun.shadow_bias=.04; sun.shadow_normal_bias=.9; sun.shadow_blur=.8; sun.shadow_opacity=.96
-	var e:=Environment.new(); env=e; e.background_mode=Environment.BG_COLOR; e.background_color=Color(.8,.82,.86); e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color=Color(.66,.72,.88); e.ambient_light_energy=.56; e.tonemap_mode=Environment.TONE_MAPPER_FILMIC; e.tonemap_white=1.25; e.glow_enabled=true; e.glow_hdr_threshold=1.0; e.glow_intensity=.55; e.glow_bloom=.03; e.adjustment_enabled=true; e.adjustment_contrast=1.07; e.adjustment_saturation=1.06
+	var e:=Environment.new(); env=e; e.background_mode=Environment.BG_COLOR; e.background_color=Biome.d().bg; e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color=Color(.66,.72,.88); e.ambient_light_energy=.56; e.tonemap_mode=Environment.TONE_MAPPER_FILMIC; e.tonemap_white=1.25; e.glow_enabled=true; e.glow_hdr_threshold=1.0; e.glow_intensity=.55; e.glow_bloom=.03; e.adjustment_enabled=true; e.adjustment_contrast=1.07; e.adjustment_saturation=1.06
 	var w:=WorldEnvironment.new(); w.environment=e; add_child(w); apply()
 func fwd()->Vector3: return -cam.global_basis.z
 func right()->Vector3: return Vector3(cos(yaw),0,-sin(yaw))

@@ -65,37 +65,3 @@ for v in range(4):
     im[:,v*128:v*128+128]=np.stack([a*0+255]*3+[a*255],2).astype(np.uint8)
 Image.fromarray(im).save(O+'splat.png')
 # ---- cay phu bang: atlas 4x2, o 512
-def tree(seed,kind):
-    S=1024; im=Image.new('RGBA',(S,S),(150,165,195,0)); d=ImageDraw.Draw(im); r=np.random.default_rng(seed); segs=[]
-    if kind=='con':
-        for i in range(46):
-            t=i/45; yy=S-60-t*(S-130); w=(1-t)**.8*230+12
-            for s in(-1,1):
-                for j in range(12):
-                    u=j/11; x0=S/2+s*w*u; dy=60*u*(.6+.4*t)+r.normal(0,8); q=r.uniform(12,30)*(1-.4*t)
-                    lit=.5+.5*s; c=r.random()
-                    col=np.array([46,62,48]) if c<.45 else np.array([238,240,246])*(.72+.28*lit) if c<.85 else np.array([120,135,140])
-                    d.ellipse((x0-q,yy+dy-q*.45-(8 if c>=.45 else 0),x0+q,yy+dy+q*.45),fill=tuple(int(v) for v in col)+(255,))
-        d.rectangle((S/2-9,S-90,S/2+9,S-8),fill=(70,58,50,255)); return im.resize((512,512),Image.LANCZOS)
-    def br(x,y,a,l,w,dp):
-        n=4
-        for i in range(n):
-            a2=a+r.normal(0,.13); x2=x+np.cos(a2)*l/n;y2=y-np.sin(a2)*l/n; segs.append((x,y,x2,y2,w*(1-.3*i/n),dp)); x,y,a=x2,y2,a2
-            if dp>0 and i>0 and r.random()<.75: s=r.choice([-1,1]); br(x,y,a+s*r.uniform(.45,.95),l*r.uniform(.5,.72),w*.55,dp-1)
-        if dp>0:
-            for s in(-1,1): br(x,y,a+s*r.uniform(.2,.5),l*r.uniform(.62,.8),w*.62,dp-1)
-    if kind=='bush':
-        for k in range(7): br(S/2+r.normal(0,60),S-10,np.pi/2+r.normal(0,.5),150,7,4)
-    else: br(S/2,S-10,np.pi/2,232,24,6)
-    q=np.array([s[:4] for s in segs]); xa,xb=q[:,[0,2]].min(),q[:,[0,2]].max(); ya=q[:,[1,3]].min(); k=min(1.,(S/2-24)/max(S/2-xa,xb-S/2),(S-40)/(S-10-ya)); segs=[(S/2+(a-S/2)*k,S-10+(b-S+10)*k,S/2+(c-S/2)*k,S-10+(e-S+10)*k,w*k,dp) for a,b,c,e,w,dp in segs]
-    segs.sort(key=lambda s:-s[5])
-    for (x,y,x2,y2,w,dp) in segs:
-        if dp>=4: d.line((x,y,x2,y2),fill=(74,62,56,255),width=int(max(2,w))); d.line((x+w*.3,y,x2+w*.3,y2),fill=(150,140,134,255),width=int(max(1,w*.3)))
-        else:
-            lit=np.clip(.55+(x2-S/2)/900+(S*.6-y2)/1500+r.normal(0,.1),.3,1); c=np.array([150,164,200])*(1-lit)+np.array([250,246,240])*lit
-            if r.random()<.14: c=np.array([88,78,76])
-            d.line((x,y,x2,y2),fill=tuple(int(v) for v in c)+(255,),width=int(max(3,w+1.5)))
-    return im.resize((512,512),Image.LANCZOS)
-at=Image.new('RGBA',(2048,1024))
-for i,k in enumerate(['t','t','t','t','bush','bush','con','con']): at.paste(tree(90+i,k),((i%4)*512,(i//4)*512))
-at.save(O+'trees.png'); at.resize((1024,512)).save(os.environ.get('SHOTD','.')+'/trees_prev.png')

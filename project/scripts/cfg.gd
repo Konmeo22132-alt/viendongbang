@@ -2,14 +2,14 @@ class_name Cfg
 # Cai dat nguoi choi, luu o user://caidat.cfg
 const FILE:="user://caidat.cfg"
 const ACTS:=[["attack","Tiến công",KEY_C],["fire","Bắn vào điểm",KEY_F],["stop","Dừng",KEY_X],["hold","Ngừng / cho phép bắn",KEY_V],["retreat","Rút lui",KEY_B],["unload","Xuống xe",KEY_U],["rotl","Xoay trái",KEY_Q],["rotr","Xoay phải",KEY_E],["up","Tầng trên",KEY_R],["down","Tầng dưới",KEY_T],["slow","Chạy chậm",KEY_SPACE],["trench","Đào hào",KEY_G],["build","Bảng công sự",KEY_H],["mute","Tắt tiếng",KEY_M],["hide","Ẩn giao diện",KEY_F10],["full","Toàn màn hình",KEY_F11],["save","Lưu nhanh",KEY_F5],["load","Tải nhanh",KEY_F9]]
-const DEF:={vol=.9,sfx=.9,wind=.6,ui=.8,shadow=2,scale=1.0,fxq=2,snow=true,msaa=0,vsync=true,full=false,edge=false,cam=1.0,tut=false,camp=0,name="Người chơi",ip="127.0.0.1"}
-static var v:=DEF.duplicate(); static var keys:={}; static var ready:=false
+const DEF:={vol=.9,sfx=.9,wind=.6,ui=.8,shadow=2,scale=1.0,fxq=2,snow=true,msaa=0,vsync=true,full=false,edge=false,cam=1.0,tut=false,camp=0,star={},name="Người chơi",ip="127.0.0.1"}
+static var v:=DEF.duplicate(true); static var keys:={}; static var ready:=false
 static func boot()->void:
 	if ready: return
 	ready=true; for a in ACTS: keys[a[0]]=a[2]
 	var c:=ConfigFile.new()
 	if c.load(FILE)==OK:
-		for k in DEF: v[k]=c.get_value("v",k,DEF[k])
+		for k in DEF: v[k]=c.get_value("v",k,v[k])
 		for k in keys: keys[k]=c.get_value("k",k,keys[k])
 	for b in ["SFX","GIO","UI"]: if AudioServer.get_bus_index(b)<0: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count-1,b)
 static func save()->void:

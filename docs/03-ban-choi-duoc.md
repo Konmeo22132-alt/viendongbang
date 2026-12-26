@@ -3,7 +3,7 @@
 Chạy: nhấp đúp `Choi game.bat`. Người mới nên vào **Huấn luyện** trước.
 
 ## Đã có
-- **Chế độ**: huấn luyện 10 bước, chiến dịch 5 nhiệm vụ (sáng sớm, ban ngày, chiều, đêm, bão tuyết), đánh nhanh 4 độ khó, chơi mạng 2 người, lưu/tải (F5, F9, hai ô ở menu Esc).
+- **Chế độ**: huấn luyện 10 bước, cốt truyện 5 chương × 5 phần trên 5 vùng (tuyết, rừng thu, sa mạc, châu thổ, thành phố đổ nát; xem 04), đánh nhanh 4 độ khó trên cả 5 bản đồ, chơi mạng 2 người, lưu/tải (F5, F9, hai ô ở menu Esc).
 - **Quân**: bộ binh, hỏa lực, chống tăng, công binh; tăng, thiết giáp chở 8, xe tiếp tế chở 10, pháo tự hành, drone trinh sát, drone cảm tử.
 - **Công sự**: chiến hào, bao cát, dây thép gai, răng rồng, mìn, ụ súng máy, lô cốt. Bấm, kéo, thả.
 - **Căn cứ**: sở chỉ huy, hầm tiền phương (quân mới tới tại đây), kho tiếp tế (thêm xe chở điểm), trạm quân y, xưởng sửa xe.
@@ -20,7 +20,7 @@ Máy chủ tính toàn bộ trận, máy khách gửi lệnh (`net.gd`, cổng U
 - **Gói tin**: trạng thái và tin cậy đều chia dưới khoảng 1000 byte; ENet vẫn có lúc gộp tới gần 1392 byte.
 
 ## Mã nguồn (`project/scripts`)
-main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) · sim (chiến đấu, kinh tế) · ai · works (hào, căn cứ) · town + building (bản đồ, phá hủy) · store (lưu) · net · cfg (cài đặt) · hud · fx · ground · rig. Tài sản sinh từ `tools/gen/*.py`.
+main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) · sim (chiến đấu, kinh tế) · ai · works (hào, căn cứ) · town + building (bản đồ, phá hủy) · store (lưu) · net · cfg (cài đặt) · hud + hud_story · story (nhiệm vụ, lời dẫn) · biome (vùng, bản đồ) · fx · ground · rig. Tài sản sinh từ `tools/gen/*.py`.
 
 ## Kiểm thử (câm tiếng, không đụng chuột thật)
 | Lệnh | Việc |

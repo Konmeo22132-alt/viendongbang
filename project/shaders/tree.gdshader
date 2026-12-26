@@ -1,8 +1,9 @@
 shader_type spatial;
-render_mode cull_disabled, depth_prepass_alpha;
-uniform sampler2D atlas : source_color, filter_linear_mipmap;
-varying vec2 u; varying float sh; uniform float spin;
-void vertex(){ vec3 o=MODEL_MATRIX[3].xyz; float s=length(MODEL_MATRIX[0].xyz); vec3 up=MODEL_MATRIX[1].xyz; vec3 r=vec3(cos(spin),0.,-sin(spin));
-	vec3 p=o+r*VERTEX.x*s+up*(VERTEX.y+.5); VERTEX=(inverse(MODEL_MATRIX)*vec4(p,1.)).xyz; NORMAL=normalize(inverse(mat3(MODEL_MATRIX))*vec3(.55,.75,0.));
-	float i=INSTANCE_CUSTOM.x; u=(vec2(mod(i,4.),floor(i/4.))+UV)*vec2(.25,.5); }
-void fragment(){ vec4 c=texture(atlas,u); ALBEDO=c.rgb*1.02; ALPHA=c.a; ALPHA_SCISSOR_THRESHOLD=.38; ROUGHNESS=1.; SPECULAR=0.; }
+render_mode cull_disabled;
+// cay 3D: than khoi + cum la co alpha. UV2.x = do dung dua
+uniform sampler2D atlas : source_color, filter_linear_mipmap; uniform float gust=1.;
+global uniform vec3 biome_cover; global uniform float biome_cov; uniform float cap=0.;
+varying vec3 wn; varying float inst;
+void vertex(){ vec3 o=MODEL_MATRIX[3].xyz; inst=fract(o.x*.137+o.z*.311); float up=clamp(MODEL_MATRIX[1].y/length(MODEL_MATRIX[1].xyz),0.,1.);
+	float f=UV2.x*UV2.x*up*gust; float a=TIME*1.3+o.x*.13+o.z*.09; vec3 q=VERTEX; q.x+=(sin(a)*.016+sin(TIME*3.7+VERTEX.y*9.+VERTEX.x*14.)*.006)*f; q.z+=(cos(a*.8)*.012+sin(TIME*3.1+VERTEX.x*11.)*.006)*f; VERTEX=q; wn=normalize(mat3(MODEL_MATRIX)*NORMAL); }
+void fragment(){ vec4 c=texture(atlas,UV); vec3 k=c.rgb*1.25*COLOR.rgb*(.90+.20*inst); k=mix(k,biome_cover*(.8+.3*c.r),cap*smoothstep(.45,.95,wn.y)*biome_cov); ALBEDO=k; ALPHA=c.a; ALPHA_SCISSOR_THRESHOLD=.42; if(!FRONT_FACING) NORMAL=-NORMAL; ROUGHNESS=1.; SPECULAR=0.; }

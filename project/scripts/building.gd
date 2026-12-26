@@ -2,7 +2,7 @@ class_name Building
 # Nha lap ghep: moi o tuong co mau rieng, thung duoc. Nha chia thanh DOAN (section); doan nao mat do thi do rieng tu tang do tro len
 const BAY:=3.0; const T:=.3
 var town; var x0:float; var z0:float; var nx:int; var nz:int; var fl:int; var H:=2.8
-var lay:=0; var tint:=Color.WHITE; var gable:=false; var rooftint:=Color.WHITE
+var ruin:=0.0; var lay:=0; var tint:=Color.WHITE; var gable:=false; var rooftint:=Color.WHITE
 var pan:={}; var nodes:Array[MeshInstance3D]=[]; var body:RID; var smap:Array=[]; var shapes:Array[RID]=[]
 var collapsed:=false; var uofs:Vector2; var stairs:Vector3; var maxhp:=100.0; var reveal:=99; var id:=0; var dirty:={}; var ax:=0; var sl:=4; var ns:=1; var top:Array[int]=[]
 func key(f:int,s:int,i:int)->int: return f*1000+s*100+i
@@ -35,7 +35,8 @@ func pt(s:int,u:float,y:float,d:float)->Vector3: # u doc tuong, d sau vao trong
 func out(s:int)->Vector3: return [Vector3.RIGHT,Vector3.LEFT,Vector3.BACK,Vector3.FORWARD][s]
 func setup(t,px:float,pz:float,bx:int,bz:int,floors:int,r:RandomNumberGenerator)->void:
 	town=t; x0=px; z0=pz; nx=bx; nz=bz; fl=floors; uofs=Vector2(r.randi()%2*.5,r.randi()%2*.5); maxhp=60.0 if gable else 100.0; ax=int(nz>nx); sl=2 if gable else 4; ns=maxi(1,(maxi(nx,nz)+(1 if gable else 0))/sl)
-	for k in ns: top.append(fl)
+	for k in ns: top.append(fl if ruin<=0 or r.randf()>ruin else r.randi_range(0,fl-1))
+	if ruin>0 and top.max()==0: top[0]=1
 	for f in fl:
 		for s in 4:
 			for i in cnt(s):
@@ -44,6 +45,7 @@ func setup(t,px:float,pz:float,bx:int,bz:int,floors:int,r:RandomNumberGenerator)
 				elif s<2: ty=1 if i==cnt(s)/2 and nz>2 else 0
 				elif f==0 and i%4==2: ty=2
 				elif f>0 and i%4==(1 if s==2 else 3): ty=3
+				if ruin>0 and r.randf()<.10: ty=9
 				pan[key(f,s,i)]=[ty,maxhp,r.randi()%100]
 	fix_stairs()
 	body=PhysicsServer3D.body_create(); PhysicsServer3D.body_set_mode(body,PhysicsServer3D.BODY_MODE_STATIC); PhysicsServer3D.body_set_space(body,town.get_world_3d().space); PhysicsServer3D.body_set_collision_layer(body,1)

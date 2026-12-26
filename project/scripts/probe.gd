@@ -26,16 +26,27 @@ func t_xay()->void:
 	if ns:
 		g.war.run(0,["move",one(r),ns.p+Vector3(0,0,2),false,-1,Vector3.ZERO]); await until(func(): return ns.v and ns.v.crewed,30); ck("linh giu u sung",ns.v!=null and ns.v.crewed)
 	var a:int=s.squads.size(); var b=s.buy(0,"rifle"); ck("quan moi toi ham tien phuong",b!=null and b.center().z<86,str(b.center()) if b else "")
+func clear_()->void:
+	for u in s.units: if u.team==1: s.hurt(u,999,u.pos,null)
+	for v in s.vehs.duplicate(): if v.team==1: s.hurt_v(v,99999,v.pos,null)
 func t_nv()->void: # ep dieu kien thang cua nhiem vu
 	var w=g.war; await until(func(): return false,3); s.pts[0]=1000; s.tickets[0]=250
 	print("nhiem vu ",w.M.n," dich ",s.pop(1)," ta ",s.pop(0)," muc tieu ",w.M.goal," cong trinh ",g.works.items.map(func(i): return "%d%s"%[i.team,i.k])); s.ais.clear()
 	match w.M.win.split(":")[0]:
-		"hold": w.setflag("A",0); w.setflag("B",0); for q in s.units: if q.team==1: s.hurt(q,999,q.pos,null)
-		"defend": w.t0=285; w.setflag("A",0)
+		"hold":
+			clear_()
+			for k in w.M.win.split(":")[1]: w.setflag(k,0)
+		"defend": w.t0=float(w.M.win.split(":")[2])-15
+		"boss": for v in s.vehs.duplicate(): if v.name in w.names(1): s.hurt_v(v,99999,v.pos,null)
+		"convoy": # that su lai xe toi dich, chi don sach dich
+			clear_(); var tk:Array=w.marked(0); g.war.run(0,["move",tk.map(func(v): return [false,v.id]),w.dest(),false,-1,Vector3.ZERO])
+		"raze": # that su cho quan pha
+			clear_(); var bs:Array=g.works.items.filter(func(i): return i.team==1 and i.k==w.M.win.split(":")[1]); var R:Array=g.roster().filter(func(q): return q.kind!="drone")
+			for i in R.size(): g.war.run(0,["raze",one(R[i]),bs[i%bs.size()].id])
 		"kill": for v in s.vehs.duplicate(): if v.kind=="sph": s.hurt_v(v,9999,v.pos,null)
 		"trucks": for i in g.works.items.duplicate(): if i.k=="depot" and i.team==1: g.works.destroy(i)
 		"hq": for i in g.works.items.duplicate(): if i.k=="hq" and i.team==1: g.works.hurt(i,99999)
-	var c:int=Cfg.v.camp; await until(func(): return s.over>=0,40); ck("thang "+w.M.n,s.over==0 and Cfg.v.camp>=int(w.cf.id)+1,"tien do %d->%d"%[c,Cfg.v.camp])
+	var c:int=Cfg.v.camp; var tt:=await until(func(): return s.over>=0,150); print("  sau %.0fs vung %s"%[tt,Biome.cur]); ck("thang "+w.M.n,s.over==0 and Cfg.v.camp>=int(w.cf.id)+1,"tien do %d->%d"%[c,Cfg.v.camp])
 func t_hl()->void: # choi het bai huan luyen
 	var w=g.war; var T=w.tut; var r=s.squads[0]; var e=s.squads[1]; var ap=s.vehs[0]; var L:=[]
 	while T.i<T.steps().size() and s.time<300 and s.over<0:

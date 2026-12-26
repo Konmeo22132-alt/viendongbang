@@ -467,7 +467,7 @@ func pup(d:float)->void: # may khach: noi suy theo tin cua may chu
 	if dmgt<time: dmgt=time+4; _prune()
 	_draw_units(d)
 func step(d:float)->void:
-	time+=d; var t0:=Time.get_ticks_usec(); fx.on=rec; fx.out=netq; works.adv(d)
+	time+=d; var t0:=Time.get_ticks_usec(); fx.on=rec; fx.out=netq; works.adv(d); if time>raze_t: raze_t=time+.5; razing()
 	for u in units: upd(u,d)
 	prof[0]+=Time.get_ticks_usec()-t0; t0=Time.get_ticks_usec()
 	for v in vehs.duplicate():
@@ -641,6 +641,37 @@ func _arty(v:Vehicle,d:float)->void:
 	fx.sound("cannon",m,6); fx.muzzle(m,md,5.6,false); fx.tracer(m,m+md*90,Color(1,.7,.35)*1.6,true,0,130)
 	falls.append([time+tm-.32,q]); shells.append([time+tm,q,"arty",v,null])
 	if v.gp and v.salvo>=6: v.gp=null; v.salvo=0; say("%s bắn xong loạt"%v.name,v.pos,Color(.9,.9,.88),v.team)
+var raze:={}; var raze_t:=0.0; var rz:={}
+func razing()->void: # danh cong trinh dich: xe ban, chong tang ban RPG, bo binh ap sat dat thuoc no
+	for q in raze.keys():
+		var i=works.by_id(raze[q]); var gone:bool=(q.dead if q is Vehicle else q.alive().is_empty())
+		if i==null or i.gone or gone:
+			if q is Vehicle: q.gp=null
+			raze.erase(q); continue
+		var c:Vector3=i.p+Vector3(0,1.4,0); var p:Vector3=q.pos if q is Vehicle else q.center(); var L:=Vector2(p.x-c.x,p.z-c.z).length()
+		if q is Vehicle:
+			if q.kind=="sph": q.gp=i.p; q.salvo=0; continue
+			if q.kind=="fpv":
+				if L<5: shells.append([time,c,"fpv",q,i]); q.hp=0; raze.erase(q)
+				elif q.pi>=q.path.size(): order_move([q],i.p)
+				continue
+			var r:=ray(q.eye(),c,[q.body] as Array[RID]); var see:bool=r.is_empty() or is_same(town.bodies.get(r.rid),i)
+			if L<46 and (see or L<15): q.path.clear(); q.pi=0; q.gp=c; q.why="Bắn %s"%Works.K[i.k].n.to_lower()
+			elif q.pi>=q.path.size(): q.gp=null; order_move([q],i.p.lerp(p,.8 if L<46 else 38.0/L))
+			continue
+		var at:bool=q.kind=="at" and q.alive().any(func(u): return u.w==3 and u.rock>0); var near:=0.0
+		if at and L<44:
+			var A:Array=q.alive().filter(func(u): return u.w==3 and u.rock>0 and u.cd<=0 and u.rel<=0 and u.supp<.9)
+			for u in A:
+				var r:=ray(u.eye(),c,[] as Array[RID]); if not r.is_empty() and not is_same(town.bodies.get(r.rid),i): near=1.0; continue
+				u.rock-=1; u.yaw=atan2(c.x-u.pos.x,c.z-u.pos.z); u.why="Bắn RPG vào công trình"; fire_shell(u,u.eye(),c,"rpg",75,[] as Array[RID],null); fx.sound("rpg",u.eye()); u.cd=.6; u.rel=5.5; u.play("fire",true)
+			if near==0: continue
+		var N:Array=q.alive().filter(func(u): return u.pos.distance_to(i.p)<13)
+		if N.size()>0 and not at:
+			if time>float(rz.get(q,0)):
+				rz[q]=time+6.0; var e:Vector3=i.p+(N[0].pos-i.p).normalized()*3.5+Vector3(0,.6,0); fx.explosion(e,5.5); fx.sound("boom1",e); works.hurt(i,(200.0 if q.kind=="eng" else 95.0)); N[0].why="Đặt thuốc nổ"
+			continue
+		if q.dest.distance_to(i.p)>(13.0 if not at else 34.0) or near>0 and time>float(rz.get(q,0)): rz[q]=time+6.0; order_move([q],i.p+(p-i.p)*Vector3(1,0,1)/maxf(L,.1)*(8.5 if not at else (26.0 if near==0 else 13.0)),true)
 var falls:=[]; var marks:={}; var lo_t:={}
 # ---------- drone
 func _air(v:Vehicle,d:float)->void:

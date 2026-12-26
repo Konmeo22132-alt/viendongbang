@@ -1,6 +1,6 @@
 class_name Town extends Node3D
 const N:=320; const C:=.6
-var fx:FX; var ground:Ground; var sim; var h:=PackedFloat32Array(); var astar:=AStarGrid2D.new(); var vg:=AStarGrid2D.new(); var bodies:={}; var blds:Array[Building]=[]; var props:=[]; var trees:=[]; var tmm:MultiMesh; var flags:=[]; var nav_dirty:=false; var _sh:={}; var rng:=RandomNumberGenerator.new(); var tmat:ShaderMaterial; var falling:=[]; var fl2:=PackedByteArray(); var works
+var fx:FX; var ground:Ground; var sim; var h:=PackedFloat32Array(); var astar:=AStarGrid2D.new(); var vg:=AStarGrid2D.new(); var bodies:={}; var blds:Array[Building]=[]; var props:=[]; var trees:=[]; var flags:=[]; var nav_dirty:=false; var _sh:={}; var rng:=RandomNumberGenerator.new(); var tmat:ShaderMaterial; var falling:=[]; var fl2:=PackedByteArray(); var works
 func cell(p:Vector3)->Vector2i: return Vector2i(clampi(int((p.x+96)/C),0,N-1),clampi(int((p.z+96)/C),0,N-1))
 func pos(c:Vector2i)->Vector3: return Vector3((c.x+.5)*C-96,0,(c.y+.5)*C-96)
 func set_h(p:Vector3,v:float)->void: var c:=cell(p); h[c.y*N+c.x]=v; astar.set_point_solid(c,v>0)
@@ -31,46 +31,71 @@ func road(r:Rect2,ax:int)->void:
 		else: ground.paint(Rect2(r.position.x+w*o,r.position.y,.55,r.size.y),Color(1,0,0,.9),3)
 func build()->void:
 	rng.seed=11; h.resize(N*N); h.fill(0); fl2.resize(N*N); fl2.fill(0); astar.region=Rect2i(0,0,N,N); astar.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; astar.update(); vg.region=Rect2i(0,0,128,128); vg.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; vg.update()
-	for f in [[Rect2(-96,-96,30,44),0],[Rect2(56,-96,40,40),1],[Rect2(-96,56,56,40),1],[Rect2(52,60,44,36),0],[Rect2(-30,-96,52,18),0]]: ground.paint(f[0],Color(0,.8,f[1],0),1)
-	road(Rect2(-96,-7,192,8),0); road(Rect2(23.5,-96,7,192),1); road(Rect2(-96,49,120,5),0); road(Rect2(-72,-54,96,4.5),0); road(Rect2(-40,28,64,3.5),0); ground.done()
-	for a in [[-60,-30.0,16,4,5,Color(1.0,.90,.68)],[39,-60,4,14,5,Color(.95,.95,.92)],[-30,13.2,12,4,5,Color(.98,.84,.62)],[-60,-72,12,4,4,Color(.86,.88,.90)]]:
-		var b:=Building.new(); b.id=blds.size(); b.tint=a[5]; blds.append(b); b.setup(self,a[0],a[1],a[2],a[3],a[4],rng)
-	var hs:=[[42,9,3,3],[62.4,10.2,4,2],[43.2,31.2,4,3],[66,34.8,3,3],[-66,12,3,3],[-85.8,16.8,4,2],[-67.2,33,4,3],[-88.2,34.8,3,2],[-87,-36,3,3],[-3,-46.8,4,3],[4.2,-72,3,3],[-9,36,3,3],[9,35.4,3,3],[66,-19.2,3,3],[73.2,-42,4,3],[-9,61.2,4,3],[-33,63,3,3],[36.6,60,4,3],[12,-34.8,3,2]]
+	var B:Dictionary=Biome.d(); var std:=not B.has("roads"); var sn:=1.0 if std else 0.0
+	for f in B.get("fields",[]): ground.paint(f[0],Color(0,.95 if B.g.paddy>0 else .8,f[1],0),1)
+	if std: for f in Biome.TUYET.fields: ground.paint(f[0],Color(0,.8,f[1],0),1)
+	for q in B.get("roads",[]): road(q[0],q[1])
+	if not std: ground.done()
+	else: road(Rect2(-96,-7,192,8),0); road(Rect2(23.5,-96,7,192),1); road(Rect2(-96,49,120,5),0); road(Rect2(-72,-54,96,4.5),0); road(Rect2(-40,28,64,3.5),0); ground.done()
+	var apt:Array=B.apts if not std else Biome.TUYET.apts
+	for a in apt:
+		var b:=Building.new(); b.ruin=B.get("ruin",0.0); b.id=blds.size(); b.tint=a[5]; b.lay=a[6] if a.size()>6 else 0; blds.append(b); b.setup(self,a[0],a[1],a[2],a[3],a[4],rng)
+	var hs:Array=B.houses if not std else Biome.TUYET.houses
+	var tn:Array=B.get("tints",[Color(.92,.90,.82),Color(.55,.68,.72),Color(.78,.62,.42),Color(.62,.72,.55),Color(.80,.80,.80),Color(.72,.42,.34)]); var rf:Array=B.get("roofs",[Color(.55,.55,.56),Color(.42,.52,.66),Color(.62,.36,.30),Color(.45,.42,.40)])
 	for a in hs:
-		var b:=Building.new(); b.id=blds.size(); b.gable=true; b.lay=1; b.tint=[Color(.92,.90,.82),Color(.55,.68,.72),Color(.78,.62,.42),Color(.62,.72,.55),Color(.80,.80,.80),Color(.72,.42,.34)][rng.randi()%6]; b.rooftint=[Color(.55,.55,.56),Color(.42,.52,.66),Color(.62,.36,.30),Color(.45,.42,.40)][rng.randi()%4]; blds.append(b); b.setup(self,a[0],a[1],a[2],a[3],1,rng); plot(b)
-	for r in [[-62,-9.5,0,14],[-28,3.4,0,8],[34,-64,1,13],[57,-54,1,10],[-34,30,0,5]]:
+		var b:=Building.new(); b.id=blds.size(); b.gable=not B.has("flat"); b.lay=B.get("hl",1) if b.gable else [3,7,7][b.id%3]; b.tint=tn[rng.randi()%tn.size()]; b.rooftint=rf[rng.randi()%rf.size()]; blds.append(b); b.setup(self,a[0],a[1],a[2],a[3],a[4] if a.size()>4 else 1,rng); plot(b)
+	var cs:Array=B.cars if not std else [[-62,-9.5,0,14],[-28,3.4,0,8],[34,-64,1,13],[57,-54,1,10],[-34,30,0,5]]
+	for r in cs:
 		for i in r[3]:
 			if rng.randf()<.55:
 				var q:=Vector3(r[0]+(i*7 if r[2]==0 else 0),0,r[1]+(i*5.2 if r[2]==1 else 0)); car(q+Vector3(rng.randf_range(-.8,.8),0,rng.randf_range(-.3,.3)),(PI/2 if r[2]==0 else 0.0)+rng.randf_range(-.14,.14)+(PI if rng.randf()<.5 else 0.0))
-	var pm:=MB.new()
+	var pm:=MB.new(); var zr:Rect2=Rect2(0,-7,0,8) if std else B.roads[0][0]; var zp:=zr.end.y+1.6; var zc:=zr.get_center().y
 	for i in 14:
-		for q in [Vector3(-92+i*14,0,2.6),Vector3(32,0,-90+i*14)]:
-			if absf(q.x-27)<6 and absf(q.z+3)<7 or not free_at(q): continue
-			pm.box(q+Vector3(0,3.6,0),Vector3(.2,7.2,.2),Color(.33,.24,.17,0),1); pm.box(q+Vector3(0,6.7,0),(Vector3(.12,.12,1.7) if q.z>2 and q.z<3 else Vector3(1.7,.12,.12)),Color(.33,.24,.17,1),1); set_h(q,3.0); solid(q+Vector3(0,2,0),Vector3(.25,4,.25),0,null)
-	for f in [Vector3(12,0,-14),Vector3(58,0,24),Vector3(-72,0,5)]:
+		for q in [Vector3(-92+i*14,0,zp),Vector3(32,0,-90+i*14)]:
+			if absf(q.x-27)<6 and absf(q.z-zc)<7 or not free_at(q): continue
+			pm.box(q+Vector3(0,3.6,0),Vector3(.2,7.2,.2),Color(.33,.24,.17,0),1); pm.box(q+Vector3(0,6.7,0),(Vector3(.12,.12,1.7) if is_equal_approx(q.z,zp) else Vector3(1.7,.12,.12)),Color(.33,.24,.17,1),1); set_h(q,3.0); solid(q+Vector3(0,2,0),Vector3(.25,4,.25),0,null)
+	var fs:Array=B.flags if not std else Biome.TUYET.flags
+	for f in fs:
 		flags.append({p=f,own=-1,prog=0.0,name="ABC"[flags.size()],node=null}); pm.box(f+Vector3(0,3.5,0),Vector3(.1,7,.1),Color(.75,.75,.75,0),7); pm.box(f+Vector3(0,.15,0),Vector3(1,.3,1),Color(.6,.6,.6,1),7); var fm:=MeshInstance3D.new(); var fb:=MB.new(); fb.box(Vector3(1.05,0,0),Vector3(2,1.25,.05),Color(1,0,1,0),7); fm.mesh=fb.mesh(); fm.material_override=MB.variant({team_col=Color(.75,.75,.75),snow_amt=0.0}); fm.position=f+Vector3(0,6.2,0); add_child(fm); flags[-1].node=fm; block(f,.5,.5,0,3.0)
-	for g in [[8,-10,0],[17,-9,PI/2],[10,-19,0],[53,20,PI/2],[62,19.5,0],[55,28.5,0],[-77,8.5,0],[-67,7.5,PI/2],[-76,2,0]]: bags(Vector3(g[0],0,g[1]),g[2],pm)
+	var bs:Array=B.bags if not std else [[8,-10,0],[17,-9,PI/2],[10,-19,0],[53,20,PI/2],[62,19.5,0],[55,28.5,0],[-77,8.5,0],[-67,7.5,PI/2],[-76,2,0]]
+	for g in bs: bags(Vector3(g[0],0,g[1]),g[2],pm)
 	var pi_:=MeshInstance3D.new(); pi_.mesh=pm.mesh(); add_child(pi_)
-	for l in [[Vector3(-66,0,-95),Vector3(-66,0,-54)],[Vector3(56,0,-95),Vector3(56,0,-64)],[Vector3(60,0,-56),Vector3(95,0,-56)],[Vector3(-95,0,56),Vector3(-42,0,56)],[Vector3(-40,0,60),Vector3(-40,0,95)],[Vector3(52,0,72),Vector3(52,0,95)],[Vector3(-30,0,-78),Vector3(20,0,-78)]]:
+	var ls:Array=B.lines if not std else [[Vector3(-66,0,-95),Vector3(-66,0,-54)],[Vector3(56,0,-95),Vector3(56,0,-64)],[Vector3(60,0,-56),Vector3(95,0,-56)],[Vector3(-95,0,56),Vector3(-42,0,56)],[Vector3(-40,0,60),Vector3(-40,0,95)],[Vector3(52,0,72),Vector3(52,0,95)],[Vector3(-30,0,-78),Vector3(20,0,-78)]]
+	var mx:Array=B.get("mix",[0,1,2,3,4,5,5,6,7,4]); var rm:Array=B.get("rim",[0,1,2,3,4,5,6,7])
+	for l in ls:
 		var L:float=l[0].distance_to(l[1]); var k:=0.0
 		while k<L: tree(l[0].lerp(l[1],k/L)+Vector3(rng.randf_range(-1.3,1.3),0,rng.randf_range(-1.3,1.3)),rng.randi()%4 if rng.randf()<.6 else 4+rng.randi()%2); k+=rng.randf_range(1.8,3.6)
-	for i in 330:
+	for i in B.get("n",330):
 		var q:=Vector3(rng.randf_range(-93,93),0,rng.randf_range(-93,93)); var ok:=true
 		var mk:=ground.mask.get_pixel(int((q.x+96)*5.33),int((q.z+96)*5.33)); if mk.r>.1 or (mk.g>.1 and rng.randf()<.93): ok=false
 		for b in blds: if b.rect().grow(2.6 if b.gable else 3.5).has_point(Vector2(q.x,q.z)): ok=false
 		for f in flags: if f.p.distance_to(q)<9: ok=false
-		if ok and free_at(q): tree(q,[0,1,2,3,4,5,5,6,7,4][rng.randi()%10])
+		if ok and free_at(q): tree(q,mx[rng.randi()%mx.size()])
 	for i in 9: for j in 15: # vien rung ngoai ban do
-		var a:=rng.randf()*TAU; tree(Vector3(cos(a),0,sin(a))*rng.randf_range(138,175),rng.randi()%8,false)
-	tmm=MultiMesh.new(); tmm.transform_format=1; tmm.use_custom_data=true; tmm.mesh=QuadMesh.new(); tmm.instance_count=trees.size(); tmm.custom_aabb=AABB(Vector3(-200,-5,-200),Vector3(400,60,400)); tmat=ShaderMaterial.new(); tmat.shader=load("res://shaders/tree.gdshader"); var im:=MB.img("trees.png"); im.fix_alpha_edges(); im.generate_mipmaps(); tmat.set_shader_parameter("atlas",ImageTexture.create_from_image(im))
-	for i in trees.size(): tset(i); tmm.set_instance_custom_data(i,Color(trees[i].k,0,0,0))
-	var ti:=MultiMeshInstance3D.new(); ti.multimesh=tmm; ti.material_override=tmat; ti.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED; add_child(ti); vnav()
-func tset(i:int)->void: var t=trees[i]; var up:Vector3=Vector3.UP.lerp(t.dir,t.fall).normalized() if t.fall>0 else Vector3.UP; tmm.set_instance_transform(i,Transform3D(Basis(Vector3(t.s,0,0),up*t.s,Vector3(0,0,t.s)),t.p))
+		var a:=rng.randf()*TAU; tree(Vector3(cos(a),0,sin(a))*rng.randf_range(138,175),rm[rng.randi()%rm.size()],false)
+	grove(); vnav()
+func grove()->void: # cay 3D: gop theo loai va theo o 48 m de phan ngoai man hinh khong phai ve
+	tmat=ShaderMaterial.new(); tmat.shader=load("res://shaders/tree.gdshader"); var im:=MB.img("tla.png"); im.fix_alpha_edges(); im.generate_mipmaps(); tmat.set_shader_parameter("atlas",ImageTexture.create_from_image(im)); tmat.set_shader_parameter("cap",{bang=.85,tro=.30}.get(Biome.cur,0.0)); tmat.set_shader_parameter("gust",{cat=1.7,lua=1.5,thu=1.3}.get(Biome.cur,1.0))
+	var G:={}
+	for i in trees.size():
+		var c:=Vector3i(floori(trees[i].p.x/48),floori(trees[i].p.z/48),trees[i].k)
+		if not G.has(c): G[c]=[]
+		G[c].append(i)
+	for c in G:
+		var m:=MultiMesh.new(); m.transform_format=MultiMesh.TRANSFORM_3D; m.mesh=MB.msh("t3_%s_%d"%[Biome.cur,c.z]); m.instance_count=G[c].size(); m.custom_aabb=AABB(Vector3(c.x*48-9,-3,c.y*48-9),Vector3(66,18,66))
+		for j in G[c].size(): var t=trees[G[c][j]]; t.mm=m; t.j=j; t.yaw=fposmod(sin(t.p.x*12.9898+t.p.z*78.233)*43758.5453,TAU); tset(G[c][j])
+		var n:=MultiMeshInstance3D.new(); n.multimesh=m; n.material_override=tmat; add_child(n); var sn:="t3_%s_%ds"%[Biome.cur,c.z]
+		if FileAccess.file_exists("res://assets/%s.msh"%sn): # tan day: do bong bang luoi gon
+			n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var sm:=MultiMesh.new(); sm.transform_format=MultiMesh.TRANSFORM_3D; sm.mesh=MB.msh(sn); sm.instance_count=m.instance_count; sm.custom_aabb=m.custom_aabb; var o:=MultiMeshInstance3D.new(); o.multimesh=sm; o.material_override=MB.mat; o.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; add_child(o)
+			for i in G[c]: trees[i].sm=sm; tset(i)
+func tset(i:int)->void: # dung thang, hoac do xoay quanh goc
+	var t=trees[i]; var b:=Basis(Vector3.UP,t.yaw); if t.fall>0: b=Basis(Vector3.UP.cross(t.dir*Vector3(1,0,1)).normalized(),t.fall*deg_to_rad(80 if t.k<6 else 85))*b
+	var X:=Transform3D(b.scaled(Vector3.ONE*t.s),t.p+Vector3(0,.035*t.s*t.fall,0)); t.mm.set_instance_transform(t.j,X); if t.sm: t.sm.set_instance_transform(t.j,X)
 func tree(p:Vector3,k:int,sol:=true)->void:
-	var s:=rng.randf_range(7.5,11) if k<4 else (rng.randf_range(3.2,4.6) if k<6 else rng.randf_range(7,11)); var t:={p=p,k=k,s=s,dir=Vector3.RIGHT,fall=0.0,b=RID()}; trees.append(t)
+	var s:=rng.randf_range(7.5,11) if k<4 else (rng.randf_range(3.2,4.6) if k<6 else rng.randf_range(7,11)); var t:={p=p,k=k,s=s,dir=Vector3.RIGHT,fall=0.0,b=RID(),mm=null,j=0,yaw=0.0,sm=null}; trees.append(t)
 	if sol and k!=4 and k!=5: set_h(p,3.0); t.b=solid(p+Vector3(0,1.5,0),Vector3(.4,3,.4),0,t)
 func plot(b:Building)->void:
-	var r:=b.rect().grow_individual(3.6,3.6,5.4,3.6); var m:=[Color(.62,.55,.45),Color(.45,.52,.58),Color(.7,.7,.66)][rng.randi()%3] as Color
+	var r:=b.rect().grow_individual(3.6,3.6,5.4,3.6); var m:=[Color(.62,.55,.45),Color(.45,.52,.58),Color(.7,.7,.66)][rng.randi()%3] as Color; if Biome.d().has("flat"): m=b.tint.darkened(.12)
 	for s in 4:
 		var L:=r.size.y if s<2 else r.size.x; var i:=0.0; var gate:=rng.randi_range(1,2)
 		while i<L-1.4:

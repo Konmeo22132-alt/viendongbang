@@ -15,7 +15,7 @@ static func load_all()->void:
 	a[Mesh.ARRAY_INDEX]=FileAccess.get_file_as_bytes("res://assets/sol_idx.bin").to_int32_array()
 	mesh=ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a,[],{},Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	mesh.custom_aabb=AABB(Vector3(-1.5,-.5,-1.5),Vector3(3,3,3))
-	mat=ShaderMaterial.new(); mat.shader=load("res://shaders/soldier.gdshader")
+	mat=ShaderMaterial.new(); mat.shader=load("res://shaders/soldier.gdshader"); mat.set_shader_parameter("cloth_col",Biome.d().cloth)
 	mat.set_shader_parameter("pos_tex",ImageTexture.create_from_image(pi)); mat.set_shader_parameter("nrm_tex",ImageTexture.create_from_image(ni))
 	mat.set_shader_parameter("vcount",float(n)); mat.set_shader_parameter("fcount",float(f))
 	mesh.surface_set_material(0,mat)

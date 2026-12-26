@@ -12,3 +12,13 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 lights_and_shadows/directional_shadow/size=4096
 textures/canvas_textures/default_texture_filter=1
+
+[shader_globals]
+biome_cover={
+"type": "vec3",
+"value": Vector3(0.87, 0.86, 0.87)
+}
+biome_cov={
+"type": "float",
+"value": 1.0
+}

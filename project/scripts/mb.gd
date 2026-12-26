@@ -49,4 +49,4 @@ static func msh(name:String)->ArrayMesh:
 	var f:=FileAccess.get_file_as_bytes("res://assets/%s.msh"%name).to_float32_array(); var b:=MB.new()
 	for i in f.size()/12:
 		var k:=i*12; b.v.append(Vector3(f[k],f[k+1],f[k+2])); b.n.append(Vector3(f[k+3],f[k+4],f[k+5])); b.uv.append(Vector2(f[k+6],f[k+7])); b.uv2.append(Vector2(f[k+8],0)); b.c.append(Color(f[k+9],f[k+10],f[k+11],1))
-	cache[name]=b.mesh(); return cache[name]
+	var st:=SurfaceTool.new(); st.create_from(b.mesh(),0); st.index(); st.optimize_indices_for_cache(); cache[name]=st.commit(); cache[name].surface_set_material(0,mat); return cache[name] # gop dinh trung de do nang

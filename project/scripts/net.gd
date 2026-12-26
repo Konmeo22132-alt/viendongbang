@@ -1,6 +1,6 @@
 class_name Net extends Node
 # Choi mang 2 nguoi. May chu tinh toan bo tran; may khach chi ve lai va gui lenh.
-const PORT:=24555; const VER:=4; const HZ:=12.0
+const PORT:=24555; const VER:=5; const HZ:=12.0
 static var live=null; static var note:=""
 var host:=false; var peer:ENetMultiplayerPeer; var w=null; var s:Sim; var ready_:=false; var st:=0.0; var sl:=0.0; var ku:={}; var kv:={}; var kw:={}; var um:={}; var vm:={}; var cn:=[]; var left:=false; var quota:=60.0; var bytes:=0; var other:=0; var got:=0; var seqn:=0; var lastq:=-1
 var hist:=[]; var first:={}; var wait:=0.0; var rt:=0.0; var ct:=0.0; var linked:=false; var quiet_t:=0.0; var buf:=PackedByteArray(); var srv:PacketPeerUDP; var ip_:=""; var po:=PORT; var closed:=false; var rejoin:=0; var hb:=0.0
@@ -159,7 +159,7 @@ func send(c:Array)->void: if peer and other: rpc_id(1,"order",c)
 	quota-=1; if quota<0: return
 	if not w.run(1,c): s.netq.append(["m","Không thực hiện được lệnh",null,Color(1,.6,.4),1])
 static func legit(c:Array)->bool: # chi nhan dung dang lenh, dung kieu, so huu han
-	var F:={move="LPBIP",atk="LSI",board="LI",unload="L",stop="L",hold="LB",retreat="L",fire="LP",buy="S",build="SPPL"}
+	var F:={move="LPBIP",atk="LSI",raze="LI",board="LI",unload="L",stop="L",hold="LB",retreat="L",fire="LP",buy="S",build="SPPL"}
 	if c.is_empty() or not c[0] is String or not F.has(c[0]): return false
 	var f:String=F[c[0]]; if c.size()!=f.length()+1: return false
 	for i in f.length():

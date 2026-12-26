@@ -44,13 +44,14 @@ func _ready()->void:
 	var gm:=ShaderMaterial.new(); gm.shader=load("res://shaders/glow.gdshader"); mg=mm(q,700,gm,3); mr=mm(q,90,gm.duplicate(),0)
 	dm=ShaderMaterial.new(); dm.shader=load("res://shaders/debris.gdshader"); md=mm(BoxMesh.new(),2200,dm); md.visible_instance_count=2200
 	for i in 2200: md.set_instance_transform(i,Transform3D(Basis(),Vector3(0,-90,0))); md.set_instance_custom_data(i,Color(0,0,0,1e6))
-	sm=ShaderMaterial.new(); sm.shader=load("res://shaders/snow.gdshader"); var fl:=mm(q,420,sm,4); fl.visible_instance_count=420; flakes=fl
+	sm=ShaderMaterial.new(); sm.shader=load("res://shaders/snow.gdshader"); gd=Biome.d().dust; var wx:Dictionary=Biome.d().wx; sm.set_shader_parameter("mode",wx.k); sm.set_shader_parameter("col",wx.c); sm.set_shader_parameter("vel",wx.v); sm.set_shader_parameter("len",wx.len); sm.set_shader_parameter("sz",wx.sz); var fl:=mm(q,420,sm,4); fl.visible_instance_count=420; flakes=fl
 	for i in 420: fl.set_instance_transform(i,Transform3D(Basis(),Vector3(randf(),randf(),randf())))
 	for i in 3: var l:=OmniLight3D.new(); l.omni_range=22; l.light_color=Color(1,.62,.28); l.light_energy=0; add_child(l); lights.append([l,0.0,0.0])
 	for i in 28: var a:=AudioStreamPlayer.new(); a.bus="SFX"; add_child(a); pool.append(a)
 	for n in ["rifle0","rifle1","rifle2","mg0","mg1","cannon","boom0","boom1","grenade","rpg","hit0","hit1","hit2","crack","collapse","click","radio","loop_wind","loop_engine"]: snd[n]=AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes("res://assets/%s.wav"%n))
 	var w:AudioStreamWAV=snd["loop_wind"]; w.loop_mode=1; w.loop_end=int(w.get_length()*w.mix_rate); var a2:=AudioStreamPlayer.new(); a2.stream=w; a2.volume_db=-17; a2.bus="GIO"; upool=AudioStreamPlayer.new(); upool.bus="UI"; add_child(upool); add_child(a2); a2.play()
-var mr:MultiMesh; var pm:ShaderMaterial; var rings:=[]; var smold:=[]; var jets:=[]; var embers:=[]; var amb:=0.0; var fl:=0.0; var chim:=0
+var mr:MultiMesh; var pm:ShaderMaterial; var rings:=[]; var smold:=[]; var jets:=[]; var embers:=[]; var amb:=0.0; var fl:=0.0; var chim:=0; var gd:=Color(.95,.95,.98)
+func _g(c:Color)->Color: return Color(gd.r,gd.g,gd.b,c.a) if c.r>.90 and c.g>.90 and c.b>.92 else c # mau trang tuyet doi theo bui cua vung
 func ring(p:Vector3,s:float,life:float,c:Color)->void: # song xung kich lan tren mat tuyet
 	if rings.size()<24: rings.append([p,s,life,life,c,randf()])
 func plume(p:Vector3,s:float,n:int,c:Color)->void: # cot dat tuyet phut len roi ru xuong
@@ -67,11 +68,11 @@ func dust_trees(p:Vector3,r:float)->void: # song no rung tuyet tren cay
 	for t in town.trees:
 		if t.fall==0 and t.k<8 and t.p.distance_squared_to(p)<r*r:
 			n+=1; if n>5: return
-			for i in 3: var x:=puff(t.p+Vector3(randf_range(-.8,.8),t.s*randf_range(.35,.85),randf_range(-.8,.8)),t.s*.30,Color(.97,.97,1,.62),randf_range(1.3,2.2),Vector3(randf_range(-.4,.4),-randf_range(1.2,2.6),randf_range(-.4,.4)),.5); x.dr=.2
-			spikes(t.p+Vector3(0,t.s*.6,0),7,2.2,.05,Color(.95,.96,1))
+			for i in 3: var x:=puff(t.p+Vector3(randf_range(-.8,.8),t.s*randf_range(.35,.85),randf_range(-.8,.8)),t.s*.30,Color(Biome.d().leaf,.62),randf_range(1.3,2.2),Vector3(randf_range(-.4,.4),-randf_range(1.2,2.6),randf_range(-.4,.4)),.5); x.dr=.2
+			spikes(t.p+Vector3(0,t.s*.6,0),7,2.2,.05,Biome.d().leaf)
 func ambient(d:float)->void: # ong khoi nha, tuyet bay sat dat
 	amb-=d; if amb>0 or q<.6 or puffs.size()>240: return
-	amb=.16; if flakes.visible_instance_count>0 and randf()<.5:
+	amb=.16; if flakes.visible_instance_count>0 and randf()<.5*Biome.d().drift:
 		var a:Vector3=Vector3(randf_range(-1,1),0,randf_range(-1,1))*rig.size*.8; var x:=puff(rig.focus+a+Vector3(0,.35,0),randf_range(4,8),Color(.98,.98,1,.13),randf_range(2.4,3.8),Vector3(-3.4,.05,1.9),.55); x.dr=.05
 	if town==null or town.blds.is_empty(): return
 	for i in 8:
@@ -90,7 +91,7 @@ func snow_on(b:bool)->void: flakes.visible_instance_count=420 if b else 0
 func ui(n:String,db:=-8.0)->void: upool.stream=snd[n]; upool.volume_db=db; upool.play()
 func _play(n:String,db:float,p:float)->void: var a:=pool[pi]; pi=(pi+1)%pool.size(); a.stream=snd[n]; a.volume_db=db; a.pitch_scale=p; a.play()
 func puff(p:Vector3,s:float,c:Color,life:float,v:=Vector3.ZERO,s0:=.35)->Puff:
-	var x:=Puff.new(); x.p=p; x.v=v; x.s1=s; x.s0=s*s0; x.c=c; x.life=life; x.r=randf_range(-.5,.5); x.f0=randf_range(3,9); x.f1=x.f0+randf_range(16,26); x.s1=s*1.35; x.s0=s*s0*1.35
+	c=_g(c); var x:=Puff.new(); x.p=p; x.v=v; x.s1=s; x.s0=s*s0; x.c=c; x.life=life; x.r=randf_range(-.5,.5); x.f0=randf_range(3,9); x.f1=x.f0+randf_range(16,26); x.s1=s*1.35; x.s0=s*s0*1.35
 	if puffs.size()<(430 if life>1.2 else 380)*q and (q>=1 or randf()<q+.25): puffs.append(x)
 	return x
 func debris(p:Vector3,v:Vector3,n:int,c:Color,sz:=.18,spread:=4.5)->void:
@@ -99,6 +100,7 @@ func debris(p:Vector3,v:Vector3,n:int,c:Color,sz:=.18,spread:=4.5)->void:
 		_deb(p,d+v,Basis(Vector3(randf(),randf(),.1).normalized(),randf()*6).scaled(Vector3(s,s*randf_range(.3,.8),s*randf_range(.5,1.4))),cc)
 func _deb(p:Vector3,v:Vector3,b:Basis,c:Color)->void: md.set_instance_transform(di,Transform3D(b,p)); md.set_instance_custom_data(di,Color(v.x,v.y,v.z,now)); md.set_instance_color(di,c); di=(di+1)%2200
 func spikes(p:Vector3,n:int,sp:float,sz:float,c:Color)->void:
+	c=_g(c)
 	for i in n: var a:=randf()*TAU; var e:=randf_range(.7,1.5); var cc:=c.lightened(randf_range(0,.35)); cc.a=.5; _deb(p,Vector3(cos(a)*cos(e),sin(e),sin(a)*cos(e))*sp*randf_range(.45,1.1),Basis().scaled(Vector3.ONE*sz*randf_range(.5,1.2)),cc)
 func flash(p:Vector3,s:float,c:Color,t:=.09,k:=1)->void: glows.append([p,s,c,t,t,k])
 func flame(p:Vector3,s:float,life:float,v:=Vector3(0,1.2,0))->void: # luoi lua lay tu mo phong
