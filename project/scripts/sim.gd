@@ -138,6 +138,8 @@ func _boom(v:Vehicle)->void:
 		return
 	fx.explosion(v.pos,13 if v.kind!="truck" else 9); fx.sound("boom0",v.pos,4); ground.crater(v.pos,2.6,.6); ground.scorch(v.pos,5); var m:=MB.variant({burn=1.0,snow_amt=0.0}); v.hull.material_override=m; v.tur.material_override=m; v.snd.stop(); fx.fires.append([v.pos+Vector3(0,1.6,0),0.0,.24,4.2])
 	for i in 5: get_tree().create_timer(.5+i*randf_range(.5,.9),false).timeout.connect(func(): fx.ball(v.pos+Vector3(randf_range(-1,1),2.2,randf_range(-1,1)),randf_range(2.2,3.6),1.6,0,randf_range(-1,1)); fx.spark(v.pos+Vector3(0,2,0),12,7); fx.sound("grenade",v.pos,-6)); splash(v.pos+Vector3(0,.6,0),5,90,null)
+	fx.ember(v.pos+Vector3(0,1.5,0),26)
+	if v.kind in ["tank","sph","apc"]: fx.jet(v.pos+Vector3(0,1.5,0),1.7 if v.kind!="apc" else .9,1.0 if v.kind!="apc" else .7)
 	if v.kind=="tank": 
 		var tw:=create_tween(); var p0:=v.tur.position; var r0:=v.tur.rotation; tw.tween_method(func(k:float): v.tur.position=p0+Vector3(1.9*k,7*k*(1-k)-.35*k,-1.2*k); v.tur.rotation=r0+Vector3(.9*sin(k*PI)+.16*k,k*2.2,.35*k),0.0,1.0,1.25)
 	town.block(v.pos,2.4,5.4,v.yaw,1.4); town.nav_dirty=true; say("Mất %s!"%v.name,v.pos,Color(1,.4,.3),v.team); say("Đã diệt %s địch"%v.name,v.pos,Color(.6,.9,.6),1-v.team)
@@ -164,7 +166,7 @@ func fire_shell(by,from:Vector3,to:Vector3,kind:String,sp:float,ex:Array[RID],t)
 	elif at.y<0: at=from+(at-from)*(from.y/(from.y-at.y))
 	fx.tracer(from,at,Color(1,.7,.35)*2.2,true,0,sp); shells.append([time+from.distance_to(at)/sp,at-d.normalized()*.25,kind,by,o])
 	if kind=="rpg":
-		fx.trs[-1].trail=.55; var bk:=-(at-from).normalized()
+		var bk:=-(at-from).normalized()
 		for i in 6: fx.puff(from+bk*(.6+i*.55),1.2+i*.22,Color(.9,.9,.92,.7),1.6,bk*(4-i*.3))
 		fx.muzzle(from+bk*.6,bk,1.7,false)
 	if t: suppress(at,6,.5,by.team)
@@ -413,9 +415,7 @@ func upv(v:Vehicle,d:float)->void:
 	var ex:Array[RID]=[v.body]; var m:=muzzle(v)
 	if v.kind=="tank":
 		if v.cd<=0 and v.ammo>0 and (g2 or v.tgt is Vehicle or v.tgt.bld or randf()<.02) and (g2 or los(v.eye(),aim,v.tgt) or v.tgt is Unit):
-			var s:=m.distance_to(aim)*.010; fire_shell(v,m,aim+Vector3(randf_range(-s,s),randf_range(-s,s)*.5,randf_range(-s,s)),"shell",190,ex,true); v.cd=6.5; v.ammo-=1; v.rec=1; v.why="Nã pháo"; fx.sound("cannon",m,5); fx.shake=minf(1.3,fx.shake+.35); fx.light(m,7,.16); var md:=(m-v.pos).normalized(); fx.muzzle(m,md,5.2,false); for sd in [-1,1]: fx.muzzle(m,(md*.45+Vector3(md.z,0,-md.x)*sd).normalized(),2.8,false)
-			fx.spark(m,14,9,md); fx.flash(m,5,Color(2.2,1.0,.3,.7),.12); for i in 4: fx.puff(m+md*(i*.9),2.2+i*.6,Color(.8,.78,.76,.6),1.6+i*.3,md*2.5)
-			for i in 7: fx.puff(Vector3(m.x+randf_range(-2.5,2.5),.3,m.z+randf_range(-2.5,2.5)),2.4,Color(.95,.95,.98,.5),1.5,md*1.5)
+			var s:=m.distance_to(aim)*.010; fire_shell(v,m,aim+Vector3(randf_range(-s,s),randf_range(-s,s)*.5,randf_range(-s,s)),"shell",190,ex,true); v.cd=6.5; v.ammo-=1; v.rec=1; v.why="Nã pháo"; fx.sound("cannon",m,5); var md:=(m-v.pos).normalized(); fx.muzzle(m,md,5.2,false); for sd in [-1,1]: fx.muzzle(m,(md*.45+Vector3(md.z,0,-md.x)*sd).normalized(),2.8,false)
 			if v.gp and randf()<.0: v.gp=null
 	elif v.kind=="hmg":
 		if v.cd<=0 and not g2 and valid(v.tgt):
@@ -447,7 +447,7 @@ var fast:=DisplayServer.get_name()=="headless" and OS.get_environment("AUTO")!="
 func _process(d:float)->void:
 	if puppet: pup(d); return
 	if fast: # chay thu khong man hinh: buoc co dinh, lap nhieu buoc moi khung
-		for i in maxi(1,int(Engine.time_scale)): step(.066); ground.q=[[],[],[]]; fx.puffs.clear(); fx.trs.clear(); fx.glows.clear(); fx.sparks.clear(); fx.chunks.clear(); fx.fires.clear(); fx.sq.clear()
+		for i in maxi(1,int(Engine.time_scale)): step(.066); ground.q=[[],[],[]]; fx.puffs.clear(); fx.trs.clear(); fx.glows.clear(); fx.sparks.clear(); fx.chunks.clear(); fx.fires.clear(); fx.sq.clear(); fx.rings.clear(); fx.smold.clear(); fx.jets.clear(); fx.embers.clear()
 	else: step(minf(d,.08))
 func pup(d:float)->void: # may khach: noi suy theo tin cua may chu
 	time+=d; var k:=1-exp(-d*11)
@@ -627,8 +627,7 @@ func _arty(v:Vehicle,d:float)->void:
 	if v.sp>.2 or absf(angle_difference(v.tyaw,ty))>.04 or v.cd>0: v.why="Đang lấy phần tử bắn"; return
 	var sp:=3.0 if spotted(v.team,p) else 10.0; if v.gp==null: sp+=1.2
 	v.cd=5.2; v.ammo-=1; v.salvo+=1; v.rec=1; v.why="Bắn cầu vồng, có quan sát" if sp<5 else "Bắn cầu vồng, không ai quan sát"; var m:=muzzle(v); var md:Vector3=(m-v.pos-Vector3(0,1.5,0)).normalized(); var a:=randf()*TAU; var q:Vector3=p+Vector3(cos(a),0,sin(a))*sqrt(randf())*sp; q.y=.1; var tm:=2.0+L/75.0
-	fx.sound("cannon",m,6); fx.shake=minf(1.3,fx.shake+.25); fx.muzzle(m,md,5.6,false); fx.light(m,7,.16); fx.tracer(m,m+md*90,Color(1,.7,.35)*1.6,true,0,130)
-	for i in 5: fx.puff(m+md*i,2.4+i*.6,Color(.8,.78,.76,.6),1.8+i*.3,md*2.4)
+	fx.sound("cannon",m,6); fx.muzzle(m,md,5.6,false); fx.tracer(m,m+md*90,Color(1,.7,.35)*1.6,true,0,130)
 	falls.append([time+tm-.32,q]); shells.append([time+tm,q,"arty",v,null])
 	if v.gp and v.salvo>=6: v.gp=null; v.salvo=0; say("%s bắn xong loạt"%v.name,v.pos,Color(.9,.9,.88),v.team)
 var falls:=[]

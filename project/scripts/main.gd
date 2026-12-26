@@ -291,4 +291,6 @@ func _cmd(c:String)->void:
 		"sel": sel=[] if a[1]=="-" else ([R[int(a[1])]] if a[1]!="all" else R)
 		"go": sim.order_move(sel,Vector3(float(a[1]),0,float(a[2])),a.size()>3 and a[3]=="1",int(a[4]) if a.size()>4 else -1)
 		"fire": for q in sel: if q is Vehicle: q.gp=Vector3(float(a[1]),float(a[2]),float(a[3]))
+		"kill": for v in sim.vehs: if v.kind==a[1] and not v.dead: v.hp=0; break
+		"cam": rig.tf=Vector3(float(a[1]),0,float(a[2])); rig.focus=rig.tf; rig.tsize=float(a[3]); rig.size=rig.tsize
 		"boom": sim.explode(Vector3(float(a[1]),float(a[2]),float(a[3])),"shell",null)
