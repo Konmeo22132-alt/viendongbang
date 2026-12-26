@@ -5,9 +5,9 @@ const START:=[[["rifle",20,72],["rifle",34,70],["mg",14,64],["at",38,62],["eng",
 const MIS:=[
 	{n="Đặt chân",d="Đội tiền trạm vào thị trấn lúc sáng sớm. Chiếm hai điểm A và B trước khi địch kịp tăng cường.",sky="dawn",lv=0,post="hold",me=[["rifle",20,72],["rifle",32,72],["mg",26,76],["apc",27,64]],en=[["rifle",12,-16],["mg",16,-20],["rifle",58,22],["rifle",20,-60]],pts=[160,60],goal=["Chiếm điểm A","Chiếm điểm B","Giữ cả hai trong 20 giây"],win="hold:AB:20",inc=[1.0,.45]},
 	{n="Giữ ngã tư",d="Địch phản công. Đào hào, dựng ụ súng quanh điểm A và cầm cự năm phút.",sky="day",lv=1,post="waves",me=[["rifle",14,-10],["mg",8,-12],["eng",12,-6],["eng",18,-4],["at",16,-8],["truck",24,6]],en=[["rifle",20,-80],["rifle",30,-82]],pts=[330,150],goal=["Giữ điểm A trong 5 phút","Không để mất A quá 40 giây"],win="defend:A:300",own={A=0},inc=[1.1,1.0]},
-	{n="Tiếng gầm phía bắc",d="Hai khẩu pháo tự hành địch đang nã vào thị trấn. Dùng drone tìm và phá chúng.",sky="dusk",lv=1,post="war",me=[["rifle",20,66],["rifle",34,66],["at",38,62],["tank",27,72],["drone",27,60],["fpv",24,66],["fpv",30,66]],en=[["rifle",-70,-58],["mg",-82,-52],["rifle",14,-30],["sph",-80,-78],["sph",-66,-80]],pts=[260,120],goal=["Phá hai khẩu pháo tự hành"],win="kill:sph",inc=[1.0,.7]},
+	{n="Tiếng gầm phía bắc",d="Hai khẩu pháo tự hành địch đang nã vào thị trấn. Dùng drone tìm và phá chúng.",sky="dusk",lv=1,post="war",me=[["rifle",20,66],["rifle",34,66],["at",38,62],["tank",27,72],["drone",27,60],["fpv",24,66],["fpv",30,66]],en=[["rifle",-70,-58],["mg",-82,-52],["rifle",14,-30],["sph",-80,-78],["sph",-66,-80]],pts=[380,100],goal=["Phá hai khẩu pháo tự hành"],win="kill:sph",inc=[1.1,.55]},
 	{n="Cắt đường tiếp tế",d="Đêm nay bốn xe tải địch sẽ qua đường lớn. Phục kích chúng, hoặc phá thẳng kho.",sky="night",lv=2,post="war",me=[["rifle",20,60],["at",32,60],["at",24,64],["mg",30,66],["eng",27,70],["apc",27,62]],en=[["rifle",20,-50],["mg",32,-48],["rifle",12,-18],["apc",27,-60]],pts=[280,150],goal=["Diệt 4 xe tải tiếp tế, hoặc phá kho địch"],win="trucks:4",works=[["depot",12,-46]],inc=[1.0,.8]},
-	{n="Viễn Đông Băng",d="Tổng tấn công. Phá sở chỉ huy địch ở rìa bắc thị trấn.",sky="storm",lv=2,post="war",me=START[0],en=[["rifle",18,-66],["rifle",33,-60],["mg",10,-24],["at",36,-64],["eng",20,-40],["tank",27,-76],["apc",27,-60]],pts=[420,320],goal=["Phá sở chỉ huy địch"],win="hq",works=[["bunker",16,-52],["nest",36,-50]],inc=[1.1,1.0]}]
+	{n="Viễn Đông Băng",d="Tổng tấn công. Phá sở chỉ huy địch ở rìa bắc thị trấn.",sky="storm",lv=2,post="war",me=START[0],en=[["rifle",18,-66],["rifle",33,-60],["mg",10,-24],["at",36,-64],["eng",20,-40],["tank",27,-76],["apc",27,-60]],pts=[520,280],goal=["Phá sở chỉ huy địch"],win="hq",works=[["bunker",16,-52],["nest",36,-50]],inc=[1.25,.95]}]
 const SKY:={day=[Color(1,.90,.76),.91,Color(.66,.72,.88),.56,Color(1,1,1)],dawn=[Color(1,.74,.56),.86,Color(.66,.68,.92),.58,Color(1,.97,.96)],dusk=[Color(1,.60,.36),.84,Color(.56,.56,.86),.56,Color(1,.95,.90)],night=[Color(.50,.62,1),.52,Color(.34,.42,.74),.60,Color(.80,.88,1)],storm=[Color(.86,.90,1),.55,Color(.70,.76,.90),.72,Color(.93,.96,1)]}
 var g; var s:Sim; var cf:={}; var M:={}; var net=null; var t0:=0.0; var hold:=0.0; var bad:=0.0; var step:=0; var chk:=0.0; var done:=[]; var wave:=0.0; var kills:=0; var tut:Tutor; var saved:=false
 func start(c:Dictionary)->void:
@@ -15,7 +15,7 @@ func start(c:Dictionary)->void:
 	if c.get("mode","")=="load":
 		data=Store.read(c.slot); if data==null: g.info="Không đọc được bản lưu"; g.state="menu"; cf={}; c={}
 		else: cf=data.cf; c=cf
-	if g.auto=="ft" and OS.get_environment("PLAN")!="luu": c.mode="tutorial"
+	if g.auto=="ft" and OS.get_environment("PLAN")!="luu" and not OS.has_environment("CF"): c.mode="tutorial"
 	var md:String=c.get("mode","menu"); d=c.get("diff",1); sky("day")
 	for h in [[0,Vector3(12,0,83)],[1,Vector3(12,0,-86)]]: g.works.clear(h[1],6); if data==null: g.works.add(h[0],"hq",h[1],PI if h[0]==0 else 0.0,true)
 	match md:
@@ -37,6 +37,7 @@ func start(c:Dictionary)->void:
 			if data==null: put(0,START[0]); put(1,START[1])
 			if g.auto!="trailer": ai(1,d)
 			if s.both_ai: ai(0,int(OS.get_environment("DIFF0")) if OS.has_environment("DIFF0") else d)
+	if g.auto=="ai" and md=="mission": s.both_ai=true; ai(0,2); if M.win.begins_with("defend"): s.ais[-1].zone=Vector3(16,0,-8)
 	if data: Store.unpack(g,data.st); unpack(data.war)
 	elif md=="mission":
 		var c0:=Vector3.ZERO; for q in g.roster(): c0+=(q.center() if q is Squad else q.pos)/g.roster().size()
@@ -80,7 +81,9 @@ func run(t:int,c:Array)->bool:
 					q.jobs.clear(); q.atk=e; for u in q.alive(): u.tgt=e; u.tgt_t=s.time+1
 				elif q.kind=="sph": q.gp=e.pos; q.salvo=0; continue
 				else: q.tgt=e; q.tgt_t=s.time+3; q.gp=null
-				if (q.center() if q is Squad else q.pos).distance_to(e.pos)>50: s.order_move([q],e.pos.lerp(q.center() if q is Squad else q.pos,.45),true); if q is Squad: q.atk=e
+				var c0:Vector3=q.center() if q is Squad else q.pos; var see:bool=s.los(q.alive()[0].eye() if q is Squad else q.pos+Vector3(0,2.4,0),e.chest(),e)
+				if c0.distance_to(e.pos)>50 or not see: # qua xa hoac bi che thi tien len
+					s.order_move([q],e.pos.lerp(c0,.45 if see else .2),true); if q is Squad: q.atk=e
 		"board":
 			var v:=pick(t,[[false,c[2]]]); if v.is_empty(): return false
 			var n:=0; for q in L: n+=int(s.board(q,v[0]))
@@ -107,10 +110,12 @@ func run(t:int,c:Array)->bool:
 			return s.build_order(pick(t,c[4]),t,g.works.place(t,c[1],c[2],c[3]))
 	return true
 # ---------- luat
+var lt:=-1.0
 func _process(d:float)->void:
 	if g.state=="menu" or s.puppet: return
+	d=s.time-lt if lt>=0 else 0.0; lt=s.time # tinh theo gio cua tran
 	for a in s.ais: if s.over<0: a.think()
-	if tut and g.auto!="ft": tut.tick(d)
+	if tut and (g.auto!="ft" or OS.get_environment("PLAN")=="hl"): tut.tick(d)
 	if M.is_empty() or s.over>=0: return
 	t0+=d; chk-=d; if chk>0: return
 	chk=.5; var w:PackedStringArray=M.win.split(":"); var F:={}; for f in s.town.flags: F[f.name]=f.own

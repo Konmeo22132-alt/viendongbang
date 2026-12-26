@@ -26,6 +26,36 @@ func t_xay()->void:
 	if ns:
 		g.war.run(0,["move",one(r),ns.p+Vector3(0,0,2),false,-1,Vector3.ZERO]); await until(func(): return ns.v and ns.v.crewed,30); ck("linh giu u sung",ns.v!=null and ns.v.crewed)
 	var a:int=s.squads.size(); var b=s.buy(0,"rifle"); ck("quan moi toi ham tien phuong",b!=null and b.center().z<86,str(b.center()) if b else "")
+func t_nv()->void: # ep dieu kien thang cua nhiem vu
+	var w=g.war; await until(func(): return false,3); s.pts[0]=1000; s.tickets[0]=250
+	print("nhiem vu ",w.M.n," dich ",s.pop(1)," ta ",s.pop(0)," muc tieu ",w.M.goal," cong trinh ",g.works.items.map(func(i): return "%d%s"%[i.team,i.k])); s.ais.clear()
+	match w.M.win.split(":")[0]:
+		"hold": w.setflag("A",0); w.setflag("B",0); for q in s.units: if q.team==1: s.hurt(q,999,q.pos,null)
+		"defend": w.t0=285; w.setflag("A",0)
+		"kill": for v in s.vehs.duplicate(): if v.kind=="sph": s.hurt_v(v,9999,v.pos,null)
+		"trucks": for i in g.works.items.duplicate(): if i.k=="depot" and i.team==1: g.works.destroy(i)
+		"hq": for i in g.works.items.duplicate(): if i.k=="hq" and i.team==1: g.works.hurt(i,99999)
+	var c:int=Cfg.v.camp; await until(func(): return s.over>=0,40); ck("thang "+w.M.n,s.over==0 and Cfg.v.camp>=int(w.cf.id)+1,"tien do %d->%d"%[c,Cfg.v.camp])
+func t_hl()->void: # choi het bai huan luyen
+	var w=g.war; var T=w.tut; var r=s.squads[0]; var e=s.squads[1]; var ap=s.vehs[0]; var L:=[]
+	while T.i<T.steps().size() and s.time<300 and s.over<0:
+		var i:int=T.i; await until(func(): return false,1.2)
+		match i:
+			0: g.rig.tf+=Vector3(0,0,-20)
+			1: g.sel=[r]
+			2: g.war.run(0,["move",one(r),Vector3(16,0,50),false,-1,Vector3.ZERO])
+			3: g.war.run(0,["move",one(r),s.town.blds[2].center(),false,0,Vector3.ZERO])
+			4: for j in 6:
+				if T.i!=i or T.foe.alive().is_empty(): break
+				g.war.run(0,["atk",one(r)+one(ap),"u",T.foe.alive()[0].id]); await until(func(): return T.i!=i,9)
+			5: g.war.run(0,["build","trench",Vector3(10,0,56),Vector3(18,0,56),one(e)])
+			6: for j in 30: if g.war.run(0,["build","nest",Vector3(18+randf()*18,0,50+randf()*20),Vector3(18,0,40),one(e)]): break
+			7: g.war.run(0,["move",one(ap),r.center()+Vector3(6,0,0),false,-1,Vector3.ZERO]); await until(func(): return ap.order=="hold",25); g.war.run(0,["board",one(r),ap.id])
+			8: g.war.run(0,["move",one(ap),Vector3(27,0,50),false,-1,Vector3.ZERO]); await until(func(): return ap.order=="hold",25); g.war.run(0,["unload",one(ap)])
+			9: s.buy(0,"rifle")
+		var t:=await until(func(): return T.i!=i,45); ck("buoc %d %s"%[i+1,T.steps()[i][0]],T.i!=i,"%.0fs"%t)
+		if T.i==i: break
+	await until(func(): return s.over>=0,3); ck("xong huan luyen",s.over==0)
 func t_x()->void:
 	var e=sq("eng",20,66); await until(func(): return false,2); g.war.run(0,["build","depot",Vector3(20,0,56),Vector3(20,0,50),one(e)])
 	for i in 8:

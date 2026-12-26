@@ -72,7 +72,7 @@ func _draw()->void:
 	draw_polyline(vp,Color(1,1,1,.6),1)
 	# --- bang mua va xay: 4 the
 	var x:=W-184.0; y=ms+16; var LS:=[["rifle","mg","at","eng"],["apc","truck","tank","sph","drone","fpv"],["trench","bags","wire","teeth","mine","nest","bunker"],["rally","depot","medic","repair"]]; var L:Array=LS[g.tab]; panel(Rect2(x,y,176,54+L.size()*28)); t(Vector2(x+10,y+17),"%d điểm"%int(s.pts[me]),ACC,13,true); t(Vector2(x+80,y+17),"quân %d/%d"%[s.pop(me),s.limit],DIM,11,false,2,86)
-	for q in 4: var r:=Rect2(x+6+q*41.5,y+23,40,20); button(r,"tab:%d"%q,g.tab==q); t(r.position+Vector2(0,14),["Quân","Xe","Công sự","Căn cứ"][q],TX if g.tab==q else DIM,9,g.tab==q,1,40)
+	for q in 4: var r:=Rect2(x+6+q*41.5,y+23,40,20); button(r,"tab:%d"%q,g.tab==q); t(r.position+Vector2(0,14),["Quân","Xe","Công sự","Căn cứ"][q],TX if g.tab==q else DIM,9,false,1,42)
 	for i in L.size():
 		var kk:String=L[i]; var B:=Works.K.has(kk); var c:int=Works.K[kk].c if B else s.KIND[kk][2]; var en:bool=s.pts[me]>=c and (B or s.pop(me)<s.limit); var r:=Rect2(x+8,y+48+i*28,160,25); var h:=button(r,("b:" if B else "buy:")+kk,g.mode=="b:"+kk,en); icon(kk,r.position+Vector2(17,12),TX if en else Color(.4,.4,.4)); t(r.position+Vector2(34,17),Works.K[kk].n if B else s.KIND[kk][0],TX if en else Color(.45,.45,.45),11); t(r.position+Vector2(108,17),str(c),ACC if en else Color(.45,.4,.3),11,true,2,46)
 		if h: var tx:String=Works.K[kk].d if B else {rifle="6 người, có quân y và lính cứu thương",mg="2 súng máy, áp chế mạnh",at="2 RPG, diệt xe",eng="Đào hào và xây nhanh gấp đôi",apc="Pháo tự động, chở 8 người",truck="Cấp đạn, sửa xe, chở 10 người",tank="Phá nhà và diệt xe",sph="Bắn cầu vồng, cần người quan sát",drone="Bay cao, soi địch cho pháo",fpv="Lao vào mục tiêu rồi nổ"}[kk]; var tw:=f.get_string_size(tx,0,-1,11).x+16; draw_rect(Rect2(x-tw-6,r.position.y+2,tw,20),BG); t(Vector2(x-tw+2,r.position.y+16),tx,TX,11)
@@ -89,7 +89,8 @@ func _draw()->void:
 		if not g.sel.any(func(q): return q is Vehicle and q.cargo.size()>0): os.pop_back()
 		var bw:=92.0; var x0:=W/2-os.size()*(bw+4)/2; panel(Rect2(x0-8,H-82,os.size()*(bw+4)+12,74)); t(Vector2(x0,H-66),g.describe(),TX,11,false,0,os.size()*(bw+4))
 		for j in os.size(): var r:=Rect2(x0+j*(bw+4),H-56,bw,40); button(r,"ord:"+os[j][0],g.mode==os[j][0]); t(r.position+Vector2(0,17),os[j][1],TX,11,true,1,bw); t(r.position+Vector2(0,33),os[j][2],DIM,10,false,1,bw)
-	if g.mode.begins_with("b:"): var K:Dictionary=Works.K[g.mode.substr(2)]; t(g.mouse+Vector2(16,-6),("%s: giữ chuột trái và kéo thành đường" if K.l>0 else "%s: bấm để đặt, giữ và kéo để xoay hướng")%K.n,ACC,12,true)
+	if g.mode.begins_with("b:") and solid(g.mouse): pass
+	elif g.mode.begins_with("b:"): var K:Dictionary=Works.K[g.mode.substr(2)]; t(g.mouse+Vector2(16,-6),("%s: giữ chuột trái và kéo thành đường" if K.l>0 else "%s: bấm để đặt, giữ và kéo để xoay hướng")%K.n,ACC,12,true)
 	elif g.mode!="": t(g.mouse+Vector2(16,-6),"Chọn mục tiêu bắn" if g.mode=="fire" else "Chọn nơi tiến công",ACC,12,true)
 	elif g.hover_b and g.sel.size()>0: t(g.mouse+Vector2(16,-6),"Vào nhà · tầng %d/%d  (%s/%s đổi tầng)"%[g.floor_+1,g.hover_b.fl,Cfg.key("up"),Cfg.key("down")],TX,12,true)
 	t(Vector2(W-150,H-10),"%d FPS · %.1fx"%[Engine.get_frames_per_second(),Engine.time_scale],Color(.1,.1,.12,.8),11,false,2,142)
@@ -106,7 +107,7 @@ func _goals(s:Sim,W:float)->void: # muc tieu nhiem vu, buoc huan luyen
 	elif not w.M.is_empty():
 		var st:=w.status(); var L:Array=w.M.goal; var tw:=250.0; for q in L: tw=maxf(tw,f.get_string_size(q,0,-1,12).x+44)
 		var hh:=12+L.size()*19+(20 if st!="" else 0); panel(Rect2(W/2-tw/2,y,tw,hh))
-		for i in L.size(): var c:=ACC if w.done[i] else TX; draw_rect(Rect2(W/2-tw/2+12,y+11+i*19,9,9),c,w.done[i],1.4); t(Vector2(W/2-tw/2+30,y+20+i*19),L[i],c,12)
+		for i in L.size(): var c:=ACC if w.done[i] else TX; draw_rect(Rect2(W/2-tw/2+12,y+11+i*19,9,9),c,w.done[i],1.4 if not w.done[i] else -1.0); t(Vector2(W/2-tw/2+30,y+20+i*19),L[i],c,12)
 		if st!="": t(Vector2(W/2-tw/2,y+20+L.size()*19),st,ACC,13,true,1,tw)
 func _world(s:Sim)->void:
 	var me:int=s.me; _place(s)

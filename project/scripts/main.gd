@@ -1,19 +1,21 @@
 extends Node3D
 var sim:Sim; var town:Town; var fx:FX; var rig:Rig; var ground:Ground; var works:Works; var hud:Hud; var sel:=[]; var mode:=""; var state:="menu"; var shown:=true; var drag:=false; var d0:=Vector2.ZERO; var mouse:=Vector2.ZERO; var hover_b=null; var floor_:=0; var r0:=Vector3.ZERO; var rs:=Vector2.ZERO; var rdown:=false; var face_on:=false; var auto:=OS.get_environment("AUTO"); var perf:=[]; static var quick:=false
-static var boot_probe:=false; static var boot:={}; var cf:={}; var page:="main"; var dragsl:=""; var bindk:=""; var tab:=0; var ba:=Vector3.ZERO; var bpress:=false; var war:War; var info:=""; var diff:=1
+static var stage:=0; static var boot_probe:=false; static var boot:={}; var cf:={}; var page:="main"; var dragsl:=""; var bindk:=""; var tab:=0; var ba:=Vector3.ZERO; var bpress:=false; var war:War; var info:=""; var diff:=1
 func _ready()->void:
 	randomize(); if auto!="": seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 5)
 	Cfg.boot(); MB.setup(); SoldierMesh.load_all(); ground=Ground.new(); add_child(ground); rig=Rig.new(); add_child(rig); fx=FX.new(); fx.rig=rig; add_child(fx); rig.fx=fx; town=Town.new(); town.fx=fx; town.ground=ground; fx.town=town; add_child(town)
 	sim=Sim.new(); town.sim=sim; town.build(); sim.town=town; sim.fx=fx; sim.ground=ground; sim.rig=rig; works=Works.new(); works.sim=sim; works.town=town; works.fx=fx; works.ground=ground; town.works=works; sim.works=works; add_child(works); add_child(sim)
 	hud=Hud.new(); hud.g=self; var cl:=CanvasLayer.new(); add_child(cl); var vg:=ColorRect.new(); var vm:=ShaderMaterial.new(); vm.shader=load("res://shaders/grade.gdshader"); vg.material=vm; vg.mouse_filter=Control.MOUSE_FILTER_IGNORE; vg.set_anchors_preset(Control.PRESET_FULL_RECT); fx.grade=vg; cl.add_child(vg); cl.add_child(hud)
 	Cfg.apply(self); cf=boot; boot={}
-	if cf.is_empty() and auto!="" and auto!="inp" and boot_probe==false or auto=="inp" and quick: cf={mode="skirmish",diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1}
+	if OS.has_environment("CF") and not boot_probe: cf=str_to_var(OS.get_environment("CF"))
+	if cf.is_empty() and auto!="" and auto!="inp" and boot_probe==false: cf={mode="skirmish",diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1}
 	war=War.new(); war.g=self; add_child(war); state="play" if not cf.is_empty() else "menu"; war.start(cf)
 	if auto=="ft":
 		var pb:=Probe.new(); add_child(pb)
 		if boot_probe: pb.g=self; pb.s=sim; print("sau   ",pb.sum()); pb.ck("tai lai giong truoc",str(pb.sum())==Net.note); await get_tree().create_timer(6).timeout; print("chay tiep t=%.0f quan %d"%[sim.time,roster().size()]); get_tree().quit()
 		else: pb.run(self)
-	elif auto=="inp" and quick: _again()
+	elif auto=="inp" and stage==1: _inp2()
+	elif auto=="inp" and stage==2: _again()
 	elif auto=="inp": get_tree().paused=true; _inp()
 	elif auto=="trailer": var tl:=Trailer.new(); tl.g=self; add_child(tl)
 	elif auto!="": _auto()
@@ -234,23 +236,34 @@ func _snap(n:String)->void: await RenderingServer.frame_post_draw; get_viewport(
 func _btn(id:String)->Vector2:
 	for b in hud.btn: if b[1]==id: return b[0].get_center()
 	return Vector2(-9,-9)
-func _inp()->void:
-	await get_tree().create_timer(.6).timeout; await _snap("i0"); print("menu: ",state," paused ",get_tree().paused)
-	await _click(_btn("start"),1); print("sau bam Vao tran: ",state," paused ",get_tree().paused)
-	var q=roster()[0]; await _click(hud.scr(q.center()+Vector3(0,4.2,0)),1); print("vt ",mouse," nhan ",hud.scr(q.center()+Vector3(0,4.2,0))," bam chon linh: ",sel.map(func(x): return x.name))
-	var b:Building=town.blds[11]; b=town.blds[2]; rig.tf=b.center(); rig.tsize=34; await get_tree().create_timer(1.5).timeout
-	var at:=hud.scr(b.center()+Vector3(0,3,0)); var mv:=InputEventMouseMotion.new(); mv.position=at; mv.global_position=at; Input.parse_input_event(mv); await get_tree().create_timer(.3).timeout; await _key(KEY_R); await _key(KEY_R); await _click(at,2); print("lenh vao nha: dest ",q.dest," nha ",town.bld_at(q.dest)==b," tang ",floor_)
-	Engine.time_scale=2; await get_tree().create_timer(26).timeout; Engine.time_scale=1; await _snap("i1"); print("tang linh: ",q.m.map(func(u): return [u.fl,u.st,u.why])); print("o trong nha: ",q.alive().filter(func(u): return u.bld==b).size(),"/",q.alive().size())
-	await _click(_btn("sq:5"),1); await _key(KEY_F); await _click(hud.scr(b.center()+Vector3(30,1,10)),1); print("xe ban vao: ",sel[0].name," gp ",sel[0].gp)
-	var n:=squads_n(); await _click(_btn("buy:rifle"),1); print("mua: ",squads_n()-n," diem ",int(sim.pts[0]))
-	rig.tf=Vector3(27,0,72); rig.tsize=46; await get_tree().create_timer(1.5).timeout; await _click(Vector2(250,200),1,Vector2(1000,600)); print("keo khung: ",sel.size()); await _key(KEY_ESCAPE); print("esc: ",state); await _snap("i2"); await _key(KEY_ESCAPE)
-	sim.tickets[1]=0; await get_tree().create_timer(.5).timeout; await _snap("i3"); print("ket thuc over=",sim.over," nut ",_btn("again")); await _click(_btn("again"),1)
+func _w(x:float)->void: await get_tree().create_timer(x,true,false,true).timeout
+func _mv(p:Vector2)->void: var m:=InputEventMouseMotion.new(); m.position=p; m.global_position=p; Input.parse_input_event(m); await _w(.15)
+func _inp()->void: # menu
+	await _w(.6); await _snap("m0")
+	for q in [["pg:camp","m1"],["pg:skir","m2"],["pg:load","m3"],["pg:net","m4"],["pg:help","m5"]]: await _click(_btn(q[0]),1); await _w(.15); await _snap(q[1]); print(q[0]," -> ",page); await _click(_btn("pg:main"),1)
+	await _click(_btn("pg:set"),1); await _w(.1); var r:=Rect2(); for b in hud.btn: if b[1]=="sl:sfx": r=b[0]
+	await _click(r.position+Vector2(r.size.x*.9,8),1,r.position+Vector2(r.size.x*.3,8)); print("thanh keo sfx=",Cfg.v.sfx); await _click(_btn("op:shadow:0"),1); print("bong do=",Cfg.v.shadow); await _click(_btn("op:shadow:2"),1)
+	await _click(_btn("key:attack"),1); await _w(.1); await _key(KEY_J); print("phim tien cong=",Cfg.key("attack")); await _snap("m6"); await _click(_btn("defkeys"),1); print("mac dinh=",Cfg.key("attack")); await _click(_btn("pg:main"),1)
+	await _click(_btn("pg:skir"),1); await _click(_btn("df:2"),1); stage=1; await _click(_btn("go:sk"),1)
+func _inp2()->void:
+	await _w(1); print("vao tran: ",state," do kho ",cf," quan ",roster().size()); sim.pts[0]=2000
+	var q=roster()[0]; await _click(hud.scr(q.center()+Vector3(0,4.2,0)),1); print("chon linh: ",sel.map(func(x): return x.name))
+	var b:Building=town.blds[2]; rig.tf=b.center(); rig.tsize=34; await _w(1.5); var at:=hud.scr(b.center()+Vector3(0,3,0)); await _mv(at); await _key(KEY_R); await _key(KEY_R); await _click(at,2); print("vao nha: ",town.bld_at(q.dest)==b," tang ",floor_)
+	rig.tf=Vector3(20,0,62); rig.tsize=40; await _w(1.5); await _key(KEY_1); sel=[sim.squads.filter(func(x): return x.kind=="eng" and x.team==0)[0]]; await _click(_btn("tab:2"),1); await _click(_btn("b:trench"),1); print("che do ",mode)
+	var A:=hud.scr(Vector3(12,0,58)); var B:=hud.scr(Vector3(23,0,54)); mouse=A; await _mv(A); bpress=true; ba=Vector3(12,0,58); await _mv(B); await _w(.2); await _snap("i1"); bpress=false; var n:=works.items.size(); await _click(A,1,B); print("dat hao: +",works.items.size()-n); await _click(A,2); print("thoat che do: '",mode,"'")
+	await _click(_btn("b:nest"),1); await _click(hud.scr(Vector3(27,0,62)),1); print("dat u sung: ",works.items.any(func(i): return i.k=="nest"))
+	var ap=sim.vehs.filter(func(v): return v.kind=="apc" and v.team==0)[0]; sel=[sim.squads.filter(func(x): return x.kind=="mg" and x.team==0)[0]]; rig.tf=ap.pos; await _w(1.2); await _click(hud.scr(ap.pos+Vector3(0,1,0)),2); print("ra lenh len xe: ",sel[0].ride==ap)
+	n=squads_n(); await _click(_btn("tab:0"),1); await _click(_btn("buy:rifle"),1); await _click(_btn("tab:1"),1); await _w(.1); await _click(_btn("buy:sph"),1); await _click(_btn("buy:drone"),1); print("mua: doi +",squads_n()-n," xe ",sim.vehs.filter(func(v): return v.team==0).map(func(v): return v.kind))
+	Engine.time_scale=3; rig.tf=Vector3(20,0,60); await get_tree().create_timer(36).timeout; Engine.time_scale=1; await _w(.4); await _snap("i2"); print("cong trinh xong: ",works.items.filter(func(i): return i.done).map(func(i): return i.k)," tren xe ",ap.aboard())
+	sel=[ap]; await _w(.1); await _click(_btn("ord:unload"),1); await _w(2.5); print("xuong xe con ",ap.aboard())
+	await _key(KEY_F5); print("luu nhanh ",Store.has("nhanh")); await _click(Vector2(250,240),1,Vector2(1000,600)); print("keo khung: ",sel.size()); mode=""; await _key(KEY_ESCAPE); await _w(.1); print("esc: ",state); await _snap("i3"); await _click(_btn("pg:set"),1); await _w(.1); await _snap("i4"); await _click(_btn("pg:main"),1); await _click(_btn("resume"),1); print("tiep tuc: ",state)
+	sim.tickets[1]=0; await _w(.5); await _snap("i5"); stage=2; await _click(_btn("again"),1)
 func _again()->void: # dem vat can trong khong gian vat ly: phai bang so da dang ky
 	for i in 30: await get_tree().process_frame
 	var n:=0; var q:=PhysicsShapeQueryParameters3D.new(); var s:=BoxShape3D.new(); s.size=Vector3(400,60,400); q.shape=s; var ids:={}
 	for h in sim.spc.intersect_shape(q,20000): ids[h.rid]=1
 	for k in ids: n+=int(not town.bodies.has(k))
-	print("danh lai: ",state," over=",sim.over," time=%.1f"%sim.time," vat can ",ids.size()," sot lai ",n," quan ",roster().size()); await _snap("i4"); get_tree().quit()
+	print("danh lai: ",state," over=",sim.over," time=%.1f"%sim.time," vat can ",ids.size()," sot lai ",n," quan ",roster().size()); await _snap("i6"); get_tree().quit()
 func squads_n()->int: return sim.squads.size()
 func valid_b(u)->bool: return u.tgt!=null and u.burst>0
 func _cmd(c:String)->void:

@@ -21,7 +21,11 @@ func think()->void:
 	for k in mem.keys(): if s.time-mem[k][1]>(14.0 if k>=0 else 30.0): mem.erase(k)
 	var sq:=s.squads.filter(func(q): return q.team==t and not q.alive().is_empty() and q.ride==null); var vs:=s.vehs.filter(func(v): return v.team==t and not v.dead and not v.auto and v.kind in ["tank","apc"])
 	_rest(sq,vs)
-	if post=="static": return
+	if post=="static": # giu cho, thinh thoang goi them mot doi danh lai
+		if s.pts[t]>170 and s.pop(t)<24:
+			var q=s.buy(t,["rifle","rifle","at","mg"].pick_random())
+			if q: var L:=s.town.flags.filter(func(f): return f.name!="C"); s.order_move([q],L.pick_random().p,true)
+		return
 	_engineers(sq.filter(func(q): return q.kind=="eng" and not q.ai.has("rest")))
 	_support(); _groups(sq,vs); if s.time>buyt: _buy(sq,vs)
 # ---------- don vi yeu thi lui ve hoi phuc

@@ -85,7 +85,7 @@ func finish(i:Dictionary)->void:
 				for a in range(-150,151,20): town.set_h(i.p+b*Vector3(sin(deg_to_rad(a)),0,cos(deg_to_rad(a)))*2.05,.9)
 			if not sim.puppet: i.v=sim.spawn(i.team,"hmg",i.p+Vector3(0,.55 if i.k=="bunker" else 0.0,0)); i.v.yaw=i.yaw; i.v.tyaw=i.yaw; i.v.nest=i; i.v.mhp=950.0 if i.k=="bunker" else 240.0; i.v.hp=i.v.mhp
 		_: m=MB.msh(i.k); i.body=town.solid(i.p+Vector3(0,1.4,0),Vector3(s.x-.8,2.8,s.y-1.0) if i.k!="repair" else Vector3(.3,.3,.3),i.yaw,i); if i.k!="repair": town.block(i.p,s.x-1.0,s.y-1.2,i.yaw,3.0)
-	n.mesh=m; if K[i.k].l<=0: n.material_override=MB.variant({team_col=Sim.COL[i.team],snow_amt=.55}); sim.say("%s đã xong"%K[i.k].n,i.p,Color(.7,.9,.7),i.team)
+	n.mesh=m; if K[i.k].l<=0: n.material_override=MB.variant({team_col=Sim.COL[i.team],snow_amt=.55}); if sim.time>.5: sim.say("%s đã xong"%K[i.k].n,i.p,Color(.7,.9,.7),i.team)
 	add_child(n); town.nav_dirty=true
 func clear(p:Vector3,r:float)->void:
 	for q in town.props: if q.hp>0 and q.k!="car" and q.p.distance_to(p)<r+1.0: q.hp=0; q.n.queue_free(); PhysicsServer3D.free_rid(q.b); town.bodies.erase(q.b); town.block(q.p,2.7 if q.k=="fence" else 2.4,0.0 if q.k=="fence" else 2.0,q.yaw,0.0)
