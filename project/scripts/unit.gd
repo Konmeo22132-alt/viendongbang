@@ -3,7 +3,7 @@ class_name Unit
 enum {ALIVE,DOWN,DEAD,RIDE}
 var sq; var team:int; var id:int; var w:int; var pos:Vector3; var yaw:=0.0; var tyaw:=0.0; var hp:=100.0; var st:=ALIVE; var fl:=0; var bld=null
 var path:=PackedVector3Array(); var pi:=0; var slot=null; var tgt=null; var tgt_t:=0.0; var burst:=0; var cd:=0.0; var ammo:=30; var rel:=0.0; var supp:=0.0; var prone:=false; var bleed:=0.0
-var why:=""; var seen:=0.0; var next:=0.0; var react:=0.0; var moved:=0.0; var step:=0.0; var help=null; var act:=0.0; var acta:=""; var carried=null; var hidef:=0; var run:=true; var cov:=0; var pend=null; var last_cov:=-9.0; var gren:=2; var rock:=5; var stuck:=0.0; var kills:=0; var mags:=8; var dip:=0.0; var job=null; var ride=null; var vel:=0.0; var pose:=""; var wasp:=false
+var why:=""; var seen:=0.0; var next:=0.0; var react:=0.0; var moved:=0.0; var step:=0.0; var help=null; var act:=0.0; var acta:=""; var carried=null; var hidef:=0; var run:=true; var cov:=0; var pend=null; var last_cov:=-9.0; var gren:=2; var rock:=5; var stuck:=0.0; var kills:=0; var mags:=8; var dip:=0.0; var job=null; var ride=null; var vel:=0.0; var pose:=""; var wasp:=false; var np:=Vector3.INF
 # animation
 var ca:=0.0; var cb:=0.0; var bl:=1.0; var clip:=""; var t:=0.0; var bs:=7.0; var yv:=0.0; var lean:=Vector2.ZERO; var pp:=Vector3.INF; var pv:=0.0; var flash:=0.0
 func play(c:String,force:=false)->void:

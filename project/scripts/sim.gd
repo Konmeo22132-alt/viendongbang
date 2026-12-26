@@ -1,5 +1,5 @@
 class_name Sim extends Node3D
-const COL:=[Color(.16,.36,.85),Color(.80,.14,.10)]
+static var COL:=[Color(.16,.36,.85),Color(.80,.14,.10)]
 const TR:=[Color(1,.75,.35)*1.6,Color(.45,1,.5)*1.5]
 const NAMES:=["Sói","Ưng","Báo","Gấu","Cáo","Hổ","Quạ","Diều","Lửng","Cú"]
 const KIND:={rifle=["Bộ binh",[1,1,1,1,2,4],140],mg=["Hỏa lực",[2,2,1,1],130],at=["Chống tăng",[3,3,1],130],eng=["Công binh",[1,1,1,1],110],truck=["Xe tiếp tế",[],90],apc=["Thiết giáp",[],220],tank=["Xe tăng",[],380],sph=["Pháo tự hành",[],340],drone=["Drone trinh sát",[],70],fpv=["Drone cảm tử",[],60],hmg=["Ụ súng máy",[],0]}
@@ -9,7 +9,9 @@ func _ready()->void:
 	mm=MultiMesh.new(); mm.transform_format=1; mm.use_colors=true; mm.use_custom_data=true; mm.mesh=SoldierMesh.mesh; mm.instance_count=260; mm.visible_instance_count=0; mm.custom_aabb=AABB(Vector3(-110,-5,-110),Vector3(220,60,220))
 	var x:=MultiMeshInstance3D.new(); x.multimesh=mm; add_child(x); spc=get_world_3d().direct_space_state; rq.collision_mask=1
 func net_ev(e:Array)->void: if rec: netq.append(e)
+var quiet:=false
 func say(s:String,p=null,c:=Color(.9,.9,.88),team:=-1)->void:
+	if quiet: return
 	if rec: netq.append(["m",s,p,c,team])
 	if team>=0 and team!=me: return
 	msgs.append([time,s,p,c]); if msgs.size()>7: msgs.pop_front()
@@ -102,7 +104,7 @@ func town_cover(p:Vector3,from:Vector3)->int: # 0 khong, 1 che thap, 2 tuong
 		if h>.5: b=1
 	return b
 func hurt(u:Unit,d:float,from:Vector3,by)->void:
-	if u.st!=Unit.ALIVE: return
+	if u.st!=Unit.ALIVE or puppet: return
 	u.hp-=d; u.supp=minf(1.3,u.supp+.4); if u.hp>0: ground.blood(u.pos,.35); if not u.prone and u.act<=0: u.pose="flinch"
 	if u.hp>0: return
 	drop(u); if by: by.kills+=1
@@ -121,12 +123,14 @@ func die(u:Unit,c:String)->void:
 	else: u.play("die_back"); u.t=9
 	if u.sq.living().is_empty(): say("Mất liên lạc với %s"%u.sq.name,u.pos,Color(1,.4,.3),u.team)
 func hurt_v(v:Vehicle,d:float,_from:Vector3,by)->void:
-	if v.dead: return
+	if v.dead or puppet: return
 	v.hp-=d; fx.flash(v.pos+Vector3(0,1.5,0),1.6,Color(2.2,1.1,.3),.12)
 	if d>60: fx.spark(v.pos+Vector3(0,1.6,0),26,10); fx.puff(v.pos+Vector3(0,2,0),3,Color(.2,.19,.18,.8),2.5,Vector3(0,1.6,0))
 	if v.hp>0 and v.hp<v.mhp*.4 and fmod(v.hp,7)<3: fx.puff(v.pos+Vector3(0,2,0),2.5,Color(.2,.19,.18,.7),4,Vector3(0,1.6,0))
 func kill_v(v:Vehicle)->void:
-	v.dead=true; lose(v.team,{tank=8,sph=6,apc=5,truck=2,hmg=1,drone=0,fpv=0}[v.kind]); eject(v,true); net_ev(["vk",v.id])
+	v.dead=true; lose(v.team,{tank=8,sph=6,apc=5,truck=2,hmg=1,drone=0,fpv=0}[v.kind]); net_ev(["vk",v.id]); var fo:bool=fx.on; fx.on=false; _boom(v); fx.on=fo
+func _boom(v:Vehicle)->void:
+	if not puppet: eject(v,true)
 	if v.soft() and v.kind!="truck":
 		fx.explosion(v.pos,3.6 if v.air else 5.0,not v.air); fx.sound("grenade",v.pos); fx.debris(v.pos,Vector3.ZERO,14,Color(.2,.2,.19),.2); v.snd.stop(); v.hull.queue_free(); PhysicsServer3D.free_rid(v.body); town.bodies.erase(v.body)
 		if v.nest and not v.nest.gone and not puppet: v.nest.v=null; works.destroy(v.nest)
@@ -138,6 +142,7 @@ func kill_v(v:Vehicle)->void:
 		var tw:=create_tween(); var p0:=v.tur.position; var r0:=v.tur.rotation; tw.tween_method(func(k:float): v.tur.position=p0+Vector3(1.9*k,7*k*(1-k)-.35*k,-1.2*k); v.tur.rotation=r0+Vector3(.9*sin(k*PI)+.16*k,k*2.2,.35*k),0.0,1.0,1.25)
 	town.block(v.pos,2.4,5.4,v.yaw,1.4); town.nav_dirty=true; say("Mất %s!"%v.name,v.pos,Color(1,.4,.3),v.team); say("Đã diệt %s địch"%v.name,v.pos,Color(.6,.9,.6),1-v.team)
 func splash(p:Vector3,r:float,dmg:float,by)->void:
+	if puppet: return
 	for u in units:
 		if u.st==Unit.DEAD or u.st==Unit.RIDE: continue
 		var d:=u.pos.distance_to(p); if d>r*1.9: continue
@@ -287,6 +292,7 @@ func assign_one(u:Unit)->void:
 	if u.slot: go(u,u.slot[0],u.slot[3],u.slot[4]); return
 	for q in cover_spots(u.sq.dest,8,threat(u.team,u.sq.dest)): if not taken.has(q[3]): take(u,q[3],q[1],q[2]); go(u,q[1]); return
 func crushed(b:Building,r:=Rect2(),f:=0)->void:
+	if puppet: return
 	if r.size==Vector2.ZERO: r=b.rect()
 	for u in units: if u.slot and u.slot[3]==b and u.slot[4]>=f and r.has_point(Vector2(u.slot[0].x,u.slot[0].z)): free_slot(u); u.path.clear(); u.pi=0
 	for u in units: if u.bld==b and u.st!=Unit.DEAD and r.grow(.4).has_point(Vector2(u.pos.x,u.pos.z)):
@@ -437,19 +443,37 @@ func flags_(d:float)->void:
 			elif f.own>=0 and f.own!=t and f.prog*g>0: f.own=-1; net_ev(["fo",town.flags.find(f),-1]); f.node.material_override=MB.variant({team_col=Color(.75,.75,.75),snow_amt=0.0})
 		f.node.rotation.y=.6+sin(time*2.1+f.p.x)*.16; if f.own>=0: own[f.own]+=1
 	economy(d,own)
-var fast:=DisplayServer.get_name()=="headless"; var prof:=[0,0,0,0]
+var fast:=DisplayServer.get_name()=="headless" and OS.get_environment("AUTO")!="net"; var prof:=[0,0,0,0]
 func _process(d:float)->void:
+	if puppet: pup(d); return
 	if fast: # chay thu khong man hinh: buoc co dinh, lap nhieu buoc moi khung
 		for i in maxi(1,int(Engine.time_scale)): step(.066); ground.q=[[],[],[]]; fx.puffs.clear(); fx.trs.clear(); fx.glows.clear(); fx.sparks.clear(); fx.chunks.clear(); fx.fires.clear(); fx.sq.clear()
 	else: step(minf(d,.08))
+func pup(d:float)->void: # may khach: noi suy theo tin cua may chu
+	time+=d; var k:=1-exp(-d*11)
+	for u in units:
+		if u.st==Unit.DEAD: u.anim(d); continue
+		if u.np!=Vector3.INF:
+			var o:=u.pos; u.pos=u.pos.lerp(u.np,k); u.yaw=lerp_angle(u.yaw,u.tyaw,k); var m:=u.pos.distance_to(o); u.vel=lerpf(u.vel,m/maxf(d,.001),k); u.step+=m
+			if u.step>.62: u.step=0; if not u.bld and u.st==Unit.ALIVE: var sd:=Vector3(cos(u.yaw),0,-sin(u.yaw))*(.13 if randi()%2 else -.13); ground.track(u.pos+sd,u.yaw,.17 if not u.prone else .55,.34 if not u.prone else .7,.10,.03)
+		var cv:=float(SoldierMesh.clips[u.clip].v); u.anim(d,clampf(u.vel/cv,.35,1.5) if cv>0 else 1.0)
+	for v in vehs:
+		if v.dead or v.np==Vector3.INF: continue
+		v.pos=v.pos.lerp(v.np,k); v.yaw=lerp_angle(v.yaw,v.ny,k); v.tyaw=lerp_angle(v.tyaw,v.nt,k); var f:=Vector3(sin(v.yaw),0,cos(v.yaw))
+		if v.air: v.hull.position=v.pos; v.hull.rotation=Vector3(v.sp*.018,v.yaw,sin(time*3+v.id)*.04); v.snd.pitch_scale=2.6+v.sp*.03; v.snd.volume_db=clampf(-19.0-Vector2(v.pos.x-rig.focus.x,v.pos.z-rig.focus.z).length()*.4-maxf(0,rig.size-26)*.12,-60,-14); continue
+		_vpose(v,f); v.trk+=v.sp*d
+		if v.trk>.5 and v.sp>.1: v.trk=0; var sd:=Vector3(f.z,0,-f.x)*(1.42 if v.kind in ["tank","sph"] else 1.22); for z in [-1,1]: ground.track(v.pos+sd*z-f*2,v.yaw,.6 if v.kind in ["tank","sph"] else .36,.62,.16,.13)
+	for f in town.flags: f.node.rotation.y=.6+sin(time*2.1+f.p.x)*.16
+	if dmgt<time: dmgt=time+4; _prune()
+	_draw_units(d)
 func step(d:float)->void:
-	time+=d; var t0:=Time.get_ticks_usec()
+	time+=d; var t0:=Time.get_ticks_usec(); fx.on=rec; fx.out=netq
 	for u in units: upd(u,d)
 	prof[0]+=Time.get_ticks_usec()-t0; t0=Time.get_ticks_usec()
 	for v in vehs.duplicate():
 		upv(v,d); if v.kind=="truck" and not v.dead: _truck(v,d)
 	while falls.size()>0 and falls[0][0]<=time: var w=falls.pop_front(); fx.tracer(w[1]+Vector3(9,62,-14),w[1],Color(1,.75,.5)*1.4,true,0,205); fx.sound("rpg",w[1],-4,.2)
-	prof[1]+=Time.get_ticks_usec()-t0; t0=Time.get_ticks_usec()
+	fx.on=false; prof[1]+=Time.get_ticks_usec()-t0; t0=Time.get_ticks_usec()
 	if dmgt<time: dmgt=time+4; _prune()
 	var k:=0
 	while k<shells.size():

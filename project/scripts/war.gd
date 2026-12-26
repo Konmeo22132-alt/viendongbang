@@ -17,6 +17,7 @@ func start(c:Dictionary)->void:
 		else: cf=data.cf; c=cf
 	if g.auto=="ft" and OS.get_environment("PLAN")!="luu" and not OS.has_environment("CF"): c.mode="tutorial"
 	var md:String=c.get("mode","menu"); d=c.get("diff",1); sky("day")
+	var cl:bool=md=="net" and Net.live and not Net.live.host; s.me=int(cl); Sim.COL=[Color(.80,.14,.10),Color(.16,.36,.85)] if cl else [Color(.16,.36,.85),Color(.80,.14,.10)]
 	for h in [[0,Vector3(12,0,83)],[1,Vector3(12,0,-86)]]: g.works.clear(h[1],6); if data==null: g.works.add(h[0],"hq",h[1],PI if h[0]==0 else 0.0,true)
 	match md:
 		"mission":
@@ -29,7 +30,10 @@ func start(c:Dictionary)->void:
 		"tutorial":
 			s.bleed=0; s.pts=[420.0,0.0]; s.inc=[1.0,0.0]; s.skill=[1.3,.3]; if data==null: put(0,[["rifle",20,72],["eng",32,74],["apc",27,66]])
 			tut=Tutor.new(); tut.w=self; tut.g=g
-		"net": s.pts=[320.0,320.0]; put(0,START[0]); put(1,START[1]); net=Net.live; net.begin(self)
+		"net":
+			net=Net.live; s.pts=[320.0,320.0]
+			if net.host: put(0,START[0]); put(1,START[1])
+			net.begin(self)
 		_:
 			s.skill=[1.0,[.5,.78,.95,1.08][d]]; s.inc=[[1.25,1.0,1.0,1.0][d],[.62,.85,1.05,1.25][d]]
 			if g.auto=="ai":
@@ -42,7 +46,7 @@ func start(c:Dictionary)->void:
 	elif md=="mission":
 		var c0:=Vector3.ZERO; for q in g.roster(): c0+=(q.center() if q is Squad else q.pos)/g.roster().size()
 		look(c0)
-	else: look(Vector3(27,0,62))
+	else: look(Vector3(27,0,-62 if s.me==1 else 62))
 	if md=="menu": g.rig.tf=Vector3(6,0,6); g.rig.focus=g.rig.tf; g.rig.tsize=64; g.rig.size=64
 	elif data==null: s.say({mission="Nhiệm vụ: "+M.get("n",""),tutorial="Huấn luyện bắt đầu"}.get(md,"Giữ A, B, C để rút cạn quân lực của địch"),null,Color(.95,.72,.30))
 func look(p:Vector3)->void: g.rig.tf=p*Vector3(1,0,1); g.rig.focus=g.rig.tf

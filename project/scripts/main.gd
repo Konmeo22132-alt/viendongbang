@@ -8,7 +8,7 @@ func _ready()->void:
 	hud=Hud.new(); hud.g=self; var cl:=CanvasLayer.new(); add_child(cl); var vg:=ColorRect.new(); var vm:=ShaderMaterial.new(); vm.shader=load("res://shaders/grade.gdshader"); vg.material=vm; vg.mouse_filter=Control.MOUSE_FILTER_IGNORE; vg.set_anchors_preset(Control.PRESET_FULL_RECT); fx.grade=vg; cl.add_child(vg); cl.add_child(hud)
 	Cfg.apply(self); cf=boot; boot={}
 	if OS.has_environment("CF") and not boot_probe: cf=str_to_var(OS.get_environment("CF"))
-	if cf.is_empty() and auto!="" and auto!="inp" and boot_probe==false: cf={mode="skirmish",diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1}
+	if cf.is_empty() and auto!="" and auto!="inp" and auto!="net" and boot_probe==false: cf={mode="skirmish",diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1}
 	war=War.new(); war.g=self; add_child(war); state="play" if not cf.is_empty() else "menu"; war.start(cf)
 	if auto=="ft":
 		var pb:=Probe.new(); add_child(pb)
@@ -17,6 +17,7 @@ func _ready()->void:
 	elif auto=="inp" and stage==1: _inp2()
 	elif auto=="inp" and stage==2: _again()
 	elif auto=="inp": get_tree().paused=true; _inp()
+	elif auto=="net": _nett()
 	elif auto=="trailer": var tl:=Trailer.new(); tl.g=self; add_child(tl)
 	elif auto!="": _auto()
 	else: get_tree().paused=state=="menu"
@@ -238,6 +239,24 @@ func _btn(id:String)->Vector2:
 	return Vector2(-9,-9)
 func _w(x:float)->void: await get_tree().create_timer(x,true,false,true).timeout
 func _mv(p:Vector2)->void: var m:=InputEventMouseMotion.new(); m.position=p; m.global_position=p; Input.parse_input_event(m); await _w(.15)
+func _nett()->void: # hai ban chay tren cung may, chi nghe 127.0.0.1
+	var h:=OS.get_environment("ROLE")=="host"; Cfg.v.ip="127.0.0.1"
+	if state=="menu": await _w(.5 if h else 3.0); Net.act(self,"host" if h else "join"); print("mo mang ",Net.note.replace("\n"," ")); return
+	var n=war.net; var W:=func(t:float): while sim.time<t and sim.over<0: await get_tree().process_frame
+	await W.call(3.0)
+	if not h:
+		print("khach: quan ",roster().size()," me ",sim.me); var q=roster()[0]; cmd(["move",ids([q]),Vector3(20,0,-30),true,-1,Vector3.ZERO]); cmd(["buy","rifle"]); var e=sim.squads.filter(func(x): return x.kind=="eng" and x.team==1)[0]; cmd(["build","trench",Vector3(12,0,-56),Vector3(22,0,-52),ids([e])])
+		n.send(["buy","khong_co"]); n.send(["move",5,"x"]); n.send(["xoa"]); n.send([])
+	else: war.ai(0,2)
+	await W.call(25.0); rig.tf=Vector3(20,0,-50); await _w(1.2); if DisplayServer.get_name()!="headless": await _snap("n1")
+	for t in [40.0,55.0]:
+		await W.call(t); print("t%.0f %s "%[t,"CHU  " if h else "KHACH"]," linh ",sim.units.filter(func(u): return u.st!=Unit.DEAD).size()," doi ",sim.squads.size()," xe ",sim.vehs.filter(func(v): return not v.dead).size()," works ",works.items.size(),"/",works.items.filter(func(i): return i.done).size()," nha ",town.blds.map(func(b): return Array(b.top).reduce(func(a,b2): return a+b2,0)).reduce(func(a,b2): return a+b2,0)," o thung ",town.blds.map(func(b): return b.pan.values().filter(func(p): return p[0]==9).size()).reduce(func(a,b2): return a+b2,0)," do vat ",town.props.filter(func(p): return p.hp<=0).size()," co ",town.flags.map(func(f): return f.own)," ve ",sim.tickets.map(func(x): return int(x))," diem ",int(sim.pts[1])," KB/s %.1f"%((n.bytes if h else n.got)/1024.0/maxf(1,sim.time)))
+		var L:=[]; for u in sim.units: if u.st==Unit.ALIVE and u.id%9==0: L.append("%d:%.0f,%.0f"%[u.id,u.pos.x,u.pos.z])
+		print("   vi tri "," ".join(L))
+	if DisplayServer.get_name()!="headless": var hot=sim.units.filter(func(u): return u.st==Unit.ALIVE and u.team==0 and u.seen>0); if hot.size()>0: rig.tf=hot[0].pos*Vector3(1,0,1); await _w(1.0); await _snap("n2")
+	if h: await _w(2.0); sim.tickets[0]=0; await _w(2.0)
+	else: await W.call(999.0); await _w(.3); print("khach thay ket thuc: over=",sim.over," me ",sim.me); await _snap("n3")
+	get_tree().quit()
 func _inp()->void: # menu
 	await _w(.6); await _snap("m0")
 	for q in [["pg:camp","m1"],["pg:skir","m2"],["pg:load","m3"],["pg:net","m4"],["pg:help","m5"]]: await _click(_btn(q[0]),1); await _w(.15); await _snap(q[1]); print(q[0]," -> ",page); await _click(_btn("pg:main"),1)

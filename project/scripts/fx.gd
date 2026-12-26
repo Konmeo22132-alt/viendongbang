@@ -48,7 +48,9 @@ func _ready()->void:
 	for i in 28: var a:=AudioStreamPlayer.new(); a.bus="SFX"; add_child(a); pool.append(a)
 	for n in ["rifle0","rifle1","rifle2","mg0","mg1","cannon","boom0","boom1","grenade","rpg","hit0","hit1","hit2","crack","collapse","click","radio","loop_wind","loop_engine"]: snd[n]=AudioStreamWAV.load_from_file(ProjectSettings.globalize_path("res://assets/%s.wav"%n))
 	var w:AudioStreamWAV=snd["loop_wind"]; w.loop_mode=1; w.loop_end=int(w.get_length()*w.mix_rate); var a2:=AudioStreamPlayer.new(); a2.stream=w; a2.volume_db=-17; a2.bus="GIO"; upool=AudioStreamPlayer.new(); upool.bus="UI"; add_child(upool); add_child(a2); a2.play()
+var rec:=false; var on:=false; var out=null
 func sound(n:String,at:Vector3,vol:=0.0,pv:=.07)->void:
+	if on and rec: out.append(["sd",n,at,vol])
 	var k:String=n.rstrip("0123456789"); if now-last.get(k,-1.0)<.035: return
 	last[k]=now; var d:=Vector2(at.x-rig.focus.x,at.z-rig.focus.z).length(); var db:float=vol-d*.17-maxf(0,rig.size-26)*.13
 	if db>-38: sq.append([now+d/340.0,n,db,randf_range(1-pv,1+pv)])
@@ -72,6 +74,7 @@ func flame(p:Vector3,s:float,life:float,v:=Vector3(0,1.2,0))->void: # luoi lua l
 	var x:=Puff.new(); x.p=p; x.s0=s*1.1; x.s1=s*1.9; x.life=life; x.v=v; x.c=Color.WHITE; x.fire=true; x.f0=randf_range(1,4); x.f1=x.f0+randf_range(9,14); x.r=randf_range(-.6,.6)
 	if puffs.size()<470: puffs.append(x)
 func muzzle(p:Vector3,d:Vector3,s:float,smoke:=true)->void:
+	if on and rec: out.append(["mz",p,d,s,smoke])
 	glows.append([p+d*s*.42,s*randf_range(.8,1.25),Color(2.4,1.15,.28),.055,.055,3,d,randf()]); flash(p,s*.55,Color(2.2,1.3,.5),.05); flash(Vector3(p.x,.06,p.z),s*2.6,Color(.55,.27,.07),.06,2)
 	if smoke: puff(p+d*s*.5,s*.55,Color(.86,.86,.88,.42),.8,d*2.2+Vector3(0,.4,0),.3)
 func spark(p:Vector3,n:int,sp:float,dir:=Vector3.ZERO)->void:
@@ -83,6 +86,7 @@ func burn(p:Vector3,s:float,secs:float)->void: fires.append([p,0.0,.42,s,now+sec
 func brass(p:Vector3,side:Vector3)->void: _deb(p,side*randf_range(1.6,2.8)+Vector3(0,randf_range(1,2.2),0),Basis(Vector3.UP,randf()*6).scaled(Vector3(.09,.035,.035)),Color(.80,.58,.20,1))
 func light(p:Vector3,e:float,t:float)->void: var l=lights[li]; li=(li+1)%3; l[0].position=p; l[1]=e; l[2]=t; l.resize(4); l[3]=t
 func tracer(a:Vector3,b:Vector3,c:Color,big:=false,hit:=0,sp:=230.0)->Tr:
+	if on and rec: out.append(["tr",a,b,c,big,hit,sp])
 	var t:=Tr.new(); t.p=a; t.d=(b-a).normalized(); t.left=a.distance_to(b); t.sp=sp; t.len=3.2 if big else 2.2; t.c=c; t.w=.11 if big else .06; t.hit=hit; trs.append(t); return t
 func impact(p:Vector3,k:int)->void: # 1 tuyet/dat 2 tuong 3 thep
 	if k==1: spikes(p,6,4.8,.05,Color(.93,.94,.97)); spikes(p,2,3.2,.05,Color(.35,.28,.22)); puff(p+Vector3(0,.35,0),.95,Color(.96,.96,1,.75),.75,Vector3(0,1.5,0),.25)
