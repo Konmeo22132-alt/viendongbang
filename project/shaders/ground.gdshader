@@ -1,6 +1,7 @@
 shader_type spatial;
 uniform sampler2D noise : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D mask : filter_linear, repeat_disable;
+uniform sampler2D tr : filter_linear, repeat_disable;
 uniform sampler2D scar : filter_linear, repeat_disable;
 varying vec3 w;
 void vertex(){ w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz; }
@@ -12,6 +13,7 @@ float hgt(vec2 p){
 }
 void fragment(){
 	vec2 p=w.xz; vec2 uv=(p+96.)/192.; float ins=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
+	if(ins>.5&&texture(tr,((p+96.)/.3+.5)/640.).r>.5) discard;
 	vec4 m=texture(mask,clamp(uv,.004,.996)); vec4 s=texture(scar,uv); s=mix(vec4(.5,0.,0.,1.),s,ins);
 	float n=texture(noise,p*.05).r; float f=texture(noise,p*.31).g; float g=texture(noise,p*1.3).g;
 	float e=.11; float h0=hgt(p); vec3 nn=normalize(vec3(h0-hgt(p+vec2(e,0.)),e*1.05,h0-hgt(p+vec2(0.,e))));

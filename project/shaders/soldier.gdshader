@@ -15,7 +15,7 @@ void vertex(){
 	rest=VERTEX;
 	VERTEX=mix(a,b,INSTANCE_CUSTOM.z); NORMAL=normalize(mix(na,nb,INSTANCE_CUSTOM.z));
 	float g=UV2.y; float w=floor(INSTANCE_CUSTOM.w+.5);
-	if(g>.5 && abs(g-w)>.1 && !(w>3.5&&g<1.5)) VERTEX=vec3(0.,.3,0.);
+	if(g>.5 && abs(g-w)>.1 && !(w>3.5&&w<4.5&&g<1.5)) VERTEX=vec3(0.,.3,0.);
 	vc=NORMAL*0.+CUSTOM0.rgb; cd=UV2.x; tint=COLOR.rgb;
 }
 float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}

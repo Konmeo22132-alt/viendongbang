@@ -29,7 +29,7 @@ class Tr:
 	var tl:=0.0
 	var arc:=0.0
 var puffs:Array[Puff]=[]; var trs:Array[Tr]=[]; var glows:=[]; var mf:MultiMesh; var ms:MultiMesh; var mg:MultiMesh; var md:MultiMesh; var di:=0; var dm:ShaderMaterial; var sm:ShaderMaterial
-var lights:=[]; var li:=0; var now:=0.0; var town; var rig; var snd:={}; var pool:Array[AudioStreamPlayer]=[]; var pi:=0; var sq:=[]; var shake:=0.0; var fires:=[]; var last:={}; var sparks:=[]; var chunks:=[]; var grade:ColorRect
+var lights:=[]; var li:=0; var now:=0.0; var town; var rig; var snd:={}; var pool:Array[AudioStreamPlayer]=[]; var pi:=0; var sq:=[]; var shake:=0.0; var fires:=[]; var last:={}; var sparks:=[]; var chunks:=[]; var grade:ColorRect; var q:=1.0; var flakes:MultiMesh; var upool:AudioStreamPlayer
 func mm(me:Mesh,n:int,mat:Material,pr:=0)->MultiMesh:
 	var m:=MultiMesh.new(); m.transform_format=1; m.use_colors=true; m.use_custom_data=true; m.mesh=me; m.instance_count=n; m.custom_aabb=AABB(Vector3(-400,-50,-400),Vector3(800,300,800)); m.visible_instance_count=0
 	var x:=MultiMeshInstance3D.new(); x.multimesh=m; x.material_override=mat; x.cast_shadow=0; mat.render_priority=pr; add_child(x); return m
@@ -42,24 +42,26 @@ func _ready()->void:
 	var gm:=ShaderMaterial.new(); gm.shader=load("res://shaders/glow.gdshader"); mg=mm(q,700,gm,3)
 	dm=ShaderMaterial.new(); dm.shader=load("res://shaders/debris.gdshader"); md=mm(BoxMesh.new(),2200,dm); md.visible_instance_count=2200
 	for i in 2200: md.set_instance_transform(i,Transform3D(Basis(),Vector3(0,-90,0))); md.set_instance_custom_data(i,Color(0,0,0,1e6))
-	sm=ShaderMaterial.new(); sm.shader=load("res://shaders/snow.gdshader"); var fl:=mm(q,420,sm,4); fl.visible_instance_count=420
+	sm=ShaderMaterial.new(); sm.shader=load("res://shaders/snow.gdshader"); var fl:=mm(q,420,sm,4); fl.visible_instance_count=420; flakes=fl
 	for i in 420: fl.set_instance_transform(i,Transform3D(Basis(),Vector3(randf(),randf(),randf())))
 	for i in 3: var l:=OmniLight3D.new(); l.omni_range=22; l.light_color=Color(1,.62,.28); l.light_energy=0; add_child(l); lights.append([l,0.0,0.0])
-	for i in 28: var a:=AudioStreamPlayer.new(); add_child(a); pool.append(a)
+	for i in 28: var a:=AudioStreamPlayer.new(); a.bus="SFX"; add_child(a); pool.append(a)
 	for n in ["rifle0","rifle1","rifle2","mg0","mg1","cannon","boom0","boom1","grenade","rpg","hit0","hit1","hit2","crack","collapse","click","radio","loop_wind","loop_engine"]: snd[n]=AudioStreamWAV.load_from_file(ProjectSettings.globalize_path("res://assets/%s.wav"%n))
-	var w:AudioStreamWAV=snd["loop_wind"]; w.loop_mode=1; w.loop_end=int(w.get_length()*w.mix_rate); var a2:=AudioStreamPlayer.new(); a2.stream=w; a2.volume_db=-17; add_child(a2); a2.play()
+	var w:AudioStreamWAV=snd["loop_wind"]; w.loop_mode=1; w.loop_end=int(w.get_length()*w.mix_rate); var a2:=AudioStreamPlayer.new(); a2.stream=w; a2.volume_db=-17; a2.bus="GIO"; upool=AudioStreamPlayer.new(); upool.bus="UI"; add_child(upool); add_child(a2); a2.play()
 func sound(n:String,at:Vector3,vol:=0.0,pv:=.07)->void:
 	var k:String=n.rstrip("0123456789"); if now-last.get(k,-1.0)<.035: return
 	last[k]=now; var d:=Vector2(at.x-rig.focus.x,at.z-rig.focus.z).length(); var db:float=vol-d*.17-maxf(0,rig.size-26)*.13
 	if db>-38: sq.append([now+d/340.0,n,db,randf_range(1-pv,1+pv)])
-func ui(n:String,db:=-8.0)->void: _play(n,db,1)
+func tone(c:Color)->void: grade.material.set_shader_parameter("tone",c)
+func snow_on(b:bool)->void: flakes.visible_instance_count=420 if b else 0
+func ui(n:String,db:=-8.0)->void: upool.stream=snd[n]; upool.volume_db=db; upool.play()
 func _play(n:String,db:float,p:float)->void: var a:=pool[pi]; pi=(pi+1)%pool.size(); a.stream=snd[n]; a.volume_db=db; a.pitch_scale=p; a.play()
 func puff(p:Vector3,s:float,c:Color,life:float,v:=Vector3.ZERO,s0:=.35)->Puff:
 	var x:=Puff.new(); x.p=p; x.v=v; x.s1=s; x.s0=s*s0; x.c=c; x.life=life; x.r=randf_range(-.5,.5); x.f0=randf_range(3,9); x.f1=x.f0+randf_range(16,26); x.s1=s*1.35; x.s0=s*s0*1.35
-	if puffs.size()<(430 if life>1.2 else 380): puffs.append(x)
+	if puffs.size()<(430 if life>1.2 else 380)*q and (q>=1 or randf()<q+.25): puffs.append(x)
 	return x
 func debris(p:Vector3,v:Vector3,n:int,c:Color,sz:=.18,spread:=4.5)->void:
-	for i in n:
+	for i in int(n*q):
 		var d:=Vector3(randf_range(-1,1),randf_range(.2,1.5),randf_range(-1,1))*spread*randf_range(.4,1.2); var s:=sz*randf_range(.3,1.1); var cc:=c.darkened(randf_range(0,.5)); cc.a=1
 		_deb(p,d+v,Basis(Vector3(randf(),randf(),.1).normalized(),randf()*6).scaled(Vector3(s,s*randf_range(.3,.8),s*randf_range(.5,1.4))),cc)
 func _deb(p:Vector3,v:Vector3,b:Basis,c:Color)->void: md.set_instance_transform(di,Transform3D(b,p)); md.set_instance_custom_data(di,Color(v.x,v.y,v.z,now)); md.set_instance_color(di,c); di=(di+1)%2200
@@ -74,7 +76,7 @@ func muzzle(p:Vector3,d:Vector3,s:float,smoke:=true)->void:
 	if smoke: puff(p+d*s*.5,s*.55,Color(.86,.86,.88,.42),.8,d*2.2+Vector3(0,.4,0),.3)
 func spark(p:Vector3,n:int,sp:float,dir:=Vector3.ZERO)->void:
 	for i in n:
-		if sparks.size()>170: return
+		if sparks.size()>170*q: return
 		var v:=(Vector3(randf_range(-1,1),randf_range(-.1,1.3),randf_range(-1,1)).normalized()+dir)*sp*randf_range(.35,1.15); var L:=randf_range(.25,.75); sparks.append([p,v,L,L])
 func chunk(p:Vector3,v:Vector3,s:float,hot:bool)->void: if chunks.size()<26: chunks.append([p,v,s,hot,0.0])
 func burn(p:Vector3,s:float,secs:float)->void: fires.append([p,0.0,.42,s,now+secs]); if fires.size()>16: fires.pop_front()

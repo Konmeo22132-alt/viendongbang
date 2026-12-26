@@ -1,29 +1,37 @@
 extends Node3D
-var sim:Sim; var town:Town; var fx:FX; var rig:Rig; var ground:Ground; var hud:Hud; var sel:=[]; var mode:=""; var state:="menu"; var shown:=true; var drag:=false; var d0:=Vector2.ZERO; var mouse:=Vector2.ZERO; var hover_b=null; var floor_:=0; var r0:=Vector3.ZERO; var rs:=Vector2.ZERO; var rdown:=false; var face_on:=false; var auto:=OS.get_environment("AUTO"); var perf:=[]; static var quick:=false
+var sim:Sim; var town:Town; var fx:FX; var rig:Rig; var ground:Ground; var works:Works; var hud:Hud; var sel:=[]; var mode:=""; var state:="menu"; var shown:=true; var drag:=false; var d0:=Vector2.ZERO; var mouse:=Vector2.ZERO; var hover_b=null; var floor_:=0; var r0:=Vector3.ZERO; var rs:=Vector2.ZERO; var rdown:=false; var face_on:=false; var auto:=OS.get_environment("AUTO"); var perf:=[]; static var quick:=false
+static var boot_probe:=false; static var boot:={}; var cf:={}; var page:="main"; var dragsl:=""; var bindk:=""; var tab:=0; var ba:=Vector3.ZERO; var bpress:=false; var war:War; var info:=""; var diff:=1
 func _ready()->void:
-	randomize(); if auto!="": seed(5)
-	MB.setup(); SoldierMesh.load_all(); ground=Ground.new(); add_child(ground); rig=Rig.new(); add_child(rig); fx=FX.new(); fx.rig=rig; add_child(fx); rig.fx=fx; town=Town.new(); town.fx=fx; town.ground=ground; fx.town=town; add_child(town); town.build()
-	sim=Sim.new(); sim.town=town; sim.fx=fx; sim.ground=ground; sim.rig=rig; town.sim=sim; add_child(sim); hud=Hud.new(); hud.g=self; var cl:=CanvasLayer.new(); add_child(cl); var vg:=ColorRect.new(); var vm:=ShaderMaterial.new(); vm.shader=load("res://shaders/grade.gdshader"); vg.material=vm; vg.mouse_filter=Control.MOUSE_FILTER_IGNORE; vg.set_anchors_preset(Control.PRESET_FULL_RECT); fx.grade=vg; cl.add_child(vg); cl.add_child(hud)
-	var a:=[]; for q in [["rifle",20,72],["rifle",34,70],["mg",14,64],["at",38,62],["tank",27,82],["apc",27,64]]: a.append(sim.spawn(0,q[0],Vector3(q[1],0,q[2])))
-	for q in [["rifle",18,-66],["rifle",33,-70],["mg",10,-24],["at",36,-64],["rifle",-20,-12],["tank",27,-80],["apc",27,-66]]: sim.spawn(1,q[0],Vector3(q[1],0,q[2]))
-	rig.tf=Vector3(27,0,62); rig.focus=rig.tf; sim.say("Chiếm ngã tư và giữ các điểm A, B, C",null,Color(.95,.72,.30))
-	if quick: state="play"
-	if auto=="inp" and quick: _again()
+	randomize(); if auto!="": seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 5)
+	Cfg.boot(); MB.setup(); SoldierMesh.load_all(); ground=Ground.new(); add_child(ground); rig=Rig.new(); add_child(rig); fx=FX.new(); fx.rig=rig; add_child(fx); rig.fx=fx; town=Town.new(); town.fx=fx; town.ground=ground; fx.town=town; add_child(town)
+	sim=Sim.new(); town.sim=sim; town.build(); sim.town=town; sim.fx=fx; sim.ground=ground; sim.rig=rig; works=Works.new(); works.sim=sim; works.town=town; works.fx=fx; works.ground=ground; town.works=works; sim.works=works; add_child(works); add_child(sim)
+	hud=Hud.new(); hud.g=self; var cl:=CanvasLayer.new(); add_child(cl); var vg:=ColorRect.new(); var vm:=ShaderMaterial.new(); vm.shader=load("res://shaders/grade.gdshader"); vg.material=vm; vg.mouse_filter=Control.MOUSE_FILTER_IGNORE; vg.set_anchors_preset(Control.PRESET_FULL_RECT); fx.grade=vg; cl.add_child(vg); cl.add_child(hud)
+	Cfg.apply(self); cf=boot; boot={}
+	if cf.is_empty() and auto!="" and auto!="inp" and boot_probe==false or auto=="inp" and quick: cf={mode="skirmish",diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1}
+	war=War.new(); war.g=self; add_child(war); state="play" if not cf.is_empty() else "menu"; war.start(cf)
+	if auto=="ft":
+		var pb:=Probe.new(); add_child(pb)
+		if boot_probe: pb.g=self; pb.s=sim; print("sau   ",pb.sum()); pb.ck("tai lai giong truoc",str(pb.sum())==Net.note); await get_tree().create_timer(6).timeout; print("chay tiep t=%.0f quan %d"%[sim.time,roster().size()]); get_tree().quit()
+		else: pb.run(self)
+	elif auto=="inp" and quick: _again()
 	elif auto=="inp": get_tree().paused=true; _inp()
-	elif auto=="trailer": state="play"; var tl:=Trailer.new(); tl.g=self; add_child(tl)
-	elif auto!="": state="play"; sim.both_ai=auto=="ai"; _auto()
+	elif auto=="trailer": var tl:=Trailer.new(); tl.g=self; add_child(tl)
+	elif auto!="": _auto()
 	else: get_tree().paused=state=="menu"
-	process_mode=PROCESS_MODE_ALWAYS; for n in [sim,town,fx]: n.process_mode=PROCESS_MODE_PAUSABLE
-func roster()->Array: return sim.squads.filter(func(s): return s.team==0 and not s.alive().is_empty())+sim.vehs.filter(func(v): return v.team==0 and not v.dead)
+	process_mode=PROCESS_MODE_ALWAYS; for n in [sim,town,fx,works,war]: n.process_mode=PROCESS_MODE_PAUSABLE
+func go(b:Dictionary)->void: boot=b; quick=true; get_tree().paused=false; Engine.time_scale=1; get_tree().reload_current_scene()
+func roster()->Array: return sim.squads.filter(func(s): return s.team==sim.me and not s.living().is_empty())+sim.vehs.filter(func(v): return v.team==sim.me and not v.dead and not v.auto and v.kind!="hmg")
 func held()->bool: return sel.size()>0 and sel[0].hold_fire
 func describe()->String:
 	if sel.size()>1: return "Đã chọn %d đội"%sel.size()
-	var q=sel[0]; if q is Vehicle: return "%s · %s · %d%% · %s"%[q.name,"xe tăng" if q.kind=="tank" else "thiết giáp",int(q.hp/q.mhp*100),"đạn pháo %d"%q.ammo if q.kind=="tank" else q.why]
+	var q=sel[0]; if q is Vehicle: return "%s · %s · %d%% · %s"%[q.name,sim.KIND[q.kind][0].to_lower(),int(q.hp/q.mhp*100),("đạn %d · "%q.ammo if q.kind in ["tank","sph"] else ("chở %d người · "%q.aboard() if q.cargo.size()>0 else ""))+q.why]
+	if q.alive().is_empty(): return "%s · đang ngồi trên xe"%q.name
+	var am:=0; for u in q.alive(): am+=int((u.mags<=1 and u.w!=3) or (u.w==3 and u.rock<=0))
 	var c:={}; for u in q.alive(): c[u.why]=c.get(u.why,0)+1
 	var b:=""; for k in c: if b=="" or c[k]>c[b]: b=k
-	return "%s · %s · %d người · %s"%[q.name,sim.KIND[q.kind][0].to_lower(),q.alive().size(),b]
+	return "%s · %s · %d người · %s%s"%[q.name,sim.KIND[q.kind][0].to_lower(),q.alive().size(),b," · SẮP HẾT ĐẠN" if am*2>=q.alive().size() else ""]
 func _process(_d:float)->void:
-	rig.free=state=="play"; sel=sel.filter(func(q): return (q is Squad and not q.alive().is_empty()) or (q is Vehicle and not q.dead))
+	rig.free=state=="play"; sel=sel.filter(func(q): return (q is Squad and not q.living().is_empty()) or (q is Vehicle and not q.dead))
 	hover_b=pick_b(mouse) if state=="play" and (auto=="" or auto=="inp") else null
 	if hover_b: floor_=clampi(floor_,0,hover_b.fl-1)
 	var want:={}
@@ -41,95 +49,140 @@ func world_at(s:Vector2)->Vector3:
 	var o:=rig.cam.project_ray_origin(s); var r:=sim.ray(o,o+rig.cam.project_ray_normal(s)*260); return r.position if not r.is_empty() else rig.ground_at(s)
 func pick_e(s:Vector2):
 	var b=null; var bd:=26.0
-	for u in sim.units: if u.team==1 and u.st==Unit.ALIVE and u.seen>0: var d:=hud.scr(u.pos+Vector3(0,.9,0)).distance_to(s); if d<bd: bd=d; b=u
-	for v in sim.vehs: if v.team==1 and not v.dead and v.seen>0: var d:=hud.scr(v.pos+Vector3(0,1,0)).distance_to(s)*.55; if d<bd: bd=d; b=v
+	for u in sim.units: if u.team!=sim.me and u.st==Unit.ALIVE and u.seen>0: var d:=hud.scr(u.pos+Vector3(0,.9,0)).distance_to(s); if d<bd: bd=d; b=u
+	for v in sim.vehs: if v.team!=sim.me and not v.dead and v.seen>0: var d:=hud.scr(v.pos+Vector3(0,1,0)).distance_to(s)*.55; if d<bd: bd=d; b=v
+	return b
+func pick_v(s:Vector2): # xe cho linh cua ta
+	var b=null; var bd:=34.0
+	for v in sim.vehs: if v.team==sim.me and not v.dead and not v.auto and v.kind in ["apc","truck"]: var d:=hud.scr(v.pos+Vector3(0,1,0)).distance_to(s); if d<bd: bd=d; b=v
 	return b
 func order(p:Vector2,face:=Vector3.ZERO)->void:
-	var e=pick_e(p); fx.ui("click",-6)
-	if e and face==Vector3.ZERO:
-		for q in sel: 
-			if q is Squad:
-				q.atk=e
-				for u in q.alive(): u.tgt=e; u.tgt_t=sim.time+1
-			else: q.tgt=e; q.tgt_t=sim.time+3; q.gp=null
-			if (q.center() if q is Squad else q.pos).distance_to(e.pos)>50: sim.order_move([q],e.pos.lerp(q.center() if q is Squad else q.pos,.45),true); if q is Squad: q.atk=e
+	var e=pick_e(p); fx.ui("click",-6); var tv=pick_v(p) if face==Vector3.ZERO and mode=="" else null
+	if tv and sel.any(func(q): return q is Squad):
+		if not cmd(["board",ids(sel.filter(func(q): return q is Squad)),tv.id]): sim.say("Xe không đủ chỗ",null,Color(1,.6,.4))
 		return
+	if e and face==Vector3.ZERO: cmd(["atk",ids(sel),"u" if e is Unit else "v",e.id]); mode=""; return
 	var b=pick_b(p); var w:Vector3=b.center() if b else rig.ground_at(p); if b: var hp=rig.ground_at(p); w=Vector3(clampf(hp.x,b.x0+1,b.x0+b.nx*3-1),0,clampf(hp.z,b.z0+1,b.z0+b.nz*3-1))
-	sim.order_move(sel,w,mode=="attack",floor_ if b else -1,face); mode=""
-func act(id:String)->void:
+	cmd(["move",ids(sel),w,mode=="attack",floor_ if b else -1,face]); mode=""
+func ids(a:Array)->Array: return a.map(func(q): return [q is Squad,q.id])
+func cmd(c:Array)->bool: # moi lenh cua nguoi choi di qua day, de choi mang gui di duoc
+	if war.net and war.net.client(): war.net.send(c); return true
+	return war.run(sim.me,c)
+func act(id:String,r:=Rect2())->void:
 	fx.ui("click",-6); var a:=id.split(":")
 	match a[0]:
-		"start": state="play"; get_tree().paused=false
+		"go": go({camp={mode="mission",id=int(a[2]) if a.size()>2 else 0},tut={mode="tutorial"},sk={mode="skirmish",diff=diff},load={mode="load",slot=a[2] if a.size()>2 else ""}}[a[1]])
+		"pg": page=a[1]; info=""
+		"df": diff=int(a[1])
 		"quit": get_tree().quit()
-		"again": quick=true; get_tree().paused=false; Engine.time_scale=1; get_tree().reload_current_scene()
+		"menu":
+			if war.net: war.net.close()
+			go({})
+		"resume": state="play"; page="main"; get_tree().paused=false
+		"again": go(cf if cf.get("mode","")!="load" else war.cf)
+		"next": go({mode="mission",id=int(war.cf.id)+1})
+		"save": sim.say("Đã lưu trận" if Store.save(self,a[1]) else "Không lưu được lúc này",null,Color(.7,.9,.7)); info="Đã lưu vào %s"%Store.label(a[1])
+		"net": war.net_act(a[1])
+		"sl": dragsl=a[1]; slide(r)
+		"tg": Cfg.v[a[1]]=not Cfg.v[a[1]]; Cfg.apply(self); Cfg.save()
+		"op": Cfg.v[a[1]]=int(a[2]); Cfg.apply(self); Cfg.save()
+		"key": bindk=a[1]
+		"defkeys":
+			for k in Cfg.ACTS: Cfg.keys[k[0]]=k[2]
+			Cfg.save()
+		"tab": tab=int(a[1])
+		"b": mode="" if mode==id else id
 		"sq":
-			var r:=roster(); var i:=int(a[1])-1
-			if i>=r.size(): return
-			if sel==[r[i]]: rig.tf=(r[i].center() if r[i] is Squad else r[i].pos)*Vector3(1,0,1)
-			elif Input.is_key_pressed(KEY_SHIFT): sel.append(r[i])
-			else: sel=[r[i]]
-		"buy": if not sim.buy(0,a[1]): sim.say("Chưa đủ điểm hoặc đã đủ quân",null,Color(1,.6,.4))
+			var R:=roster(); var i:=int(a[1])-1
+			if i>=R.size(): return
+			if sel==[R[i]]: rig.tf=(R[i].center() if R[i] is Squad else R[i].pos)*Vector3(1,0,1)
+			elif Input.is_key_pressed(KEY_SHIFT): sel.append(R[i])
+			else: sel=[R[i]]
+		"buy": if not cmd(["buy",a[1]]): sim.say("Chưa đủ điểm hoặc đã đủ quân",null,Color(1,.6,.4))
 		"ord": key_order(a[1])
+func slide(r:Rect2)->void: Cfg.v[dragsl]=snappedf(clampf((mouse.x-r.position.x)/r.size.x,0,1),.01)*(1.0 if dragsl!="cam" else 2.0); if dragsl=="scale": Cfg.v.scale=maxf(.5,Cfg.v.scale)
 func key_order(o:String)->void:
 	if sel.is_empty(): return
 	match o:
 		"attack","fire": mode="" if mode==o else o
-		"stop":
-			for q in sel:
-				q.order="hold"
-				if q is Vehicle: q.path.clear(); q.pi=0; q.gp=null
-				else: q.dest=q.center(); q.face=sim.threat(0,q.dest); sim.assign(q,q.alive()[0].fl)
-		"hold": var h:=not held(); for q in sel: q.hold_fire=h
-		"retreat": sim.order_move(sel,Vector3(27,0,80)); for q in sel: q.order="retreat"
+		"stop": cmd(["stop",ids(sel)])
+		"hold": cmd(["hold",ids(sel),not held()])
+		"retreat": cmd(["retreat",ids(sel)])
+		"unload": if not cmd(["unload",ids(sel)]): sim.say("Chọn xe đang chở lính để cho xuống",null,Color(1,.6,.4))
+func toggle_pause()->void:
+	if war.net: page="main"; state="pause" if state=="play" else "play"; return # choi mang khong dung hinh
+	if state=="play": state="pause"; page="main"; get_tree().paused=true
+	elif state=="pause": state="play"; get_tree().paused=false
 func _input(e:InputEvent)->void:
 	if e is InputEventMouse: mouse=e.position
 	if auto!="" and auto!="inp": return
 	if e is InputEventKey and e.pressed and not e.echo:
-		match e.physical_keycode:
-			KEY_ESCAPE:
-				if mode!="": mode=""
-				elif state=="play": state="pause"; get_tree().paused=true
-				elif state=="pause": state="play"; get_tree().paused=false
-			KEY_F11: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if DisplayServer.window_get_mode()!=DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_WINDOWED)
-			KEY_M: AudioServer.set_bus_mute(0,not AudioServer.is_bus_mute(0)); sim.say("Đã tắt tiếng" if AudioServer.is_bus_mute(0) else "Đã bật tiếng")
-			KEY_F10: shown=not shown
+		var kc:int=e.physical_keycode
+		if bindk!="":
+			if kc!=KEY_ESCAPE and not (kc>=KEY_0 and kc<=KEY_9): Cfg.bind(bindk,kc)
+			bindk=""; return
+		if hud.ed.has_focus(): return
+		var ac:=Cfg.act(kc)
+		if kc==KEY_ESCAPE:
+			if mode!="": mode=""; bpress=false
+			elif page!="main" and state!="play": page="main"
+			elif state!="menu": toggle_pause()
+			return
+		match ac:
+			"full": Cfg.v.full=not Cfg.v.full; Cfg.apply(self); Cfg.save()
+			"mute": AudioServer.set_bus_mute(0,not AudioServer.is_bus_mute(0)); sim.say("Đã tắt tiếng" if AudioServer.is_bus_mute(0) else "Đã bật tiếng")
+			"hide": shown=not shown
 		if state!="play": return
-		match e.physical_keycode:
-			KEY_Q: rig.tyaw-=PI/2
-			KEY_E: rig.tyaw+=PI/2
-			KEY_R: if hover_b: floor_=mini(floor_+1,hover_b.fl-1)
-			KEY_T: floor_=maxi(0,floor_-1)
-			KEY_C: key_order("attack")
-			KEY_F: key_order("fire")
-			KEY_X: key_order("stop")
-			KEY_V: key_order("hold")
-			KEY_B: key_order("retreat")
-			KEY_SPACE: Engine.time_scale=.35 if Engine.time_scale>.9 else 1.0
-			_: if e.physical_keycode>=KEY_0 and e.physical_keycode<=KEY_9: var k:int=e.physical_keycode-KEY_0; act("sq:%d"%(k if k>0 else 10))
+		match ac:
+			"rotl": rig.tyaw-=PI/2
+			"rotr": rig.tyaw+=PI/2
+			"up": if hover_b: floor_=mini(floor_+1,hover_b.fl-1)
+			"down": floor_=maxi(0,floor_-1)
+			"attack","fire","stop","hold","retreat","unload": key_order(ac)
+			"slow": if not war.net: Engine.time_scale=.35 if Engine.time_scale>.9 else 1.0
+			"trench": mode="" if mode=="b:trench" else "b:trench"
+			"build": tab=(tab+1)%4
+			"save": act("save:nhanh")
+			"load": if Store.has("nhanh") and not war.net: act("go:load:nhanh")
+			"": if kc>=KEY_0 and kc<=KEY_9: var k:int=kc-KEY_0; act("sq:%d"%(k if k>0 else 10))
 	if e is InputEventMouseButton:
 		if e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
-			for b in hud.btn: if b[0].has_point(mouse): if b[2]: act(b[1])
-			if hud.btn.any(func(b): return b[0].has_point(mouse)) or state!="play": return
+			for b in hud.btn:
+				if b[0].has_point(mouse):
+					if b[2]: act(b[1],b[0])
+					return
+			if state!="play" or sim.over>=0: return
 			if hud.miniR.has_point(mouse): mini_go(); return
-			if mode!="": 
+			if hud.solid(mouse): return
+			if mode.begins_with("b:"): bpress=true; ba=rig.ground_at(mouse); return
+			if mode!="":
 				if mode=="fire":
-					var w:=world_at(mouse); for q in sel: if q is Vehicle: q.gp=w
-					if not sel.any(func(q): return q is Vehicle): sim.say("Lệnh bắn vào điểm chỉ dành cho xe",null,Color(1,.6,.4))
+					if not sel.any(func(q): return q is Vehicle and q.kind!="truck"): sim.say("Lệnh bắn vào điểm chỉ dành cho xe có pháo và drone cảm tử",null,Color(1,.6,.4))
+					else: cmd(["fire",ids(sel),world_at(mouse)])
 					mode=""; fx.ui("click",-6)
 				else: order(mouse)
 				return
 			drag=true; d0=mouse
-		elif not e.pressed and e.button_index==MOUSE_BUTTON_LEFT and drag: drag=false; select(e.shift_pressed)
+		elif not e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+			if dragsl!="": dragsl=""; Cfg.apply(self); Cfg.save()
+			elif bpress:
+				bpress=false; var k:=mode.substr(2); fx.ui("click",-6)
+				if not cmd(["build",k,ba,rig.ground_at(mouse),ids(sel)]): sim.say("Không xây được: vướng, gần địch hoặc thiếu điểm",null,Color(1,.6,.4))
+				if Works.K[k].l<=0 and not e.shift_pressed: mode=""
+			elif drag: drag=false; select(e.shift_pressed)
 		elif e.button_index==MOUSE_BUTTON_RIGHT and state=="play":
 			if e.pressed:
-				if mode!="": mode=""; return
+				if mode!="": mode=""; bpress=false; return
 				rdown=true; rs=mouse; r0=rig.ground_at(mouse)
 			elif rdown:
 				rdown=false; if sel.size()>0: order(rs,(rig.ground_at(mouse)-r0).normalized() if rs.distance_to(mouse)>22 else Vector3.ZERO)
 				face_on=false
 		elif e.pressed and e.button_index==MOUSE_BUTTON_WHEEL_UP: rig.tsize=maxf(13,rig.tsize*.87)
 		elif e.pressed and e.button_index==MOUSE_BUTTON_WHEEL_DOWN: rig.tsize=minf(105,rig.tsize*1.15)
-	if e is InputEventMouseMotion and e.button_mask&MOUSE_BUTTON_MASK_LEFT and not drag and state=="play" and hud.miniR.has_point(mouse): mini_go()
+	if e is InputEventMouseMotion and dragsl!="":
+		for b in hud.btn: if b[1]=="sl:"+dragsl: slide(b[0])
+		if dragsl in ["vol","sfx","wind","ui"]: Cfg.apply(null)
+	elif e is InputEventMouseMotion and e.button_mask&MOUSE_BUTTON_MASK_LEFT and not drag and not bpress and state=="play" and hud.miniR.has_point(mouse): mini_go()
 func mini_go()->void: var q:=(mouse-hud.miniR.position)/hud.miniR.size*192-Vector2(96,96); rig.tf=Vector3(q.x,0,q.y)
 func select(add:bool)->void:
 	var hit:=[]; var box:=d0.distance_to(mouse)>8; var r:=Rect2(d0,mouse-d0).abs(); var bd:=30.0
@@ -153,6 +206,7 @@ func _auto()->void:
 	for q in a: # t|x,z,co|ten  ; x="b" bam theo giao tranh ; lenh: !ham
 		var z:=q.split("|"); var tm:=float(z[0])
 		while sim.time<tm and sim.over<0: await get_tree().process_frame; perf.append(get_process_delta_time()/Engine.time_scale)
+		if z[1]=="-": print("moc %.0f ve %d/%d diem %d/%d quan %d/%d mat %s co %s that %.0fs khung %.0fms prof %s"%[sim.time,sim.tickets[0],sim.tickets[1],sim.pts[0],sim.pts[1],sim.pop(0),sim.pop(1),sim.lost,town.flags.map(func(f): return f.own),Time.get_ticks_msec()/1000.0,get_process_delta_time()/Engine.time_scale*1000,sim.prof]); continue
 		if z[1].begins_with("!"): _cmd(z[1].substr(1)); continue
 		var v:=z[1].split(",")
 		if v[0]=="b":
@@ -166,6 +220,9 @@ func _auto()->void:
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOTD")+"/"+z[2]+".png")
 	perf.sort(); var s:=0.0; for p in perf: s+=p
 	print("thang=",sim.over); print("t=%.0f fps_tb=%.1f p95=%.1fms ve=%s diem=%s song=%d/%d stat=%s nha_sap=%d co=%s xe=%s"%[sim.time,perf.size()/s,perf[int(perf.size()*.95)]*1000,sim.tickets,sim.pts,sim.pop(0),sim.pop(1),sim.stat,town.blds.filter(func(b): return b.collapsed).size(),town.flags.map(func(f): return f.own),sim.vehs.map(func(v): return "%s%d"%[v.kind,v.hp])])
+	for q in sim.ais: print("AI%d "%q.t,q.log_," nhom ",q.groups.map(func(w): return w.st+w.f.name))
+	var wk:={}; for i in works.items: var k:String="%d%s%s"%[i.team,i.k,"" if i.done else "?"]; wk[k]=wk.get(k,0)+1
+	print("cong trinh ",wk," mat ",sim.lost)
 	var w:={}; for u in sim.units: if u.st==Unit.ALIVE: w[u.why]=w.get(u.why,0)+1
 	print(w); get_tree().quit()
 func _click(p:Vector2,b:int,q:=Vector2.INF)->void:

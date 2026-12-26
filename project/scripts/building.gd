@@ -183,15 +183,16 @@ func weak(k:int,f:int)->float: # ty le tuong da mat cua doan k o tang f
 func hit(f:int,s:int,i:int,dmg:float)->void:
 	if collapsed or f<0 or top[sec(s,i)]<=f: return
 	var p:Array=pan[key(f,s,i)]
-	if p[0]==9: return
+	if p[0]==9 or town.sim.puppet: return
 	var was:float=p[1]; p[1]-=dmg
 	if p[1]<=0:
-		p[0]=9; var w:=pt(s,(i+.5)*BAY,f*H+1.4,.1); town.fx.debris(w,out(s)*3.5,22,Color(.62,.58,.52)*tint,.28); town.fx.puff(w+out(s),3.4,Color(.62,.57,.52,.85),2.6,out(s)*1.2)
+		breach(f,s,i,dmg); if weak(sec(s,i),f)>(.42 if gable else .46): town.fall(self,sec(s,i),f)
+	elif was>maxhp*.8 and p[1]<=maxhp*.8 or dmg>30: dirty[f]=true; town.sim.net_ev(["bd",id,f,s,i,p[1]])
+func breach(f:int,s:int,i:int,dmg:float)->void: # thung mot o tuong
+		var p:Array=pan[key(f,s,i)]; p[0]=9; p[1]=0.0; town.sim.net_ev(["bp",id,f,s,i]); var w:=pt(s,(i+.5)*BAY,f*H+1.4,.1); town.fx.debris(w,out(s)*3.5,22,Color(.62,.58,.52)*tint,.28); town.fx.puff(w+out(s),3.4,Color(.62,.57,.52,.85),2.6,out(s)*1.2)
 		if dmg>30 and randf()<.30: town.fx.burn(w-out(s)*1.2+Vector3(0,-.9,0),2.6,randf_range(16,34))
 		if f==0: town.ground.crater(w+out(s)*1.4,1.7,.55); nav(); town.nav_dirty=true
 		dirty[f]=true; dirty[-1]=true
-		if weak(sec(s,i),f)>(.42 if gable else .46): town.fall(self,sec(s,i),f)
-	elif was>maxhp*.8 and p[1]<=maxhp*.8 or dmg>30: dirty[f]=true
 func blast(at:Vector3,r:float,dmg:float)->void:
 	if collapsed or not rect().grow(r).has_point(Vector2(at.x,at.z)): return
 	for f in range(maxi(0,int((at.y-r)/H)),mini(fl-1,int((at.y+r)/H))+1):

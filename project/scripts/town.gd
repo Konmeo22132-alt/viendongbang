@@ -1,6 +1,6 @@
 class_name Town extends Node3D
 const N:=320; const C:=.6
-var fx:FX; var ground:Ground; var sim; var h:=PackedFloat32Array(); var astar:=AStarGrid2D.new(); var vg:=AStarGrid2D.new(); var bodies:={}; var blds:Array[Building]=[]; var props:=[]; var trees:=[]; var tmm:MultiMesh; var flags:=[]; var nav_dirty:=false; var _sh:={}; var rng:=RandomNumberGenerator.new(); var tmat:ShaderMaterial; var falling:=[]
+var fx:FX; var ground:Ground; var sim; var h:=PackedFloat32Array(); var astar:=AStarGrid2D.new(); var vg:=AStarGrid2D.new(); var bodies:={}; var blds:Array[Building]=[]; var props:=[]; var trees:=[]; var tmm:MultiMesh; var flags:=[]; var nav_dirty:=false; var _sh:={}; var rng:=RandomNumberGenerator.new(); var tmat:ShaderMaterial; var falling:=[]; var fl2:=PackedByteArray(); var works
 func cell(p:Vector3)->Vector2i: return Vector2i(clampi(int((p.x+96)/C),0,N-1),clampi(int((p.z+96)/C),0,N-1))
 func pos(c:Vector2i)->Vector3: return Vector3((c.x+.5)*C-96,0,(c.y+.5)*C-96)
 func set_h(p:Vector3,v:float)->void: var c:=cell(p); h[c.y*N+c.x]=v; astar.set_point_solid(c,v>0)
@@ -15,6 +15,8 @@ func box_shape(s:Vector3)->RID:
 	return _sh[s]
 func solid(at:Vector3,s:Vector3,yaw:float,ow)->RID:
 	assert(is_inside_tree()); var b:=PhysicsServer3D.body_create(); PhysicsServer3D.body_set_mode(b,PhysicsServer3D.BODY_MODE_STATIC); PhysicsServer3D.body_set_space(b,get_world_3d().space); PhysicsServer3D.body_set_collision_layer(b,1); PhysicsServer3D.body_add_shape(b,box_shape(s)); PhysicsServer3D.body_set_state(b,PhysicsServer3D.BODY_STATE_TRANSFORM,Transform3D(Basis(Vector3.UP,yaw),at)); bodies[b]=ow; return b
+func trench(p:Vector3)->bool: var c:=cell(p); return fl2[c.y*N+c.x]&1
+func wired(p:Vector3)->bool: var c:=cell(p); return fl2[c.y*N+c.x]&2
 func block(at:Vector3,sx:float,sz:float,yaw:float,v:float)->void:
 	var b:=Basis(Vector3.UP,yaw); var x:=-sx*.5
 	while x<=sx*.5+.01:
@@ -28,7 +30,7 @@ func road(r:Rect2,ax:int)->void:
 		if ax==0: ground.paint(Rect2(r.position.x,r.position.y+w*o,r.size.x,.55),Color(1,0,0,.9),3)
 		else: ground.paint(Rect2(r.position.x+w*o,r.position.y,.55,r.size.y),Color(1,0,0,.9),3)
 func build()->void:
-	rng.seed=11; h.resize(N*N); h.fill(0); astar.region=Rect2i(0,0,N,N); astar.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; astar.update(); vg.region=Rect2i(0,0,128,128); vg.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; vg.update()
+	rng.seed=11; h.resize(N*N); h.fill(0); fl2.resize(N*N); fl2.fill(0); astar.region=Rect2i(0,0,N,N); astar.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; astar.update(); vg.region=Rect2i(0,0,128,128); vg.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; vg.update()
 	for f in [[Rect2(-96,-96,30,44),0],[Rect2(56,-96,40,40),1],[Rect2(-96,56,56,40),1],[Rect2(52,60,44,36),0],[Rect2(-30,-96,52,18),0]]: ground.paint(f[0],Color(0,.8,f[1],0),1)
 	road(Rect2(-96,-7,192,8),0); road(Rect2(23.5,-96,7,192),1); road(Rect2(-96,49,120,5),0); road(Rect2(-72,-54,96,4.5),0); road(Rect2(-40,28,64,3.5),0); ground.done()
 	for a in [[-60,-30.0,16,4,5,Color(1.0,.90,.68)],[39,-60,4,14,5,Color(.95,.95,.92)],[-30,13.2,12,4,5,Color(.98,.84,.62)],[-60,-72,12,4,4,Color(.86,.88,.90)]]:
@@ -91,9 +93,11 @@ func prop(q:Vector3,yaw:float,m:Mesh,s:Vector3,hp:float,k:String,mt)->void:
 	var n:=MeshInstance3D.new(); n.mesh=m; n.position=q; n.rotation.y=yaw; add_child(n); if mt: n.material_override=mt
 	var p:={p=q,yaw=yaw,s=s,hp=hp,k=k,n=n,b=RID()}; p.b=solid(q+Vector3(0,s.y*.5,0),s,yaw,p); props.append(p)
 func hurt_prop(p:Dictionary,d:float,from:Vector3)->void:
-	if p.hp<=0: return
-	p.hp-=d
-	if p.hp>0: return
+	if p.has("wk"): works.hurt(p,d); return
+	if p.hp<=0 or sim.puppet: return
+	p.hp-=d; if p.hp<=0: kill_prop(p,from)
+func kill_prop(p:Dictionary,from:Vector3)->void:
+	p.hp=0; sim.net_ev(["pk",props.find(p),from])
 	if p.k=="car":
 		fx.explosion(p.p,6.5); fx.sound("boom1",p.p,-3); p.n.material_override=MB.variant({burn=1.0}); p.n.rotation.z=randf_range(-.12,.12); fx.fires.append([p.p+Vector3(0,.8,0),0.0,.35,2.6]); ground.scorch(p.p,3); sim.splash(p.p+Vector3(0,.5,0),3.6,70,null)
 	else:
@@ -103,11 +107,16 @@ func blast(at:Vector3,r:float,dmg:float)->void:
 	for p in props: 
 		var d:float=p.p.distance_to(at); if p.hp>0 and d<r+1.2: hurt_prop(p,dmg*clampf(1.2-d/(r+1.2),0,1),at)
 	for i in trees.size():
-		var t=trees[i]; if t.fall==0 and t.p.distance_to(at)<r*.75 and dmg>40 and t.k<8: t.dir=((t.p-at)*Vector3(1,0,1)).normalized(); t.dir.y=.05; t.fall=.01; falling.append(i); if t.b.is_valid(): PhysicsServer3D.free_rid(t.b); bodies.erase(t.b); t.b=RID(); set_h(t.p,0.0)
+		var t=trees[i]; if t.fall==0 and t.p.distance_to(at)<r*.75 and dmg>40 and t.k<8: fell(i,(t.p-at)*Vector3(1,0,1))
+	if works: works.blast(at,r,dmg)
+func fell(i:int,d:Vector3)->void:
+	var t=trees[i]; if t.fall>0: return
+	t.dir=d.normalized(); t.dir.y=.05; t.fall=.01; falling.append(i); sim.net_ev(["tf",i,d]); if t.b.is_valid(): PhysicsServer3D.free_rid(t.b); bodies.erase(t.b); t.b=RID(); set_h(t.p,0.0)
 func collapse(b:Building)->void: # ca toa nha do day chuyen
 	for k in b.ns: if b.top[k]>0: get_tree().create_timer(k*.32,false).timeout.connect(fall.bind(b,k,0))
 func fall(b:Building,k:int,f:int)->void: # doan k do tu tang f tro len
 	if f>=b.top[k]: return
+	sim.net_ev(["bf",b.id,k,f])
 	var t:=b.top[k]; var r:=b.srect(k); var c:=Vector3(r.get_center().x,0,r.get_center().y); var T:=1.0+(t-f)*.32; var tw:=create_tween().set_parallel(true); var gs:=[]
 	b.show_floor(99)
 	for q in range(f,t+1):
@@ -125,7 +134,7 @@ func fall(b:Building,k:int,f:int)->void: # doan k do tu tang f tro len
 		if f==0: rubble(b,k)
 		else: spill(b,k))
 	for j in [k-1,k+1]: # keo do doan ben canh neu no cung da yeu
-		if j>=0 and j<b.ns and b.top[j]>f and b.weak(j,f)>(.2 if f==0 else .3): get_tree().create_timer(.7,false).timeout.connect(fall.bind(b,j,f))
+		if j>=0 and j<b.ns and not sim.puppet and b.top[j]>f and b.weak(j,f)>(.2 if f==0 else .3): get_tree().create_timer(.7,false).timeout.connect(fall.bind(b,j,f))
 func _rub(m:MB,g:RandomNumberGenerator,q:Vector3,b:Building)->void:
 	var big:=g.randf()<.35; m.box(q,Vector3(g.randf_range(1.2,2.8),.2,g.randf_range(1,2)) if big else Vector3(g.randf_range(.3,1),g.randf_range(.2,.7),g.randf_range(.3,1)),(b.tint*Color(.8,.78,.74) if g.randf()<.6 else Color(.36,.31,.27)).darkened(g.randf()*.35)*Color(1,1,1,0),b.lay if big else (5 if g.randf()<.25 else 7),63,Basis(Vector3(g.randf()-.5,.3,g.randf()-.5).normalized(),g.randf_range(-.7,.7)))
 func spill(b:Building,k:int)->void: # gach do ra chan tuong khi chi gay tang tren

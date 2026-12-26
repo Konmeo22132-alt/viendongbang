@@ -4,6 +4,10 @@ func _ready()->void:
 	MB.setup(); SoldierMesh.load_all(); var g:=Ground.new(); add_child(g); var r:=Rig.new(); r.free=false; add_child(r); var f:FX=FX.new(); f.rig=r; add_child(f); r.fx=f; var t:=Town.new(); t.fx=f; t.ground=g; f.town=t; add_child(t); var t0:=Time.get_ticks_msec(); t.build(); print("build ms ",Time.get_ticks_msec()-t0); t.sim=self
 	var a:=OS.get_environment("VIEW").split(","); r.tf=Vector3(float(a[0]),0,float(a[1])); r.focus=r.tf; r.tsize=float(a[2]); r.size=r.tsize
 	for i in 3: await get_tree().process_frame
+	if OS.has_environment("WK"): # "k:x:z:x2:z2,..." dat san cong trinh
+		var w=Works.new(); w.sim=self; w.town=t; w.fx=f; w.ground=g; t.works=w; add_child(w)
+		for q in OS.get_environment("WK").split(","):
+			var z:=q.split(":"); for e in w.pieces(z[0],Vector3(float(z[1]),0,float(z[2])),Vector3(float(z[3]),0,float(z[4]))): w.add(0,z[0],e[0],e[1],true)
 	for q in OS.get_environment("FALL").split(",",false): var z:=q.split(":"); t.fall(t.blds[int(z[0])],int(z[1]),int(z[2]))
 	if OS.has_environment("FALL"): await get_tree().create_timer(float(OS.get_environment("FT"))).timeout
 	if a.size()>3: 
@@ -14,3 +18,10 @@ func _ready()->void:
 	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT")); print("fps ",30/m," prim ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)," dc ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)); get_tree().quit()
 func splash(_a,_b,_c,_d)->void: pass
 func crushed(_b,_r=null,_f=0)->void: pass
+var puppet:=false; var me:=0
+func net_ev(_e)->void: pass
+var units:=[]; var vehs:=[]
+func say(_a,_b=null,_c=null,_d=0)->void: pass
+func explode(_a,_b,_c)->void: pass
+func spawn(_t,k,p):
+	var v:=Vehicle.new(); var n:=MeshInstance3D.new(); n.mesh=MB.msh(k+"_hull"); var u:=MeshInstance3D.new(); u.mesh=MB.msh(k+"_turret"); u.position.y=.78; n.add_child(u); n.position=p; n.rotation.y=PI; add_child(n); return v

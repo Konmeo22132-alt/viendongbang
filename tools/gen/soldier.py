@@ -82,6 +82,8 @@ box(G,(0,.0,.25),(.045,.055,.22),wood,g=1);loft(G,[(.34,.012,.012,0,0),(.58,.012
 box(G,(0,.0,.05),(.065,.10,.40),gun,g=2);box(G,(0,-.01,-.22),(.05,.10,.20),gun,g=2);box(G,(.03,-.12,.08),(.13,.15,.16),vest,g=2);loft(G,[(.25,.018,.018,0,0),(.78,.016,.016,0,0)],gun,g=2,n=5,axis='z')
 for x in(-.07,.07): box(G,(x,-.09,.55),(.015,.22,.015),gun,g=2,R=Rz(-x*300))
 loft(G,[(-.55,.05,.05,0,-.06),(-.30,.033,.033,0,-.06),(.40,.033,.033,0,-.06)],(.20,.23,.15),g=3,n=7,axis='z');loft(G,[(.40,.03,.03,0,-.06),(.50,.062,.062,0,-.06),(.60,.055,.055,0,-.06),(.76,.01,.01,0,-.06)],(.24,.28,.15),g=3,n=7,axis='z');box(G,(0,-.02,.0),(.03,.11,.04),wood,g=3)
+# xeng (nhom 5)
+loft(G,[(-.45,.018,.018,0,0),(.42,.018,.018,0,0)],wood,g=5,n=6,axis='z');box(G,(0,0,.56),(.20,.025,.30),(.22,.23,.24),g=5,taper=1);box(G,(0,0,-.47),(.13,.03,.04),wood,g=5)
 verts=np.array(verts);norms=np.array(norms);bone=np.array(bone);NV=len(verts)
 # ---------- tu the ----------
 D=dict(pp=V(0,.93,0),pr=V(0,0,0),cr=V(6,0,0),hd=V(0,0,0),fL=V(.11,.09,.04),fR=V(-.11,.09,-.04),aL=V(0,8,0),aR=V(0,-8,0),
@@ -135,6 +137,30 @@ def gait(p0,ph,stride,lift,bob,tw,back_=False):
         p['f'+s]=V(.09*x,.09+y,z); p['a'+s]=V(max(0,-sin(a))*55-(12 if cos(a)>.6 else 0),0,0)
     p['pp']=V(0,h+bob*abs(sin(ph))-bob*.5,p0['pp'][2]); p['pr']=p0['pr']+V(0,cos(ph)*tw*(1 if back_ else -1),0); p['cr']=p0['cr']+V(0,cos(ph)*tw*1.8*(-1 if back_ else 1),0)
     return p
+def step(p0,u,S,d,lift,bob=.03,sway=.02,tw=6,roll=3,kick=0.,arms=1.):
+    '''buoc di that: pha tru chan dung yen tren dat (truot lui deu), pha dua chan nhac len som, go chan roi tiep dat bang got'''
+    p=P(p0); h=p0['pp'][1]
+    for s_,x,o in(('L',1,0.),('R',-1,.5)):
+        a=(u+o)%1.
+        if a<d:
+            v=a/d; z=S-2*S*v; toe=max(0,(v-.62)/.38); y=.075*toe**1.6; pit=-20*max(0,1-v/.18)+44*toe**1.4
+        else:
+            v=(a-d)/(1-d); e=v*v*(3-2*v); z=-S+2*S*(.35*v+.65*e); y=.075*(1-v)**2+lift*np.sin(pi*v**.72); pit=44*(1-v)**1.5+kick*np.sin(pi*v**.6)-20*v**3
+        p['f'+s_]=V((.085-.02*S)*x,.09+y,z+p0['pp'][2]); p['a'+s_]=V(pit,0,0)
+    c=cos(2*pi*(u-d*.5)); c2=cos(4*pi*(u-d*.5)); lag=cos(2*pi*(u-d*.5)-.6)
+    p['pp']=V(sway*c,h-bob*c2,p0['pp'][2]); yw=sin(2*pi*(u-d*.5))
+    p['pr']=p0['pr']+V(1.5*c2,-tw*cos(2*pi*u),-roll*c); p['cr']=p0['cr']+V(2.2*cos(4*pi*(u-d*.5)-.9),tw*1.9*cos(2*pi*u-.25),roll*1.5*lag)
+    p['hd']=p0['hd']+V(-2.5*cos(4*pi*(u-d*.5)-.9),-tw*.8*cos(2*pi*u-.25),-roll*.6*lag)
+    p['wl']=p0['wl']+arms*V(.012*lag,-.016*cos(4*pi*(u-d*.5)-1.3),.012*sin(4*pi*u)); p['wr']=p0['wr']+arms*V(3.*cos(4*pi*(u-d*.5)-1.5),3.*lag,2*lag)
+    return p
+def spring(ps,fr=2.6,z=.55,fps=24,keep=('fL','fR','aL','aR')):
+    '''cho tung khop chay theo khoa bang lo xo: co quan tinh, vuot nhe roi moi dung'''
+    w=2*pi*fr; dt=1/fps/6; x={k:np.array(v,float) for k,v in ps[0].items()}; vel={k:np.zeros_like(x[k]) for k in x}; o=[]
+    for p in ps:
+        for _ in range(6):
+            for k in x: a=w*w*(p[k]-x[k])-2*z*w*vel[k]; vel[k]=vel[k]+a*dt; x[k]=x[k]+vel[k]*dt
+        o.append({k:(p[k] if k in keep or k=='free' else x[k].copy()) for k in x})
+    return o
 def rec(p,i): # giat sung
     k=[1,.55,.2,0][i%4]; q=P(p); q['wl']=p['wl']+V(0,.004,-.045)*k; q['wr']=p['wr']+V(-3.5,0,0)*k; q['cr']=p['cr']+V(-3,0,0)*k; return q
 def br(p,ph,a=1): q=P(p); q['cr']=p['cr']+V(1.2*sin(ph)*a,0,0); q['pp']=p['pp']+V(0,.004*sin(ph)*a,0); return q
@@ -147,48 +173,58 @@ def keys(ks,n): # [(t,pose)]
     return o
 W=2*pi; clips={}
 def C(name,poses,fps,loop=True): clips[name]=(poses,fps,loop)
-C('idle',[br(P(stand,hd=(0,28*sin(W*i/20),0)),W*i/20) for i in range(20)],8)
-C('walk',[gait(stand,W*i/16,.34,.13,.03,6) for i in range(16)],15)
-rn=P(pp=(0,.88,0),pr=(14,0,0),cr=(12,0,0),hd=(-18,0,0),wl=(-.08,.03,.24),wr=(16,48,0))
-C('run',[gait(rn,W*i/14,.52,.36,.075,11) for i in range(14)],20)
+def idle_(i,n):
+    a=W*i/n; p=P(stand,hd=(-2+4*sin(2*a+.5),30*sin(a)*abs(sin(a))**.3,2*sin(a))); k=sin(a+.8); p['pp']=V(.035*k,.915+.004*sin(3*a),0); p['pr']=V(0,5*k,-2.2*k); p['cr']=V(6+1.4*sin(3*a),-4*k,3*k); p['wr']=stand['wr']+V(2*sin(3*a),2*k,0); return p
+C('idle',[idle_(i,48) for i in range(48)],8)
+C('walk',[step(P(stand,cr=(8,0,0)),i/20,.36,.60,.10,.022,.030,6,3.5) for i in range(20)],22)
+rn=P(pp=(0,.875,0),pr=(10,0,0),cr=(15,0,0),hd=(-18,0,0),wl=(-.08,.05,.25),wr=(12,46,0))
+C('run',[step(rn,i/22,.47,.37,.30,.036,.018,11,4,26,1.5) for i in range(22)],42)
 cw=P(hunch,pp=(0,.70,0),wl=(-.11,.12,.25),wr=(6,16,0))
-C('crouch_walk',[gait(cw,W*i/16,.33,.14,.03,6) for i in range(16)],17)
-C('aim',[br(aimS,W*i/8) for i in range(8)],6); C('fire',[rec(aimS,i) for i in range(4)],24)
-C('crouch',[br(P(crI,hd=(-14,22*sin(W*i/16),0)),W*i/16) for i in range(16)],7)
-C('crouch_aim',[br(aimC,W*i/8) for i in range(8)],6); C('crouch_fire',[rec(aimC,i) for i in range(4)],24)
+C('crouch_walk',[step(cw,i/20,.33,.60,.12,.018,.028,6,3) for i in range(20)],32)
+def sw(p,i,n,a=1.): # tay sung lac nhe, nguoi dieu chinh trong tam
+    q=br(p,W*i/n*2,a); u=W*i/n; q['pr']=q['pr']+V(.6*sin(u),1.4*sin(u+.4)*a,0); q['cr']=q['cr']+V(0,1.2*sin(u)*a,1.0*sin(u+1)*a); q['hd']=q['hd']+V(1.2*sin(2*u),-1.5*sin(u),0); q['pp']=q['pp']+V(.008*sin(u+.4)*a,0,0); q['wr']=q['wr']+V(.8*sin(2*u+.7),1.0*sin(u),0); return q
+C('aim',[sw(aimS,i,24) for i in range(24)],10); C('fire',[rec(aimS,i) for i in range(4)],24)
+C('crouch',[sw(P(crI,hd=(-14+3*sin(2*W*i/36),30*sin(W*i/36)*abs(sin(W*i/36))**.3,0)),i,36,1.4) for i in range(36)],8)
+C('crouch_aim',[sw(aimC,i,24) for i in range(24)],10); C('crouch_fire',[rec(aimC,i) for i in range(4)],24)
 low=P(crI,pp=(0,.40,-.10),pr=(16,0,0),cr=(38,0,0),hd=(18,0,0),wl=(-.06,.0,.18),wr=(-50,20,0))
-C('cower',[br(low,W*i/8,2) for i in range(8)],14)
-C('prone',[br(prI,W*i/8,.5) for i in range(8)],5); C('prone_fire',[rec(prI,i) for i in range(4)],24)
+C('cower',[P(br(low,W*i/16,2),hd=(18+4*sin(W*i/8),6*sin(W*i/16),0),wl=low['wl']+V(0,.006*sin(W*i/5.33),0)) for i in range(16)],16)
+C('prone',[P(br(prI,W*i/20,.6),hd=(-48,16*sin(W*i/20),0)) for i in range(20)],8); C('prone_fire',[rec(prI,i) for i in range(4)],24)
 def crawl(ph):
-    p=P(prI); p['pr']=prI['pr']+V(0,9*sin(ph),0); s=sin(ph)
+    p=P(prI); p['pr']=prI['pr']+V(0,11*sin(ph),4*cos(ph)); p['cr']=prI['cr']+V(0,-9*sin(ph-.4),-5*cos(ph)); p['hd']=prI['hd']+V(0,-4*sin(ph),0); p['pp']=prI['pp']+V(.03*sin(ph),.012*abs(cos(ph)),.03*sin(2*ph)); s=sin(ph)
     p['fL']=V(.24+.10*max(0,s),.08,-.72+.22*max(0,s)); p['fR']=V(-.24-.10*max(0,-s),.08,-.72+.22*max(0,-s)); p['wl']=prI['wl']+V(0,-.05+.05*s,.0); p['wr']=V(-4,40,0); return p
-C('crawl',[crawl(W*i/16) for i in range(16)],15)
+C('crawl',[crawl(W*i/24) for i in range(24)],22)
 rl=P(crI,cr=(20,0,0),hd=(10,-8,0),wl=(-.08,.04,.24),wr=(-28,30,0)); rl2=P(rl,hL=(.10,-.32,.04)); rl3=P(rl,hL=(0,-.17,.12))
-C('reload',keys([(0,rl),(.25,rl3),(.45,rl2),(.65,rl3),(.8,rl3),(1,rl)],22),11,False)
+rl4=P(rl3,cr=(22,-6,0),wl=(-.08,.07,.23),wr=(-22,26,0)); C('reload',spring(keys([(0,aimC),(.12,rl),(.28,rl3),(.45,rl2),(.62,rl3),(.70,rl4),(.76,rl3),(.86,rl4),(1,aimC)],44),4.5,.6,22),22,False)
 t0=P(aimS,pr=(0,-50,0),cr=(-12,-10,0),hd=(0,50,0),free=1,HL=(.25,1.35,.45),HR=(-.35,1.75,-.35),wl=(.05,-.05,.2),wr=(40,60,0)); t1=P(aimS,pr=(8,18,0),cr=(24,10,0),free=1,HL=(.35,.95,-.05),HR=(-.05,1.35,.70),wl=(.05,-.05,.2),wr=(40,60,0))
-C('throw',keys([(0,aimS),(.4,t0),(.58,t1),(.75,t1),(1,aimS)],20),18,False)
+C('throw',spring(keys([(0,aimS),(.40,t0),(.52,t1),(.72,t1),(1,aimS)],30),4.0,.5,27),27,False)
 kn=P(pp=(0,.55,-.08),pr=(-18,20,0),cr=(-14,0,8),hd=(20,0,0),free=.6,fL=(.14,.09,.15),fR=(-.12,.09,-.18),HL=(.5,.8,.1),HR=(-.45,.7,-.1))
-C('die_back',keys([(0,aimS),(.35,kn),(.75,back),(.85,P(back,pp=(0,.17,-.02))),(1,back)],18),20,False)
+C('die_back',spring(keys([(0,aimS),(.10,P(aimS,pr=(-10,-10,0),cr=(-16,20,6),hd=(16,20,0))),(.36,kn),(.66,back),(.74,P(back,pp=(0,.17,-.02),HL=(.60,.20,-.42))),(1,back)],32),4.2,.5,28),28,False)
 kf=P(pp=(0,.45,.08),pr=(35,-10,0),cr=(30,0,-8),hd=(25,0,0),free=.6,fL=(.14,.09,-.2),fR=(-.13,.09,-.3),aL=(50,0,0),aR=(50,0,0),HL=(.35,.35,.45),HR=(-.3,.4,.3))
-C('die_front',keys([(0,aimS),(.35,kf),(.75,face),(1,face)],18),20,False)
+C('die_front',spring(keys([(0,aimS),(.10,P(aimS,cr=(26,-10,-6),hd=(10,0,0))),(.38,kf),(.68,face),(.76,P(face,pp=(0,.15,0))),(1,face)],32),4.2,.5,28),28,False)
 def wr_(i):
     a=W*i/20; p=P(back,HL=(.05,.30,-.12),HR=(-.06,.31,-.05)); p['fL']=V(.16,.09+.0*sin(a),.55+.16*sin(a)); p['fR']=V(-.15,.09,.72-.10*sin(a)); p['pr']=back['pr']+V(0,0,7*sin(a)); p['hd']=V(10+8*sin(2*a),15*sin(a),0); p['aL']=V(-10,0,0); return p
 C('wounded',[wr_(i) for i in range(20)],9)
+# dao dat: cam xeng (sung an), xuc, nhac, hat sang ben
+dp=P(crI,pp=(0,.66,-.05),pr=(26,0,0),cr=(24,0,0),hd=(-4,0,0),fL=(.16,.09,.26),fR=(-.15,.09,-.22),aR=(18,-20,0),hL=(0,0,.22),hR=(0,0,-.34))
+d1=P(dp,wl=(.02,-.10,.42),wr=(62,8,0)); d2=P(dp,pp=(0,.60,.02),pr=(32,4,0),wl=(.02,-.20,.44),wr=(56,8,0)); d3=P(dp,pp=(0,.74,-.06),pr=(14,-10,0),cr=(10,-14,0),wl=(.04,.0,.40),wr=(12,-6,0)); d4=P(dp,pp=(0,.78,-.05),pr=(8,-34,0),cr=(6,-32,0),hd=(6,-20,0),wl=(.12,.10,.40),wr=(-14,-40,30))
+C('dig',spring(keys([(0,d1),(.16,d2),(.28,d2),(.48,d3),(.62,d4),(.74,d4),(1,d1)],36),4.0,.62,24)[:-1],24)
+C('go_prone',spring(keys([(0,crI),(.35,P(crI,pp=(0,.36,.05),pr=(46,0,0),cr=(6,0,0),hd=(-30,0,0),fL=(.15,.09,-.10),fR=(-.15,.09,-.45),aL=(40,0,0),aR=(55,0,0))),(.75,prI),(1,prI)],18),4.5,.6,28),28,False)
+C('flinch',spring(keys([(0,aimC),(.25,P(aimC,pr=(16,-40,6),cr=(30,-16,12),hd=(16,-10,10),wl=(-.05,.06,.2),wr=(-18,40,0))),(1,aimC)],16),5,.5,28),28,False)
 dg=P(hunch,pp=(0,.70,-.05),pr=(30,0,0),cr=(30,0,0),hd=(-20,0,0),free=1,HL=(.17,.42,.42),HR=(-.17,.42,.42),wl=(0,.05,-.25),wr=(90,0,0),wroot=1)
-C('drag',[gait(dg,W*i/16,.26,.10,.02,7,True) for i in range(16)],14)
+C('drag',[P(step(dg,1-i/20,.26,.62,.10,.02,.035,7,4,0,.4),free=1) for i in range(20)],26)
 C('dragged',[P(back,pr=(-74,0,3*sin(W*i/8)),cr=(-6,0,0),HL=(.17,.42,-.72),HR=(-.17,.42,-.72),hd=(20,12*sin(W*i/8),0)) for i in range(8)],8)
 hk=P(crI,pp=(0,.44,-.05),pr=(16,0,0),cr=(32,0,0),hd=(12,0,0),free=1,wl=(0,.05,-.25),wr=(90,0,0),wroot=1)
 C('heal',[P(hk,HL=(.10+.05*sin(W*i/12),.30+.05*cos(W*i/12),.52),HR=(-.08,.28+.05*sin(W*i/12*2),.50-.04*cos(W*i/12))) for i in range(12)],11)
 vt=P(pp=(0,1.15,.1),pr=(35,0,0),cr=(20,0,0),free=.5,fL=(.18,.75,-.25),fR=(-.15,.95,.30),HL=(.25,.85,.35),HR=(-.3,1.2,.2))
 C('vault',keys([(0,rn),(.45,vt),(1,rn)],14),18,False)
-C('get_up',keys([(0,prI),(.4,P(crI,pp=(0,.38,0),pr=(45,0,0))),(.75,crI),(1,stand)],14),16,False)
-C('dazed',[P(gait(P(hunch,cr=(18,0,0)),W*i/20,.20,.10,.03,10),hd=(20,20*sin(W*i/20),12*sin(W*i/20))) for i in range(20)],11)
+C('get_up',spring(keys([(0,prI),(.35,P(crI,pp=(0,.38,0),pr=(45,0,0),cr=(20,0,0))),(.70,crI),(1,stand)],24),4.5,.65,24),24,False)
+C('dazed',[P(step(P(hunch,cr=(20,0,0)),i/28,.14,.66,.07,.03,.06,10,7),hd=(20+5*sin(W*i/14),20*sin(W*i/28),14*sin(W*i/28+.7))) for i in range(28)],16)
 blow=P(pp=(0,1.0,0),pr=(-60,0,40),cr=(10,20,0),free=1,fL=(.35,1.15,.55),fR=(-.15,.75,.65),HL=(.6,1.2,-.2),HR=(-.6,1.0,-.35))
-C('blown',keys([(0,aimS),(.3,blow),(.8,back),(1,back)],16),20,False)
+C('blown',spring(keys([(0,aimS),(.28,blow),(.66,back),(.76,P(back,pp=(0,.20,-.03))),(1,back)],28),4.4,.5,28),28,False)
 C('sit',[P(pp=(0,.42,0),pr=(0,0,0),fL=(.13,.05,.42),fR=(-.13,.05,.42),wl=(-.06,-.02,.22),wr=(-35,30,0)) for _ in range(1)],1)
 meta={};fr=[];fn=[]
 for k,(ps,fps,loop) in clips.items():
-    meta[k]=dict(s=len(fr),n=len(ps),fps=fps,loop=loop)
+    meta[k]=dict(s=len(fr),n=len(ps),fps=fps,loop=loop,v=dict(walk=1.6,run=4.9,crouch_walk=2.0,crawl=.9,drag=1.35).get(k,0))
     for p in ps: v,n=bake(p); mn=v[:,1].min(); v[:,1]+=max(0,-.03-mn); fr.append(v); fn.append(n)
 F=len(fr); fr=np.array(fr);fn=np.array(fn)
 a=np.ones((F,NV,4),np.float16);a[...,:3]=fr; a.tofile(OUT+'/sol_pos.bin')

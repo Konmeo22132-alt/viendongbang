@@ -1,3 +1,3 @@
 shader_type canvas_item;
-uniform float amt=.34;
-void fragment(){ vec2 q=SCREEN_UV-.5; float v=smoothstep(.38,.92,length(q*vec2(1.15,1.))); COLOR=vec4(.02,.035,.08,v*amt); }
+uniform float amt=.34; uniform vec4 tone=vec4(1.);
+void fragment(){ vec2 q=SCREEN_UV-.5; float v=smoothstep(.38,.92,length(q*vec2(1.15,1.)))*amt; float k=(1.-min(tone.r,min(tone.g,tone.b)))*.55; COLOR=vec4(mix(vec3(.02,.035,.08),tone.rgb*tone.rgb*.35,k),max(v,k*.5)); }
