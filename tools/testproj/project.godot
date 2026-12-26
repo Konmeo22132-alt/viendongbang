@@ -1,0 +1,22 @@
+config_version=5
+[application]
+config/name="Vien Dong Bang"
+run/main_scene="res://main.tscn"
+[display]
+window/size/no_focus=true
+window/size/borderless=true
+window/size/initial_position_type=0
+window/size/initial_position=Vector2i(-6000,-6000)
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+lights_and_shadows/directional_shadow/size=4096
+textures/canvas_textures/default_texture_filter=1
+
+[editor]
+movie_writer/mjpeg_quality=0.96
+movie_writer/video_quality=0.96

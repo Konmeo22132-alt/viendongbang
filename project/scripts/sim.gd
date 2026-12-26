@@ -1,0 +1,428 @@
+class_name Sim extends Node3D
+const COL:=[Color(.16,.36,.85),Color(.80,.14,.10)]
+const TR:=[Color(1,.75,.35)*1.6,Color(.45,1,.5)*1.5]
+const NAMES:=["Sói","Ưng","Báo","Gấu","Cáo","Hổ","Quạ","Diều","Lửng","Cú"]
+const KIND:={rifle=["Bộ binh",[1,1,1,1,2,4],140],mg=["Hỏa lực",[2,2,1,1],130],at=["Chống tăng",[3,3,1],130],apc=["Thiết giáp",[],220],tank=["Xe tăng",[],380]}
+var town:Town; var fx:FX; var ground:Ground; var rig:Rig; var units:Array[Unit]=[]; var squads:Array[Squad]=[]; var vehs:Array[Vehicle]=[]; var mm:MultiMesh; var time:=0.0; var tick:=0.0; var cur:=0; var tickets:=[250.0,250.0]; var pts:=[320.0,320.0]; var over:=-1; var msgs:=[]; var ai_t:=2.0; var wrecks:=[]; var both_ai:=false; var stat:={shots=0,hits=0,downs=0,dead=0,healed=0,heli=0}; var spc:PhysicsDirectSpaceState3D; var rq:=PhysicsRayQueryParameters3D.new(); var taken:={}; var shells:=[]; var dmgt:=0.0
+func _ready()->void:
+	mm=MultiMesh.new(); mm.transform_format=1; mm.use_colors=true; mm.use_custom_data=true; mm.mesh=SoldierMesh.mesh; mm.instance_count=260; mm.visible_instance_count=0; mm.custom_aabb=AABB(Vector3(-110,-5,-110),Vector3(220,60,220))
+	var x:=MultiMeshInstance3D.new(); x.multimesh=mm; add_child(x); spc=get_world_3d().direct_space_state; rq.collision_mask=1
+func say(s:String,p=null,c:=Color(.9,.9,.88))->void: msgs.append([time,s,p,c]); if msgs.size()>7: msgs.pop_front()
+func spawn(team:int,kind:String,p:Vector3,name:="")->Object:
+	if kind=="tank" or kind=="apc":
+		var v:=Vehicle.new(); v.team=team; v.kind=kind; v.pos=p; v.id=vehs.size(); v.yaw=PI if team==0 else 0.0; v.tyaw=v.yaw; v.name=name if name!="" else ("Tăng %d" if kind=="tank" else "BTR %d")%(v.id+1); v.mhp=1000.0 if kind=="tank" else 480.0; v.hp=v.mhp; v.dest=p; v.next=randf()
+		var mt:=MB.variant({team_col=COL[team],snow_amt=.45}); v.hull=MeshInstance3D.new(); v.hull.mesh=MB.msh(kind+"_hull"); v.hull.material_override=mt; v.tur=MeshInstance3D.new(); v.tur.mesh=MB.msh(kind+"_turret"); v.tur.material_override=mt; add_child(v.hull); v.hull.add_child(v.tur); v.tur.position=Vector3(0,1.32,.15) if kind=="tank" else Vector3(0,1.84,.55)
+		v.body=town.solid(p+Vector3(0,1.1,0),Vector3(3.3,2.2,6.4) if kind=="tank" else Vector3(2.7,2.3,6.8),v.yaw,v); v.snd=AudioStreamPlayer.new(); var s:AudioStreamWAV=fx.snd["loop_engine"]; s.loop_mode=1; s.loop_end=int(s.get_length()*s.mix_rate); v.snd.stream=s; v.snd.volume_db=-60; v.snd.pitch_scale=.9 if kind=="tank" else 1.25; add_child(v.snd); v.snd.play(); vehs.append(v); return v
+	var q:=Squad.new(); q.team=team; q.kind=kind; q.id=squads.size(); q.name=name if name!="" else "%s %d"%[NAMES[q.id%10],q.id+1]; q.dest=p; q.born=time; squads.append(q)
+	for i in KIND[kind][1].size():
+		var u:=Unit.new(); u.sq=q; u.team=team; u.w=KIND[kind][1][i]; u.id=units.size(); u.pos=town.pos(town.near_free(town.cell(p+Vector3((i%3)*1.7-1.7,0,(i/3)*1.8)))); u.yaw=PI if team==0 else 0.0; u.tyaw=u.yaw; u.ammo=_mag(u.w); u.play("idle"); u.next=randf()*.3; units.append(u); q.m.append(u)
+	return q
+func _mag(w:int)->int: return [0,30,100,1,30][w]
+func pop(t:int)->int:
+	var n:=0
+	for u in units: n+=int(u.team==t and u.st==Unit.ALIVE)
+	for v in vehs: n+=4*int(v.team==t and not v.dead)
+	return n
+func buy(t:int,k:String)->bool:
+	var c:int=KIND[k][2]; if pts[t]<c or pop(t)>=46: return false
+	pts[t]-=c
+	var p:=Vector3(27+randf_range(-3,3),0,91 if t==0 else -91); var s=spawn(t,k,p); if t==0: say("%s đã tới"%s.name,p); fx.ui("radio"); order_move([s],Vector3(27,0,76)) 
+	return true
+# ---------- nhin & ban
+func ray(a:Vector3,b:Vector3,ex:Array[RID]=[])->Dictionary: rq.from=a; rq.to=b; rq.exclude=ex; return spc.intersect_ray(rq)
+func los(a:Vector3,b:Vector3,o)->bool:
+	var r:=ray(a,b); if r.is_empty(): return true
+	return o is Vehicle and is_same(town.bodies.get(r.rid),o)
+func valid(t)->bool: return t!=null and ((t is Unit and t.st==Unit.ALIVE) or (t is Vehicle and not t.dead))
+func acquire(u,rng:float,av:bool)->void:
+	var best=null; var bs:=1e9; var c:=[]; var ep:Vector3=u.eye()
+	for e in units:
+		if e.team!=u.team and e.st==Unit.ALIVE: var d:float=e.pos.distance_squared_to(u.pos); if d<rng*rng: c.append([d*(1.0 if e.seen>0 else 1.3)*(3.0 if av else 1.0)*(.5 if e==u.tgt else 1.0),e])
+	for e in vehs:
+		if e.team!=u.team and not e.dead: var d:float=e.pos.distance_squared_to(u.pos); if d<rng*rng*1.4: c.append([d*(.08 if av else 7.0),e])
+	c.sort_custom(func(a,b): return a[0]<b[0])
+	for i in mini(7,c.size()):
+		var e=c[i][1]
+		if los(ep,e.chest() if e is Vehicle else e.eye(),e): e.seen=3.5; if best==null: best=e; bs=c[i][0]; if i>2: break
+	if best!=u.tgt: u.react=randf_range(.25,.8)
+	u.tgt=best; u.tgt_t=time
+func suppress(p:Vector3,r:float,a:float,team:int)->void:
+	for e in units: if e.team!=team and e.st==Unit.ALIVE and absf(e.pos.y-p.y)<2.5: var d:=Vector2(e.pos.x-p.x,e.pos.z-p.z).length(); if d<r: e.supp=minf(1.3,e.supp+a*(1-d/r*.6))
+func shoot(u,from:Vector3,t,dmg:float,acc:float,big:=false)->void: # mot vien dan
+	stat.shots+=1; var to:Vector3=t.chest() if t is Vehicle or not t.cov else t.eye()-Vector3(0,.1,0); var d:=from.distance_to(to); var p:=acc*(1.0 if u.team==0 or both_ai else .78)*clampf(1.25-d/75.0,.12,1)
+	if t is Unit:
+		if t.prone: p*=.55
+		if t.bld: p*=.42
+		elif t.cov>0 and town_cover(t.pos,from)>0: p*=.38
+		if not t.path.is_empty() and t.pi<t.path.size(): p*=.62
+	else: p*=2.5
+	var hit:=randf()<p; var end:=to
+	if not hit: var s:=d*.028+.35; end=to+Vector3(randf_range(-s,s),randf_range(-s*.6,s*.5),randf_range(-s,s)); end=from+(end-from)*1.6
+	else: end=from+(to-from)*1.02
+	var ex:Array[RID]=[]; if u is Vehicle: ex.append(u.body)
+	var r:=ray(from,end,ex); var k:=0; var at:Vector3=end
+	if not r.is_empty():
+		at=r.position; k=2; var o=town.bodies.get(r.rid)
+		if hit and not is_same(o,t): hit=false
+		if o is Building:
+			var sm=o.smap[r.shape] if r.shape<o.smap.size() else null
+			if sm: o.hit(sm[0],sm[1],sm[2],.7 if not big else 13.0)
+		elif o is Dictionary and o.has("hp"): town.hurt_prop(o,3.0 if not big else 16.0,from)
+	elif not hit and end.y<0: at=from+(end-from)*(from.y/(from.y-end.y)); k=1
+	fx.tracer(from,at,TR[u.team],big,k)
+	if hit: 
+		stat.hits+=1
+		if t is Vehicle: 
+			if big or t.kind=="apc" and randf()<.12: hurt_v(t,dmg*(.5 if t.kind=="tank" else 1.0),from,u)
+			else: fx.impact(at,3)
+		else: hurt(t,dmg*randf_range(.7,1.4),from,u)
+	suppress(to,2.6,.10 if not big else .2,u.team)
+func town_cover(p:Vector3,from:Vector3)->int: # 0 khong, 1 che thap, 2 tuong
+	var d:=(from-p); d.y=0; d=d.normalized(); var b:=0
+	for k in [.75,1.3]:
+		var c:=town.cell(p+d*k); var h:=town.gh(c.x,c.y)
+		if h>1.6: return 2
+		if h>.5: b=1
+	return b
+func hurt(u:Unit,d:float,from:Vector3,by)->void:
+	if u.st!=Unit.ALIVE: return
+	u.hp-=d; u.supp=minf(1.3,u.supp+.4); if u.hp>0: ground.blood(u.pos,.35); return
+	drop(u); if by: by.kills+=1
+	ground.blood(u.pos+Vector3(randf()-.5,0,randf()-.5)*.6,randf_range(.5,.9)); fx.puff(u.chest(),.55,Color(.42,.05,.04,.8),.45,Vector3(0,.3,0),.3)
+	if d<140 and randf()<.55:
+		u.st=Unit.DOWN; u.bleed=randf_range(35,75); u.play("wounded"); u.why="Bị thương, cần cứu"; stat.downs+=1
+		if u.team==0: say("%s: có người bị thương!"%u.sq.name,u.pos,Color(1,.75,.4))
+	else: die(u,"blown" if d>140 else ("die_back" if randf()<.5 else "die_front"))
+func drop(u:Unit)->void:
+	free_slot(u); u.path.clear(); u.act=0; if u.carried: u.carried.help=null; u.carried=null
+	if u.help is Unit and u.help.help==u: u.help.help=null
+	u.help=null
+func die(u:Unit,c:String)->void:
+	u.st=Unit.DEAD; u.why="Tử trận"; stat.dead+=1; tickets[u.team]=maxf(0,tickets[u.team]-1); if c!="": u.play(c)
+	else: u.play("die_back"); u.t=9
+	if u.sq.alive().is_empty() and u.team==0: say("Mất liên lạc với %s"%u.sq.name,u.pos,Color(1,.4,.3))
+func hurt_v(v:Vehicle,d:float,_from:Vector3,by)->void:
+	if v.dead: return
+	v.hp-=d; fx.flash(v.pos+Vector3(0,1.5,0),1.6,Color(2.2,1.1,.3),.12)
+	if d>60: fx.spark(v.pos+Vector3(0,1.6,0),26,10); fx.puff(v.pos+Vector3(0,2,0),3,Color(.2,.19,.18,.8),2.5,Vector3(0,1.6,0))
+	if v.hp>0 and v.hp<v.mhp*.4 and fmod(v.hp,7)<3: fx.puff(v.pos+Vector3(0,2,0),2.5,Color(.2,.19,.18,.7),4,Vector3(0,1.6,0))
+func kill_v(v:Vehicle)->void:
+	v.dead=true; tickets[v.team]=maxf(0,tickets[v.team]-8); fx.explosion(v.pos,13); fx.sound("boom0",v.pos,4); ground.crater(v.pos,2.6,.6); ground.scorch(v.pos,5); var m:=MB.variant({burn=1.0,snow_amt=0.0}); v.hull.material_override=m; v.tur.material_override=m; v.snd.stop(); fx.fires.append([v.pos+Vector3(0,1.6,0),0.0,.24,4.2])
+	for i in 5: get_tree().create_timer(.5+i*randf_range(.5,.9),false).timeout.connect(func(): fx.ball(v.pos+Vector3(randf_range(-1,1),2.2,randf_range(-1,1)),randf_range(2.2,3.6),1.6,0,randf_range(-1,1)); fx.spark(v.pos+Vector3(0,2,0),12,7); fx.sound("grenade",v.pos,-6)); splash(v.pos+Vector3(0,.6,0),5,90,null)
+	if v.kind=="tank": 
+		var tw:=create_tween(); var p0:=v.tur.position; var r0:=v.tur.rotation; tw.tween_method(func(k:float): v.tur.position=p0+Vector3(1.9*k,7*k*(1-k)-.35*k,-1.2*k); v.tur.rotation=r0+Vector3(.9*sin(k*PI)+.16*k,k*2.2,.35*k),0.0,1.0,1.25)
+	town.block(v.pos,2.4,5.4,v.yaw,1.4); town.nav_dirty=true; say(("Mất %s!" if v.team==0 else "Đã diệt %s địch")%v.name,v.pos,Color(1,.4,.3) if v.team==0 else Color(.6,.9,.6))
+func splash(p:Vector3,r:float,dmg:float,by)->void:
+	for u in units:
+		if u.st==Unit.DEAD: continue
+		var d:=u.pos.distance_to(p); if d>r*1.9: continue
+		if u.st==Unit.ALIVE: u.supp=minf(1.4,u.supp+1.1*(1-d/(r*1.9)))
+		if d<r and (d<1.6 or los(p+Vector3(0,.6,0),u.chest(),u)):
+			var k:=dmg*(1.15-d/r)*(.6 if u.prone else 1.0)
+			if u.st==Unit.DOWN: u.bleed-=k*.5
+			else:
+				hurt(u,k,p,by); if u.st==Unit.ALIVE and k>35 and u.act<=0: u.act=1.6; u.acta="dazed"
+	for v in vehs: if not v.dead and v.pos.distance_to(p)<r*.8: hurt_v(v,dmg*.10,p,by)
+func explode(p:Vector3,kind:String,by)->void:
+	var c:Array={shell=[11.0,4.8,190.0,155.0,"boom0",2.6],ac=[3.6,2.0,42.0,34.0,"grenade",.8],rpg=[7.0,3.2,120.0,115.0,"boom1",1.7],gren=[5.0,3.4,105.0,30.0,"grenade",1.2]}[kind]
+	fx.explosion(p,c[0]); fx.sound(c[4],p,2 if kind=="shell" else -1); if p.y<1.8: ground.crater(p,c[5]); ground.scorch(p,c[5]*1.4)
+	splash(p,c[1],c[2],by); town.blast(p,c[1]*.75,c[3])
+func fire_shell(by,from:Vector3,to:Vector3,kind:String,sp:float,ex:Array[RID],t)->void:
+	var d:=to-from; var r:=ray(from,from+d*1.25,ex); var at:=from+d*1.25; var o=null
+	if not r.is_empty(): at=r.position; o=town.bodies.get(r.rid)
+	elif at.y<0: at=from+(at-from)*(from.y/(from.y-at.y))
+	fx.tracer(from,at,Color(1,.7,.35)*2.2,true,0,sp); shells.append([time+from.distance_to(at)/sp,at-d.normalized()*.25,kind,by,o])
+	if kind=="rpg":
+		fx.trs[-1].trail=.55; var bk:=-(at-from).normalized()
+		for i in 6: fx.puff(from+bk*(.6+i*.55),1.2+i*.22,Color(.9,.9,.92,.7),1.6,bk*(4-i*.3))
+		fx.muzzle(from+bk*.6,bk,1.7,false)
+	if t: suppress(at,6,.5,by.team)
+# ---------- cho nap
+func free_slot(u:Unit)->void: if u.slot: taken.erase(u.slot[1]); u.slot=null
+func take(u:Unit,k:Vector3i,p:Vector3,dir:Vector3,b=null,f:=0)->void: free_slot(u); u.slot=[p,k,dir,b,f]; taken[k]=u
+func windows(b:Building,f:int,face:Vector3)->Array:
+	var a:=[]
+	for s in 4:
+		for i in b.cnt(s):
+			if b.pan[b.key(f,s,i)][0] in [1,3,9]: 
+				for o in ([1.5] if not b.gable else [1.2,1.9]): var p:=b.pt(s,i*3+o,f*b.H,.85); a.append([b.out(s).dot(face)*-14.0,p,b.out(s)])
+	return a
+func cover_spots(c:Vector3,r:float,face:Vector3)->Array:
+	var a:=[]; var o:=town.cell(c); var n:=int(r/.6)
+	for y in range(-n,n+1,1): for x in range(-n,n+1,1):
+		if (x+y)&1: continue
+		var q:=Vector2i(o.x+x,o.y+y); if q.x<1 or q.y<1 or q.x>318 or q.y>318 or town.gh(q.x,q.y)>0: continue
+		var p:=town.pos(q); var d:=Vector2(p.x-c.x,p.z-c.z).length(); if d>r: continue
+		var k:=town_cover(p,p+face*20); var s:=d*1.1
+		if k==1: s-=9
+		elif k==2: # goc tuong: ho mot ben
+			var sd:=face.cross(Vector3.UP); var e:=mini(town_cover(p+sd*.9,p+sd*.9+face*20),town_cover(p-sd*.9,p-sd*.9+face*20)); s-=7.0 if e==0 else -2.0
+		a.append([s,p,face,Vector3i(q.x,0,q.y)])
+	a.sort_custom(func(m,n2): return m[0]<n2[0]); return a
+func threat(team:int,p:Vector3)->Vector3:
+	var b:=1e9; var d:=Vector3(0,0,-1 if team==0 else 1)
+	for e in units: if e.team!=team and e.st==Unit.ALIVE and e.seen>0: var x:=e.pos.distance_squared_to(p); if x<b and x>4: b=x; d=(e.pos-p)*Vector3(1,0,1)
+	return d.normalized()
+func order_move(sel:Array,p:Vector3,attack:=false,floor_:=-1,face:=Vector3.ZERO)->void:
+	var n:=0
+	for s in sel:
+		var off:=Vector3((n%3)*5-5 if n else 0,0,(n/3)*5)*(1 if sel.size()>1 else 0); n+=1
+		if s is Vehicle: s.path=town.vpath(s.pos,p+off*1.3); s.pi=0; s.order="attack" if attack else "move"; s.gp=null; s.dest=p; continue
+		s.order="attack" if attack else "move"; s.atk=null; s.dest=p+off; var fd:=face if face!=Vector3.ZERO else threat(s.team,p); s.face=fd; assign(s,floor_)
+func assign(s:Squad,floor_:=-1)->void:
+	var b:=town.bld_at(s.dest); var al:=s.alive(); var c:Array; var f:=0
+	if b:
+		f=clampi(floor_,0,b.fl-1) if floor_>=0 else 0; c=windows(b,f,s.face); for q in c: q[0]+=q[1].distance_to(Vector3(s.dest.x,f*b.H,s.dest.z))*.8
+		c.sort_custom(func(m,n): return m[0]<n[0])
+	else: c=cover_spots(s.dest,7.0,s.face)
+	for u in al: free_slot(u)
+	var used:Array[Vector3]=[]; var i:=0; var gap:=1.7 if b==null else .6
+	for u in al:
+		while i<c.size():
+			var q=c[i]; i+=1; var k:Vector3i=q[3] if q.size()>3 else Vector3i(int(q[1].x*2),int(q[1].y*2)+1000,int(q[1].z*2)); if taken.has(k): continue
+			var ok:=true
+			for z in used: if z.distance_squared_to(q[1])<gap*gap: ok=false; break
+			if ok: take(u,k,q[1],q[2],b,f); used.append(q[1]); break
+		go(u,u.slot[0] if u.slot else s.dest,b if u.slot else null,f if u.slot else 0); u.why="Theo lệnh"
+func go(u:Unit,p:Vector3,b=null,f:=0)->void: # ghep duong di co cau thang
+	u.pi=0; u.path=PackedVector3Array(); u.prone=false; var a:=u.pos
+	if u.bld and u.fl>0:
+		if b==u.bld and f==u.fl: _cor(u,a,p,f*b.H); return
+		var g:Building=u.bld; _cor(u,a,g.stairs+Vector3(0,u.fl*g.H,0),u.fl*g.H); u.path.append(g.stairs); a=g.stairs
+	if b and f>0: u.path.append_array(town.path(a,b.stairs)); u.path.append(b.stairs); u.path.append(b.stairs+Vector3(0,f*b.H,0)); _cor(u,b.stairs+Vector3(0,f*b.H,0),p,f*b.H)
+	else: u.path.append_array(town.path(a,p)); if b: u.path.append(p)
+func _cor(u:Unit,a:Vector3,p:Vector3,y:float)->void:
+	var z:float=(u.slot[3].center().z if u.slot and u.slot[3] else (u.bld.center().z if u.bld else a.z))-.3
+	if absf(a.x-p.x)>2: u.path.append(Vector3(a.x,y,z)); u.path.append(Vector3(p.x,y,z))
+	u.path.append(p)
+# ---------- linh suy nghi
+func think(u:Unit)->void:
+	u.next=time+randf_range(.24,.34); u.supp=maxf(0,u.supp-.055)
+	if u.act>0: return
+	var moving:=u.pi<u.path.size(); var W:=u.w; var rng:float=[0,58,70,62,50][W]
+	if not valid(u.tgt) or time-u.tgt_t>.7: acquire(u,rng+8,W==3 and u.rock>0)
+	u.cov=1 if u.slot and not moving else 0
+	if u.carried or u.help: _aid(u); return
+	if W==4 or (u.supp<.3 and randf()<.2):
+		var bw=null; var bd:float=30.0 if W==4 else 9.0
+		for o in units: if o.team==u.team and o.st==Unit.DOWN and o.help==null and absf(o.pos.y-u.pos.y)<1: var d:=o.pos.distance_to(u.pos); if d<bd: bd=d; bw=o
+		if bw and (not moving or W==4) and u.sq.order!="retreat": u.help=bw; bw.help=u; u.why="Cứu đồng đội bị thương"; go(u,bw.pos,bw.bld,bw.fl); return
+	if moving:
+		if u.supp>.95 and u.sq.order!="retreat" and not u.bld and randf()<.35: u.prone=true; u.why="Bị ghìm, nằm xuống bò"
+		elif u.supp<.5: u.prone=false
+		if u.sq.order=="attack" and valid(u.tgt) and u.supp<.9 and u.tgt.seen>0 and u.pos.distance_to(u.tgt.pos)<rng*.8 and not u.bld: _engage(u,rng); u.why="Dừng bắn khi tiến công"; if u.stuck<time: u.stuck=time+randf_range(3.5,7); if u.stuck-time<1.2: u.burst=0; u.react=1.3
+		return
+	if u.sq.order!="hold" and u.sq.alive().all(func(x): return x.pi>=x.path.size()): u.sq.order="hold"
+	var exposed:=valid(u.tgt) and u.bld==null and town_cover(u.pos,u.tgt.pos)==0
+	if (u.supp>.45 or exposed) and time-u.last_cov>5 and u.bld==null:
+		u.last_cov=time; var fd:Vector3=((u.tgt.pos-u.pos)*Vector3(1,0,1)).normalized() if valid(u.tgt) else u.sq.face; var c:=cover_spots(u.pos,8,fd if fd!=Vector3.ZERO else Vector3.FORWARD)
+		for q in c.slice(0,14): if q[0]<0 and not taken.has(q[3]) and q[1].distance_to(u.pos)>.8: take(u,q[3],q[1],q[2]); go(u,q[1]); u.why="Tự tìm chỗ nấp"; return
+		if exposed: u.prone=true; u.why="Không có chỗ nấp, nằm bắn"
+	if u.supp>.92: u.why="Bị áp chế"; u.burst=0; return
+	if not u.sq.hold_fire: _engage(u,rng)
+	if not valid(u.tgt) and u.rel<=0: u.why="Cảnh giới"; if u.slot: u.tyaw=atan2(u.slot[2].x,u.slot[2].z)
+func _engage(u:Unit,rng:float)->void:
+	if u.rel>0 or u.react>0 or u.burst>0 or u.cd>0: return
+	if u.sq.atk and valid(u.sq.atk) and los(u.eye(),u.sq.atk.chest(),u.sq.atk): u.tgt=u.sq.atk
+	var t=u.tgt; if not valid(t): return
+	var d:float=u.pos.distance_to(t.pos); if d>rng: return
+	var dr:Vector3=t.pos-u.pos; u.tyaw=atan2(dr.x,dr.z)
+	if u.w!=3 and d<24 and d>7 and u.gren>0 and t is Unit and (t.cov or t.bld) and absf(t.pos.y-u.pos.y)<4 and randf()<.10: u.gren-=1; u.act=1.1; u.acta="throw"; u.pend=[time+.55,t.pos]; u.why="Ném lựu đạn"; return
+	if u.w==3:
+		if u.rock<=0: u.w=1; u.ammo=30; return
+		if t is Vehicle or t.bld or randf()<.06:
+			u.rock-=1; u.why="Bắn RPG"; var a:=u.eye(); var s:=d*.02; var to:Vector3=t.chest()+Vector3(randf_range(-s,s),randf_range(-s*.5,s*.5),randf_range(-s,s)); fire_shell(u,a,to,"rpg",75,[],t); fx.sound("rpg",a); fx.flash(a,1.4,Color(1,.7,.35)); u.cd=.6; u.rel=5.5; u.play("fire",true); return
+		return
+	if t is Vehicle and (u.w!=2 or t.kind=="tank"): return
+	if los(u.eye(),t.eye() if t is Unit else t.chest(),t): u.burst=randi_range(5,9) if u.w==2 else randi_range(1,4); u.why="Bắn %s"%("xe địch" if t is Vehicle else "địch cách %d m"%int(d)); t.seen=3.5
+	else: u.tgt=null
+func _aid(u:Unit)->void:
+	if u.pi<u.path.size(): return
+	if u.carried:
+		var o:Unit=u.carried; u.carried=null; u.help=o; o.help=u; u.act=5.0 if u.w==4 else 8.0; u.acta="heal"; u.why="Đang băng bó"; o.play("wounded"); return
+	var o:Unit=u.help
+	if o==null or o.st!=Unit.DOWN: u.help=null; return
+	if u.acta=="heal" and u.act<=0 and u.pos.distance_to(o.pos)<2: o.st=Unit.ALIVE; o.hp=55; o.play("get_up"); o.act=.9; o.acta="get_up"; o.help=null; u.help=null; u.acta=""; stat.healed+=1; if u.sq: assign_one(u); assign_one(o); return
+	if u.pos.distance_to(o.pos)>2.2: u.help=null; o.help=null; return
+	var fd:=threat(u.team,o.pos)
+	if o.bld==null and town_cover(o.pos,o.pos+fd*20)==0:
+		var c:=cover_spots(o.pos,10,fd)
+		if c.size() and c[0][0]<-1: u.carried=o; go(u,c[0][1]); u.why="Kéo thương binh vào chỗ nấp"; o.play("dragged"); return
+	u.act=5.0 if u.w==4 else 8.0; u.acta="heal"; u.why="Đang băng bó"
+func assign_one(u:Unit)->void:
+	if u.slot: go(u,u.slot[0],u.slot[3],u.slot[4]); return
+	for q in cover_spots(u.sq.dest,8,threat(u.team,u.sq.dest)): if not taken.has(q[3]): take(u,q[3],q[1],q[2]); go(u,q[1]); return
+func crushed(b:Building)->void:
+	for u in units: if u.bld==b and u.st!=Unit.DEAD:
+		drop(u); u.bld=null; u.fl=0; u.pos.y=0; if randf()<.75 or u.st==Unit.DOWN: u.hp=0; die(u,"die_front")
+		else: u.hp=30; u.act=2; u.acta="dazed"
+	for u in units: if u.slot and u.slot[3]==b: free_slot(u); u.path.clear()
+func upd(u:Unit,d:float)->void:
+	if u.st==Unit.DEAD: u.anim(d); return
+	u.seen-=d
+	if u.st==Unit.DOWN:
+		if u.help==null or u.help.acta!="heal": u.bleed-=d
+		u.anim(d); if u.bleed<=0: drop(u); die(u,"")
+		return
+	if time>u.next: think(u)
+	u.react-=d; u.cd-=d; u.flash-=d
+	if u.pend and time>=u.pend[0]:
+		var q:Vector3=u.pend[1]+Vector3(randf_range(-1.4,1.4),0,randf_range(-1.4,1.4)); shells.append([time+1.5,q+Vector3(0,.15,0),"gren",u,null]); fx.tracer(u.eye(),q,Color(.12,.12,.1),true,0,u.pos.distance_to(q)/1.3); u.pend=null
+	if u.act>0:
+		u.act-=d; if u.clip!=u.acta: u.play(u.acta)
+		if u.acta=="heal" and u.help: var h:Vector3=u.help.pos-u.pos; u.tyaw=atan2(h.x,h.z)
+		if u.act<=0 and u.acta!="heal": u.acta=""
+		u.yaw=rotate_toward(u.yaw,u.tyaw,d*7); u.anim(d); return
+	if u.rel>0:
+		u.rel-=d; if u.rel<=0: u.ammo=_mag(u.w)
+	if u.burst>0 and u.cd<=0:
+		if not valid(u.tgt): u.burst=0
+		else:
+			u.burst-=1; u.ammo-=1; u.cd=.10 if u.w!=2 else .085; var f:=Vector3(sin(u.yaw),0,cos(u.yaw)); var a:=u.eye()+f*.75+Vector3(0,-.12,0)
+			shoot(u,a,u.tgt,34 if u.w!=2 else 30,(.30 if u.w!=2 else .19)*(1-.6*minf(1,u.supp))); fx.muzzle(a,f,1.25 if u.w!=2 else 1.6,u.burst%3==0); fx.brass(a-f*.45,Vector3(-f.z,0,f.x)); fx.sound(("mg%d"%(randi()%2)) if u.w==2 else "rifle%d"%(randi()%3),a,-9); u.flash=.12
+			if u.ammo<=0: u.burst=0; u.rel=2.2 if u.w!=2 else 4.5; u.why="Thay đạn"
+			elif u.burst<=0: u.cd=randf_range(.5,1.5) if u.w!=2 else randf_range(.5,1.0)
+	var fire:=u.flash>0 or u.burst>0; var halted:bool=u.pi<u.path.size() and u.sq.order=="attack" and u.stuck-time>1.2 and valid(u.tgt) and not u.carried and u.help==null
+	if u.pi<u.path.size() and not halted:
+		var g:=u.path[u.pi]; var v:=g-u.pos; var stair:=absf(v.y)>.3; var L:=v.length(); var sp:=5.2*(1-.15*minf(1,u.supp))
+		if u.carried: sp=1.5
+		elif u.prone: sp=.9
+		elif stair: sp=2.0
+		elif u.bld: sp=3.0
+		if L<=sp*d+.02:
+			u.pos=g; u.pi+=1; _where(u)
+			if u.pi>=u.path.size(): _arrive(u)
+		else:
+			var dv:=v/L*sp*d; u.pos+=dv; u.step+=sp*d; if not stair: u.tyaw=atan2(v.x,v.z)+(PI if u.carried else 0.0)
+			if u.step>.62: u.step=0; _where(u); if not u.bld: var sd:=Vector3(cos(u.yaw),0,-sin(u.yaw))*(.13 if randi()%2 else -.13); ground.track(u.pos+sd,u.yaw,.17 if not u.prone else .55,.34 if not u.prone else .7,.10,.03)
+		if u.carried: u.carried.pos=u.pos+Vector3(sin(u.yaw),0,cos(u.yaw))*1.0; u.carried.yaw=u.yaw+PI
+		u.play("drag" if u.carried else ("crawl" if u.prone else ("run" if sp>3.5 else "crouch_walk")))
+	elif u.rel>0 and u.w!=3 or u.rel>1.5: u.play("reload")
+	elif u.supp>.92: u.play("cower" if not u.prone else "prone")
+	elif u.prone: u.play("prone_fire" if fire else "prone")
+	elif u.bld or (u.slot and u.cov and town_cover(u.pos,u.pos+Vector3(sin(u.tyaw),0,cos(u.tyaw))*9)==2): u.play("fire" if fire else "aim")
+	elif valid(u.tgt) or u.supp>.1: u.play("crouch_fire" if fire else "crouch_aim")
+	else: u.play("crouch" if u.slot else "idle")
+	u.yaw=rotate_toward(u.yaw,u.tyaw,d*9); u.anim(d)
+func _where(u:Unit)->void: u.bld=town.bld_at(u.pos); u.fl=int((u.pos.y+.5)/2.8) if u.bld else 0; if u.bld==null: u.pos.y=0
+func _arrive(u:Unit)->void: u.path.clear(); u.pi=0; if u.slot: u.tyaw=atan2(u.slot[2].x,u.slot[2].z); u.next=time
+# ---------- xe
+func vthink(v:Vehicle)->void:
+	v.next=time+.35; if not valid(v.tgt) or time-v.tgt_t>.8: acquire(v,78,v.kind=="tank")
+	if v.pi>=v.path.size() and v.order!="hold": v.order="hold"
+func muzzle(v:Vehicle)->Vector3: return v.tur.global_transform*(Vector3(0,.34,4.9) if v.kind=="tank" else Vector3(0,.24,2.6))
+func upv(v:Vehicle,d:float)->void:
+	if v.dead: return
+	if v.hp<=0: kill_v(v); return
+	v.seen-=d; v.cd-=d; v.mcd-=d; v.wait-=d
+	if time>v.next: vthink(v)
+	var mv:=0.0; var top:=7.5 if v.kind=="tank" else 10.0
+	if v.pi<v.path.size():
+		var g:=v.path[v.pi]; var a:=g-v.pos; a.y=0; var L:=a.length(); var ty:=atan2(a.x,a.z); var df:=absf(angle_difference(v.yaw,ty)); v.yaw=rotate_toward(v.yaw,ty,d*(1.15 if v.kind=="tank" else 1.4)*(1.0 if df<1 else 1.4)); mv=top*clampf(1.15-df*1.5,0.0,1.0)*(1.0 if v.pi<v.path.size()-1 else clampf(L/5,.25,1)); if L<1.7: v.pi+=1
+		var stop:=v.order=="attack" and valid(v.tgt) and v.tgt is Vehicle and v.pos.distance_to(v.tgt.pos)<60
+		for o in vehs: if o!=v and (o.pos-v.pos).dot(Vector3(sin(v.yaw),0,cos(v.yaw)))>0 and o.pos.distance_to(v.pos)<7.5 and (o.dead or o.id<v.id or o.team!=v.team): stop=not o.dead or stop
+		for u in units: if u.team==v.team and u.st!=Unit.DEAD and v.wait<0: var q:Vector3=u.pos-v.pos; if q.length()<5.5 and q.normalized().dot(Vector3(sin(v.yaw),0,cos(v.yaw)))>.8 and u.st==Unit.ALIVE: 
+			if u.pi>=u.path.size() and u.act<=0 and not u.bld: var sd:=Vector3(cos(v.yaw),0,-sin(v.yaw)); go(u,u.pos+sd*signf(q.dot(sd)+.01)*4); u.why="Tránh xe"
+		if stop: mv=0
+	for o in vehs: # day xe ra khoi nhau
+		if o==v: continue
+		var q:Vector3=v.pos-o.pos; q.y=0; var L2:=q.length()
+		if L2<5.0: v.pos+=(q/L2 if L2>.1 else Vector3.RIGHT)*d*(4.0 if o.dead else 2.5)
+	var ps:=v.sp; v.sp=move_toward(v.sp,mv,d*5); v.pitch=lerpf(v.pitch,clampf((ps-v.sp)*1.2/maxf(d,.001)*.006,-.05,.05),d*6); var f:=Vector3(sin(v.yaw),0,cos(v.yaw)); v.pos+=f*v.sp*d
+	if v.sp>.1:
+		v.trk+=v.sp*d
+		if v.trk>.5:
+			v.trk=0; var sd:=Vector3(f.z,0,-f.x)*(1.42 if v.kind=="tank" else 1.22)
+			for s in [-1,1]: ground.track(v.pos+sd*s-f*2,v.yaw,.6 if v.kind=="tank" else .36,.62,.16,.13)
+			if randf()<.35: fx.puff(v.pos-f*3.4+Vector3(0,.4,0),1.7,Color(.93,.93,.96,.4),1.1)
+			if randf()<.25: fx.puff(v.pos-f*3.3+Vector3(0,1.5,0),1.1,Color(.25,.24,.23,.5),1.4,Vector3(0,1,0))
+			for s in [-1.2,0,1.2]:
+				var c:=town.cell(v.pos+f*3.4+Vector3(f.z,0,-f.x)*s); var h:=town.gh(c.x,c.y); if h==1.0: for p in town.props: if p.k=="fence" and p.hp>0 and p.p.distance_to(v.pos+f*3.2)<3: town.hurt_prop(p,99,v.pos)
+			for u in units: if u.team!=v.team and u.st!=Unit.DEAD and u.pos.y<1 and u.pos.distance_to(v.pos+f*2)<1.6 and not u.bld: u.hp=0; drop(u); die(u,"blown"); ground.blood(u.pos,1.1)
+	# thap phao
+	var aim=null; var g2=v.gp
+	if g2: aim=g2
+	elif valid(v.tgt) and not v.hold_fire: aim=v.tgt.chest()
+	var ty2:=v.yaw; if aim: ty2=atan2(aim.x-v.pos.x,aim.z-v.pos.z)
+	v.tyaw=rotate_toward(v.tyaw,ty2,d*(.95 if v.kind=="tank" else 2.2)); v.rec=move_toward(v.rec,0,d*1.4)
+	v.hull.position=v.pos-f*v.rec*.35; v.hull.rotation=Vector3(v.pitch-v.rec*.05,v.yaw,sin(time*21+v.id)*.0025*(1+v.sp*.4)); v.tur.rotation.y=v.tyaw-v.yaw
+	PhysicsServer3D.body_set_state(v.body,PhysicsServer3D.BODY_STATE_TRANSFORM,Transform3D(Basis(Vector3.UP,v.yaw),v.pos+Vector3(0,1.1,0)))
+	var db:=-13.0-Vector2(v.pos.x-rig.focus.x,v.pos.z-rig.focus.z).length()*.35-maxf(0,rig.size-26)*.1+v.sp*.5; v.snd.volume_db=clampf(db,-60,-6); v.snd.pitch_scale=(.8 if v.kind=="tank" else 1.1)+v.sp*.05
+	if aim==null or absf(angle_difference(v.tyaw,ty2))>.05: return
+	var ex:Array[RID]=[v.body]; var m:=muzzle(v)
+	if v.kind=="tank":
+		if v.cd<=0 and v.ammo>0 and (g2 or v.tgt is Vehicle or v.tgt.bld or randf()<.02) and (g2 or los(v.eye(),aim,v.tgt) or v.tgt is Unit):
+			var s:=m.distance_to(aim)*.010; fire_shell(v,m,aim+Vector3(randf_range(-s,s),randf_range(-s,s)*.5,randf_range(-s,s)),"shell",190,ex,true); v.cd=6.5; v.ammo-=1; v.rec=1; v.why="Nã pháo"; fx.sound("cannon",m,5); fx.shake=minf(1.3,fx.shake+.35); fx.light(m,7,.16); var md:=(m-v.pos).normalized(); fx.muzzle(m,md,5.2,false); for sd in [-1,1]: fx.muzzle(m,(md*.45+Vector3(md.z,0,-md.x)*sd).normalized(),2.8,false)
+			fx.spark(m,14,9,md); fx.flash(m,5,Color(2.2,1.0,.3,.7),.12); for i in 4: fx.puff(m+md*(i*.9),2.2+i*.6,Color(.8,.78,.76,.6),1.6+i*.3,md*2.5)
+			for i in 7: fx.puff(Vector3(m.x+randf_range(-2.5,2.5),.3,m.z+randf_range(-2.5,2.5)),2.4,Color(.95,.95,.98,.5),1.5,md*1.5)
+			if v.gp and randf()<.0: v.gp=null
+	elif v.cd<=0 and (g2 or los(v.eye(),aim if v.tgt is Vehicle else v.tgt.eye(),v.tgt)):
+		v.mb-=1; v.cd=.16 if v.mb>0 else 1.6
+		if v.mb<=0: v.mb=6
+		var s:=m.distance_to(aim)*.016; if randi()%2: fire_shell(v,m,aim+Vector3(randf_range(-s,s),randf_range(-s,s)*.6,randf_range(-s,s)),"ac" if randf()<.45 else "none",230,ex,true)
+		elif valid(v.tgt) and not g2: shoot(v,m,v.tgt,46,.24,true)
+		fx.sound("mg0",m,-3); fx.muzzle(m,(aim-m).normalized(),2.0,v.mb%2==0); v.why="Bắn pháo tự động"
+	if v.kind=="tank" and v.mcd<=0 and valid(v.tgt) and v.tgt is Unit and not g2:
+		v.mb-=1; v.mcd=.09 if v.mb>0 else 1.3; if v.mb<=0: v.mb=8
+		shoot(v,m-(m-v.eye()).normalized()*3,v.tgt,30,.20); fx.sound("mg1",m,-9)
+# ---------- tuong AI
+func command(t:int)->void:
+	var ss:=squads.filter(func(s): return s.team==t and not s.alive().is_empty()); var vs:=vehs.filter(func(v): return v.team==t and not v.dead); var load_:={}
+	for f in town.flags: load_[f.name]=0
+	for s in ss: if s.goal: load_[s.goal.name]+=1
+	for s in ss+vs:
+		if s.goal and time<s.goal_t: continue
+		var best=null; var bs:=1e9; var p:Vector3=s.center() if s is Squad else s.pos
+		for f in town.flags: var sc:float=f.p.distance_to(p)*.7+load_[f.name]*24+(38.0 if f.own==t else 0.0)+randf()*26; if sc<bs: bs=sc; best=f
+		if s.goal: load_[s.goal.name]-=1
+		if s.goal!=best or s.order=="hold" and p.distance_to(best.p)>14:
+			s.goal=best; load_[best.name]+=1; var tp:Vector3=best.p+Vector3(randf_range(-7,7),0,randf_range(-7,7)); var fl_:=-1
+			if s is Squad and randf()<.4: # chiem nha gan co
+				var nb=null; for b in town.blds: if not b.collapsed and b.center().distance_to(best.p)<26 and (nb==null or randf()<.5): nb=b
+				if nb: tp=nb.center(); fl_=randi()%nb.fl
+			order_move([s],tp,true,fl_)
+		s.goal_t=time+randf_range(16,34)
+	var k:String=["rifle","rifle","mg","at","at","tank","apc"][randi()%7]; if vs.size()>=2 and (k=="tank" or k=="apc"): k="rifle"
+	buy(t,k)
+func flags_(d:float)->void:
+	var own:=[0,0]
+	for f in town.flags:
+		var n:=[0,0]; for u in units: if u.st==Unit.ALIVE and u.pos.distance_squared_to(f.p)<144: n[u.team]+=1
+		var t:=0 if n[0]>n[1] else (1 if n[1]>n[0] else -1)
+		if t>=0 and mini(n[0],n[1])*3<=n[t]:
+			var g:=1.0 if t==0 else -1.0; f.prog=clampf(f.prog+g*d*(.05+.012*mini(n[t],8)),-1,1)
+			if absf(f.prog)>=1 and f.own!=t: f.own=t; f.node.material_override=MB.variant({team_col=COL[t],snow_amt=0.0}); say(("Ta chiếm điểm %s" if t==0 else "Địch chiếm điểm %s")%f.name,f.p,Color(.55,.75,1) if t==0 else Color(1,.45,.35)); fx.ui("radio")
+			elif f.own>=0 and f.own!=t and f.prog*g>0: f.own=-1; f.node.material_override=MB.variant({team_col=Color(.75,.75,.75),snow_amt=0.0})
+		f.node.rotation.y=.6+sin(time*2.1+f.p.x)*.16; if f.own>=0: own[f.own]+=1
+	for t in 2: pts[t]+=d*(2.3+.7*own[t])*(1.0 if t==0 or both_ai else .8); tickets[1-t]=maxf(0,tickets[1-t]-d*.28*maxi(0,own[t]-own[1-t]))
+func _process(d:float)->void:
+	d=minf(d,.08); time+=d
+	for u in units: upd(u,d)
+	for v in vehs: upv(v,d)
+	var k:=0
+	while k<shells.size():
+		var s=shells[k]
+		if time>=s[0]:
+			shells.remove_at(k)
+			if s[2]=="none":
+				fx.impact(s[1],2)
+				if s[4] is Building: s[4].blast(s[1],1.0,9)
+			else: explode(s[1],s[2],s[3])
+			if s[4] is Vehicle: hurt_v(s[4],{shell=560,rpg=390,ac=26,gren=20,none=15}[s[2]]*randf_range(.75,1.25)*(1.0 if s[4].kind=="tank" else 1.3)*(.35 if s[2] in ["ac","none"] and s[4].kind=="tank" else 1.0),s[1],s[3])
+		else: k+=1
+	if over<0:
+		flags_(d); ai_t-=d
+		if ai_t<0: ai_t=3; command(1); if both_ai: command(0)
+		for t in 2: if tickets[t]<=0: over=1-t; fx.ui("radio",0)
+	_draw_units()
+func _draw_units()->void:
+	var n:=0; var dead:=0
+	for i in range(units.size()-1,-1,-1):
+		var u:=units[i]
+		if u.st==Unit.DEAD: dead+=1; if dead>110: continue
+		if u.team==1 and u.st==Unit.ALIVE and u.seen<=0 and not both_ai and time>.5: continue
+		if n>=260: break
+		var b=u.bld; if b and b.reveal<u.fl: continue
+		mm.set_instance_transform(n,Transform3D(Basis(Vector3.UP,u.yaw).scaled(Vector3.ONE*1.1),u.pos)); mm.set_instance_color(n,COL[u.team]); mm.set_instance_custom_data(n,Color(u.ca,u.cb,u.blend(),u.w)); n+=1
+	mm.visible_instance_count=n
+	for v in vehs: v.hull.visible=v.team==0 or v.dead or v.seen>0 or both_ai

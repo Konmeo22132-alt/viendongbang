@@ -1,0 +1,181 @@
+class_name Town extends Node3D
+const N:=320; const C:=.6
+var fx:FX; var ground:Ground; var sim; var h:=PackedFloat32Array(); var astar:=AStarGrid2D.new(); var vg:=AStarGrid2D.new(); var bodies:={}; var blds:Array[Building]=[]; var props:=[]; var trees:=[]; var tmm:MultiMesh; var flags:=[]; var nav_dirty:=false; var _sh:={}; var rng:=RandomNumberGenerator.new(); var tmat:ShaderMaterial; var falling:=[]
+func cell(p:Vector3)->Vector2i: return Vector2i(clampi(int((p.x+96)/C),0,N-1),clampi(int((p.z+96)/C),0,N-1))
+func pos(c:Vector2i)->Vector3: return Vector3((c.x+.5)*C-96,0,(c.y+.5)*C-96)
+func set_h(p:Vector3,v:float)->void: var c:=cell(p); h[c.y*N+c.x]=v; astar.set_point_solid(c,v>0)
+func _exit_tree()->void: # tra lai vat can, neu khong tran sau bi tuong vo hinh
+	for b in bodies.keys(): PhysicsServer3D.free_rid(b)
+	for s in _sh.values(): PhysicsServer3D.free_rid(s)
+	bodies.clear(); _sh.clear()
+func gh(x:int,y:int)->float: return h[y*N+x] if x>=0 and y>=0 and x<N and y<N else 3.0
+func box_shape(s:Vector3)->RID:
+	s=s.snapped(Vector3.ONE*.02)
+	if not _sh.has(s): var r:=PhysicsServer3D.box_shape_create(); PhysicsServer3D.shape_set_data(r,s*.5); _sh[s]=r
+	return _sh[s]
+func solid(at:Vector3,s:Vector3,yaw:float,ow)->RID:
+	assert(is_inside_tree()); var b:=PhysicsServer3D.body_create(); PhysicsServer3D.body_set_mode(b,PhysicsServer3D.BODY_MODE_STATIC); PhysicsServer3D.body_set_space(b,get_world_3d().space); PhysicsServer3D.body_set_collision_layer(b,1); PhysicsServer3D.body_add_shape(b,box_shape(s)); PhysicsServer3D.body_set_state(b,PhysicsServer3D.BODY_STATE_TRANSFORM,Transform3D(Basis(Vector3.UP,yaw),at)); bodies[b]=ow; return b
+func block(at:Vector3,sx:float,sz:float,yaw:float,v:float)->void:
+	var b:=Basis(Vector3.UP,yaw); var x:=-sx*.5
+	while x<=sx*.5+.01:
+		var z:=-sz*.5
+		while z<=sz*.5+.01: set_h(at+b*Vector3(x,0,z),v); z+=.45
+		x+=.45
+func free_at(p:Vector3)->bool: var c:=cell(p); return h[c.y*N+c.x]<=0
+func road(r:Rect2,ax:int)->void:
+	ground.paint(r,Color(1,0,0,0),0); var w:=r.size.y if ax==0 else r.size.x
+	for o in [.18,.36,.62,.80]:
+		if ax==0: ground.paint(Rect2(r.position.x,r.position.y+w*o,r.size.x,.55),Color(1,0,0,.9),3)
+		else: ground.paint(Rect2(r.position.x+w*o,r.position.y,.55,r.size.y),Color(1,0,0,.9),3)
+func build()->void:
+	rng.seed=11; h.resize(N*N); h.fill(0); astar.region=Rect2i(0,0,N,N); astar.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; astar.update(); vg.region=Rect2i(0,0,128,128); vg.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; vg.update()
+	for f in [[Rect2(-96,-96,30,44),0],[Rect2(56,-96,40,40),1],[Rect2(-96,56,56,40),1],[Rect2(52,60,44,36),0],[Rect2(-30,-96,52,18),0]]: ground.paint(f[0],Color(0,.8,f[1],0),1)
+	road(Rect2(-96,-7,192,8),0); road(Rect2(23.5,-96,7,192),1); road(Rect2(-96,49,120,5),0); road(Rect2(-72,-54,96,4.5),0); road(Rect2(-40,28,64,3.5),0); ground.done()
+	for a in [[-60,-30.0,16,4,5,Color(1.0,.90,.68)],[39,-60,4,14,5,Color(.95,.95,.92)],[-30,13.2,12,4,5,Color(.98,.84,.62)],[-60,-72,12,4,4,Color(.86,.88,.90)]]:
+		var b:=Building.new(); b.id=blds.size(); b.tint=a[5]; blds.append(b); b.setup(self,a[0],a[1],a[2],a[3],a[4],rng)
+	var hs:=[[42,9,3,3],[62.4,10.2,4,2],[43.2,31.2,4,3],[66,34.8,3,3],[-66,12,3,3],[-85.8,16.8,4,2],[-67.2,33,4,3],[-88.2,34.8,3,2],[-87,-36,3,3],[-3,-46.8,4,3],[4.2,-72,3,3],[-9,36,3,3],[9,35.4,3,3],[66,-19.2,3,3],[73.2,-42,4,3],[-9,61.2,4,3],[-33,63,3,3],[36.6,60,4,3],[12,-34.8,3,2]]
+	for a in hs:
+		var b:=Building.new(); b.id=blds.size(); b.gable=true; b.lay=1; b.tint=[Color(.92,.90,.82),Color(.55,.68,.72),Color(.78,.62,.42),Color(.62,.72,.55),Color(.80,.80,.80),Color(.72,.42,.34)][rng.randi()%6]; b.rooftint=[Color(.55,.55,.56),Color(.42,.52,.66),Color(.62,.36,.30),Color(.45,.42,.40)][rng.randi()%4]; blds.append(b); b.setup(self,a[0],a[1],a[2],a[3],1,rng); plot(b)
+	for r in [[-62,-9.5,0,14],[-28,3.4,0,8],[34,-64,1,13],[57,-54,1,10],[-34,30,0,5]]:
+		for i in r[3]:
+			if rng.randf()<.55:
+				var q:=Vector3(r[0]+(i*7 if r[2]==0 else 0),0,r[1]+(i*5.2 if r[2]==1 else 0)); car(q+Vector3(rng.randf_range(-.8,.8),0,rng.randf_range(-.3,.3)),(PI/2 if r[2]==0 else 0.0)+rng.randf_range(-.14,.14)+(PI if rng.randf()<.5 else 0.0))
+	var pm:=MB.new()
+	for i in 14:
+		for q in [Vector3(-92+i*14,0,2.6),Vector3(32,0,-90+i*14)]:
+			if absf(q.x-27)<6 and absf(q.z+3)<7 or not free_at(q): continue
+			pm.box(q+Vector3(0,3.6,0),Vector3(.2,7.2,.2),Color(.33,.24,.17,0),1); pm.box(q+Vector3(0,6.7,0),(Vector3(.12,.12,1.7) if q.z>2 and q.z<3 else Vector3(1.7,.12,.12)),Color(.33,.24,.17,1),1); set_h(q,3.0); solid(q+Vector3(0,2,0),Vector3(.25,4,.25),0,null)
+	for f in [Vector3(12,0,-14),Vector3(58,0,24),Vector3(-72,0,5)]:
+		flags.append({p=f,own=-1,prog=0.0,name="ABC"[flags.size()],node=null}); pm.box(f+Vector3(0,3.5,0),Vector3(.1,7,.1),Color(.75,.75,.75,0),7); pm.box(f+Vector3(0,.15,0),Vector3(1,.3,1),Color(.6,.6,.6,1),7); var fm:=MeshInstance3D.new(); var fb:=MB.new(); fb.box(Vector3(1.05,0,0),Vector3(2,1.25,.05),Color(1,0,1,0),7); fm.mesh=fb.mesh(); fm.material_override=MB.variant({team_col=Color(.75,.75,.75),snow_amt=0.0}); fm.position=f+Vector3(0,6.2,0); add_child(fm); flags[-1].node=fm; block(f,.5,.5,0,3.0)
+	for g in [[8,-10,0],[17,-9,PI/2],[10,-19,0],[53,20,PI/2],[62,19.5,0],[55,28.5,0],[-77,8.5,0],[-67,7.5,PI/2],[-76,2,0]]: bags(Vector3(g[0],0,g[1]),g[2],pm)
+	var pi_:=MeshInstance3D.new(); pi_.mesh=pm.mesh(); add_child(pi_)
+	for l in [[Vector3(-66,0,-95),Vector3(-66,0,-54)],[Vector3(56,0,-95),Vector3(56,0,-64)],[Vector3(60,0,-56),Vector3(95,0,-56)],[Vector3(-95,0,56),Vector3(-42,0,56)],[Vector3(-40,0,60),Vector3(-40,0,95)],[Vector3(52,0,72),Vector3(52,0,95)],[Vector3(-30,0,-78),Vector3(20,0,-78)]]:
+		var L:float=l[0].distance_to(l[1]); var k:=0.0
+		while k<L: tree(l[0].lerp(l[1],k/L)+Vector3(rng.randf_range(-1.3,1.3),0,rng.randf_range(-1.3,1.3)),rng.randi()%4 if rng.randf()<.6 else 4+rng.randi()%2); k+=rng.randf_range(1.8,3.6)
+	for i in 330:
+		var q:=Vector3(rng.randf_range(-93,93),0,rng.randf_range(-93,93)); var ok:=true
+		var mk:=ground.mask.get_pixel(int((q.x+96)*5.33),int((q.z+96)*5.33)); if mk.r>.1 or (mk.g>.1 and rng.randf()<.93): ok=false
+		for b in blds: if b.rect().grow(2.6 if b.gable else 3.5).has_point(Vector2(q.x,q.z)): ok=false
+		for f in flags: if f.p.distance_to(q)<9: ok=false
+		if ok and free_at(q): tree(q,[0,1,2,3,4,5,5,6,7,4][rng.randi()%10])
+	for i in 9: for j in 15: # vien rung ngoai ban do
+		var a:=rng.randf()*TAU; tree(Vector3(cos(a),0,sin(a))*rng.randf_range(138,175),rng.randi()%8,false)
+	tmm=MultiMesh.new(); tmm.transform_format=1; tmm.use_custom_data=true; tmm.mesh=QuadMesh.new(); tmm.instance_count=trees.size(); tmm.custom_aabb=AABB(Vector3(-200,-5,-200),Vector3(400,60,400)); tmat=ShaderMaterial.new(); tmat.shader=load("res://shaders/tree.gdshader"); var im:=MB.img("trees.png"); im.fix_alpha_edges(); im.generate_mipmaps(); tmat.set_shader_parameter("atlas",ImageTexture.create_from_image(im))
+	for i in trees.size(): tset(i); tmm.set_instance_custom_data(i,Color(trees[i].k,0,0,0))
+	var ti:=MultiMeshInstance3D.new(); ti.multimesh=tmm; ti.material_override=tmat; ti.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED; add_child(ti); vnav()
+func tset(i:int)->void: var t=trees[i]; var up:Vector3=Vector3.UP.lerp(t.dir,t.fall).normalized() if t.fall>0 else Vector3.UP; tmm.set_instance_transform(i,Transform3D(Basis(Vector3(t.s,0,0),up*t.s,Vector3(0,0,t.s)),t.p))
+func tree(p:Vector3,k:int,sol:=true)->void:
+	var s:=rng.randf_range(7.5,11) if k<4 else (rng.randf_range(3.2,4.6) if k<6 else rng.randf_range(7,11)); var t:={p=p,k=k,s=s,dir=Vector3.RIGHT,fall=0.0,b=RID()}; trees.append(t)
+	if sol and k!=4 and k!=5: set_h(p,3.0); t.b=solid(p+Vector3(0,1.5,0),Vector3(.4,3,.4),0,t)
+func plot(b:Building)->void:
+	var r:=b.rect().grow_individual(3.6,3.6,5.4,3.6); var m:=[Color(.62,.55,.45),Color(.45,.52,.58),Color(.7,.7,.66)][rng.randi()%3] as Color
+	for s in 4:
+		var L:=r.size.y if s<2 else r.size.x; var i:=0.0; var gate:=rng.randi_range(1,2)
+		while i<L-1.4:
+			var u:=i+1.5; var q:=Vector3(r.end.x if s==0 else (r.position.x if s==1 else r.position.x+u),0,r.end.y if s==2 else (r.position.y if s==3 else r.position.y+u))
+			if int(i/3)!=gate and rng.randf()<.80 and free_at(q) and ground.mask.get_pixel(clampi(int((q.x+96)*5.33),0,1023),clampi(int((q.z+96)*5.33),0,1023)).r<.1: fence(q,PI/2 if s<2 else 0.0,m)
+			i+=3
+	if rng.randf()<.8:
+		var q:=Vector3(r.position.x+2.2,0,r.position.y+2.0); var p:=MB.new(); p.box(Vector3(0,1.1,0),Vector3(2.6,2.2,2.2),m,1); p.box(Vector3(0,2.5,.62),Vector3(3,.1,1.6),Color(.5,.5,.5,1),2,63,Basis(Vector3.RIGHT,.5)); p.box(Vector3(0,2.5,-.62),Vector3(3,.1,1.6),Color(.5,.5,.5,1),2,63,Basis(Vector3.RIGHT,-.5)); prop(q,0,p.mesh(),Vector3(2.6,2.4,2.2),60,"shed",null); block(q,2.4,2.0,0,3.0)
+func fence(q:Vector3,yaw:float,c:Color)->void:
+	if not MB.cache.has(c): var b:=MB.new(); b.box(Vector3(0,.75,0),Vector3(3,1.1,.06),c*Color(1,1,1,0),1); b.box(Vector3(0,1.32,0),Vector3(3,.07,.12),c*Color(1,1,1,1),1); b.box(Vector3(-1.45,.7,0),Vector3(.12,1.4,.12),c.darkened(.2),1); MB.cache[c]=b.mesh()
+	prop(q,yaw,MB.cache[c],Vector3(3,1.35,.12),18,"fence",null); block(q,2.7,.0,yaw,1.0)
+func bags(q:Vector3,yaw:float,m:MB)->void:
+	var b:=Basis(Vector3.UP,yaw)
+	for r in 3: for i in 6-r: m.box(q+b*Vector3((i-(5-r)*.5)*.62,.15+r*.26,randf_range(-.05,.05)),Vector3(.6,.25,.38),Color(.56,.50,.38,1 if r==2 else 0).darkened(rng.randf()*.2),7,63,b*Basis(Vector3.UP,rng.randf_range(-.12,.12)))
+	solid(q+Vector3(0,.42,0),Vector3(3.6,.85,.45),yaw,null); block(q,3.2,.0,yaw,.85)
+func car(q:Vector3,yaw:float)->void:
+	var van:=rng.randf()<.25; var c:=[Color(.50,.16,.14),Color(.66,.58,.36),Color(.38,.45,.52),Color(.8,.8,.78),Color(.18,.30,.22),Color(.5,.5,.52),Color(.30,.36,.46)][rng.randi()%7] as Color
+	var s:=Vector3(1.75,1.9 if van else 1.35,4.4); prop(q,yaw,MB.msh("van" if van else "car"),s,45,"car",MB.variant({paint=c,snow_amt=rng.randf_range(.7,1.4)})); block(q,1.4,3.9,yaw,1.7 if van else 1.1)
+func prop(q:Vector3,yaw:float,m:Mesh,s:Vector3,hp:float,k:String,mt)->void:
+	var n:=MeshInstance3D.new(); n.mesh=m; n.position=q; n.rotation.y=yaw; add_child(n); if mt: n.material_override=mt
+	var p:={p=q,yaw=yaw,s=s,hp=hp,k=k,n=n,b=RID()}; p.b=solid(q+Vector3(0,s.y*.5,0),s,yaw,p); props.append(p)
+func hurt_prop(p:Dictionary,d:float,from:Vector3)->void:
+	if p.hp<=0: return
+	p.hp-=d
+	if p.hp>0: return
+	if p.k=="car":
+		fx.explosion(p.p,6.5); fx.sound("boom1",p.p,-3); p.n.material_override=MB.variant({burn=1.0}); p.n.rotation.z=randf_range(-.12,.12); fx.fires.append([p.p+Vector3(0,.8,0),0.0,.35,2.6]); ground.scorch(p.p,3); sim.splash(p.p+Vector3(0,.5,0),3.6,70,null)
+	else:
+		p.n.queue_free(); fx.debris(p.p+Vector3(0,.6,0),(p.p-from).normalized()*3,14 if p.k=="fence" else 34,Color(.5,.42,.33),.35,3); PhysicsServer3D.free_rid(p.b); bodies.erase(p.b); block(p.p,2.7 if p.k=="fence" else 2.4,0.0 if p.k=="fence" else 2.0,p.yaw,0.0); nav_dirty=true
+func blast(at:Vector3,r:float,dmg:float)->void:
+	for b in blds: b.blast(at,r,dmg)
+	for p in props: 
+		var d:float=p.p.distance_to(at); if p.hp>0 and d<r+1.2: hurt_prop(p,dmg*clampf(1.2-d/(r+1.2),0,1),at)
+	for i in trees.size():
+		var t=trees[i]; if t.fall==0 and t.p.distance_to(at)<r*.75 and dmg>40 and t.k<8: t.dir=((t.p-at)*Vector3(1,0,1)).normalized(); t.dir.y=.05; t.fall=.01; falling.append(i); if t.b.is_valid(): PhysicsServer3D.free_rid(t.b); bodies.erase(t.b); t.b=RID(); set_h(t.p,0.0)
+func collapse(b:Building)->void:
+	if b.collapsed: return
+	b.show_floor(99); b.collapsed=true; b.phys(); fx.sound("collapse",b.center(),6); fx.shake=1.2; sim.crushed(b); var r:=b.rect(); var tw:=create_tween().set_parallel(true); var T:=1.1+b.fl*.35
+	for f in b.nodes.size(): tw.tween_property(b.nodes[f],"position:y",-f*b.H-(.5 if f<b.fl else 1.2),T*(.45+.55*f/b.fl)).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	for f in b.fl:
+		get_tree().create_timer(f*.3).timeout.connect(func():
+			for i in 9+b.nx: var q:=Vector3(randf_range(r.position.x,r.end.x),randf_range(.5,3+(b.fl-f)*1.4),randf_range(r.position.y,r.end.y)); var o:Vector3=(q-b.center()); o.y=0; fx.puff(q+o.normalized()*2,randf_range(9,16),Color(.66,.62,.57,.85),randf_range(5,9),o.normalized()*randf_range(1.5,4)+Vector3(0,.7,0))
+			fx.debris(b.center()+Vector3(0,(b.fl-f)*2.2,0),Vector3.ZERO,60,b.tint*Color(.7,.68,.64),.5,8))
+	tw.chain().tween_callback(func():
+		for n in b.nodes: n.queue_free()
+		var m:=MB.new(); var A:=r.get_area(); var c:=b.center(); var hh:=.5+b.fl*.35
+		for i in int(A*.42):
+			var q:=Vector3(randf_range(r.position.x-1,r.end.x+1),0,randf_range(r.position.y-1,r.end.y+1)); var e:=1-maxf(absf(q.x-c.x)/r.size.x,absf(q.z-c.z)/r.size.y)*1.7; q.y=maxf(.05,e*hh*randf_range(.4,1.1)); var sl:=randf()<.35
+			m.box(q,Vector3(randf_range(1.2,2.8),.2,randf_range(1,2)) if sl else Vector3(randf_range(.3,1),randf_range(.2,.7),randf_range(.3,1)),(b.tint*Color(.8,.78,.74) if randf()<.6 else Color(.36,.31,.27)).darkened(randf()*.35)*Color(1,1,1,0),b.lay if sl else (5 if randf()<.25 else 7),63,Basis(Vector3(randf()-.5,.3,randf()-.5).normalized(),randf_range(-.7,.7)))
+		for s in 4: for i in b.cnt(s):
+			if randf()<.45: var hg:=randf_range(.7,2.3); var p:=b.pt(s,(i+.5)*3,hg*.5,.15); m.box(p,(Vector3(.3,hg,randf_range(1,2.9)) if s<2 else Vector3(randf_range(1,2.9),hg,.3)),b.tint.darkened(.3)*Color(1,1,1,0),b.lay)
+		var n:=MeshInstance3D.new(); n.mesh=m.mesh(); add_child(n)
+		for i in int(A/9): var q:=Vector3(randf_range(r.position.x,r.end.x),0,randf_range(r.position.y,r.end.y)); ground.crater(q,2.2,.8)
+		var x:=r.position.x+.3
+		while x<r.end.x:
+			var z:=r.position.y+.3
+			while z<r.end.y: 
+				var lo:=randf()<.13; set_h(Vector3(x,0,z),.9 if lo else 0.0); if lo: solid(Vector3(x,.4,z),Vector3(.6,.8,.6),0,null)
+				z+=.6
+			x+=.6
+		nav_dirty=true)
+func vnav()->void: # luoi xe 1.5 m
+	nav_dirty=false
+	for y in 128: for x in 128:
+		var p:=Vector3(x*1.5-95.25,0,y*1.5-95.25); var c:=cell(p); var s:=false
+		for o in [[0,0],[2,0],[-2,0],[0,2],[0,-2],[2,2],[-2,-2],[2,-2],[-2,2]]: var v:=gh(c.x+o[0],c.y+o[1]); if v>0 and v!=1.0 and x>2 and y>2 and x<125 and y<125: s=true; break
+		vg.set_point_solid(Vector2i(x,y),s)
+func path(a:Vector3,b:Vector3)->PackedVector3Array:
+	var ca:=near_free(cell(a)); var cb:=near_free(cell(b)); var ids:=astar.get_id_path(ca,cb,true); var out:=PackedVector3Array(); if ids.is_empty(): return out
+	var i:=0
+	while i<ids.size()-1:
+		var j:=mini(i+14,ids.size()-1)
+		while j>i+1 and not clear(ids[i],ids[j]): j-=3 if j-i>4 else 1
+		j=maxi(j,i+1); out.append(pos(ids[j])); i=j
+	return out
+func near_free(c:Vector2i)->Vector2i:
+	if gh(c.x,c.y)<=0: return c
+	for r in range(1,9): for y in range(-r,r+1): for x in range(-r,r+1): 
+		if maxi(absi(x),absi(y))==r and gh(c.x+x,c.y+y)<=0: return c+Vector2i(x,y)
+	return c
+func clear(a:Vector2i,b:Vector2i)->bool:
+	var d:=b-a; var n:=maxi(absi(d.x),absi(d.y))*2
+	for i in range(1,n): var p:=Vector2(a)+Vector2(d)*(float(i)/n)+Vector2(.5,.5); if h[int(p.y)*N+int(p.x)]>0: return false
+	return true
+func vpath(a:Vector3,b:Vector3)->PackedVector3Array:
+	var f:=func(p:Vector3)->Vector2i:
+		var c:=Vector2i(clampi(int((p.x+96)/1.5),0,127),clampi(int((p.z+96)/1.5),0,127))
+		if not vg.is_point_solid(c): return c
+		for r in range(1,14): for y in range(-r,r+1): for x in range(-r,r+1):
+			var q:=c+Vector2i(x,y); if maxi(absi(x),absi(y))==r and vg.is_in_boundsv(q) and not vg.is_point_solid(q): return q
+		return c
+	var ids:=vg.get_id_path(f.call(a),f.call(b),true); var out:=PackedVector3Array(); var pr:=Vector2i(9,9)
+	for i in range(1,ids.size()):
+		var d:=ids[i]-ids[i-1]; var q:=Vector3(ids[i].x*1.5-95.25,0,ids[i].y*1.5-95.25)
+		if d==pr and out.size()>0: out[-1]=q
+		else: out.append(q)
+		pr=d
+	return out
+func bld_at(p:Vector3)->Building:
+	for b in blds: if not b.collapsed and b.rect().has_point(Vector2(p.x,p.z)): return b
+	return null
+var _n:=0
+func _process(d:float)->void:
+	for b in blds: b.flush()
+	_n+=1; if nav_dirty and _n%20==0: vnav()
+	var k:=0
+	while k<falling.size():
+		var t=trees[falling[k]]; t.fall=minf(1,t.fall+d*(.25+t.fall*2.2)); tset(falling[k])
+		if t.fall>=1: fx.puff(t.p+t.dir*t.s*.6,5,Color(.95,.95,1,.7),2); falling.remove_at(k)
+		else: k+=1
