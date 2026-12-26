@@ -13,3 +13,5 @@ backup/
 __pycache__/
 *.log
 .env
+# ban dong goi
+dist/

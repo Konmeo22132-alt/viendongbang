@@ -492,6 +492,13 @@ func step(d:float)->void:
 		prof[2]+=Time.get_ticks_usec()-t0; prof[3]+=1
 		for t in 2: if tickets[t]<=0: over=1-t; fx.ui("radio",0)
 	if not fast: _draw_units(d)
+	else: _marks()
+func _marks()->void:
+	for v in vehs: # nho cho phao dich vua lo, de con lan ra ma danh
+		if v.kind!="sph" or v.team==me: continue
+		if v.dead: marks.erase(v.id)
+		elif v.seen>0: marks[v.id]=[v.pos,time]
+	for k in marks.keys(): if time-marks[k][1]>60: marks.erase(k)
 func _draw_units(dt:=.016)->void:
 	var n:=0; var dead:=0
 	for i in range(units.size()-1,-1,-1):
@@ -503,6 +510,7 @@ func _draw_units(dt:=.016)->void:
 		var b=u.bld; if b and b.reveal<u.fl: continue
 		mm.set_instance_transform(n,Transform3D(u.sway(dt).scaled(Vector3.ONE*1.1),u.pos+Vector3(0,u.dip,0))); mm.set_instance_color(n,COL[u.team]); mm.set_instance_custom_data(n,Color(u.ca,u.cb,u.blend(),u.w if u.acta!="dig" or u.act<=0 else 5)); n+=1
 	mm.visible_instance_count=n
+	_marks()
 	for v in vehs: if is_instance_valid(v.hull): v.hull.visible=v.team==me or v.dead or v.seen>0 or both_ai or v.nest!=null
 
 # ---------- kinh te: ben dang thua duoc bu mot phan de tran dau khong troi ve mot phia
@@ -627,17 +635,22 @@ func _arty(v:Vehicle,d:float)->void:
 	if v.sp>.2 or absf(angle_difference(v.tyaw,ty))>.04 or v.cd>0: v.why="Đang lấy phần tử bắn"; return
 	var sp:=3.0 if spotted(v.team,p) else 10.0; if v.gp==null: sp+=1.2
 	v.cd=5.2; v.ammo-=1; v.salvo+=1; v.rec=1; v.why="Bắn cầu vồng, có quan sát" if sp<5 else "Bắn cầu vồng, không ai quan sát"; var m:=muzzle(v); var md:Vector3=(m-v.pos-Vector3(0,1.5,0)).normalized(); var a:=randf()*TAU; var q:Vector3=p+Vector3(cos(a),0,sin(a))*sqrt(randf())*sp; q.y=.1; var tm:=2.0+L/75.0
+	v.seen=9.0 # tieng no va chop lua dau nong to cao vi tri
+	if time-float(lo_t.get(v.id,-99))>25: say("Pháo địch khai hỏa, đã khoanh đỏ trên bản đồ!",v.pos,Color(1,.55,.3),1-v.team)
+	lo_t[v.id]=time
 	fx.sound("cannon",m,6); fx.muzzle(m,md,5.6,false); fx.tracer(m,m+md*90,Color(1,.7,.35)*1.6,true,0,130)
 	falls.append([time+tm-.32,q]); shells.append([time+tm,q,"arty",v,null])
 	if v.gp and v.salvo>=6: v.gp=null; v.salvo=0; say("%s bắn xong loạt"%v.name,v.pos,Color(.9,.9,.88),v.team)
-var falls:=[]
+var falls:=[]; var marks:={}; var lo_t:={}
 # ---------- drone
 func _air(v:Vehicle,d:float)->void:
 	v.bat-=d; v.seen-=d; if v.bat<=0: v.hp=0; say("%s hết pin"%v.name,v.pos,Color(1,.7,.4),v.team); return
 	var g:Vector3=v.pos; var top:float=VK[v.kind][1]
 	if v.dive!=null:
 		if not valid(v.dive): v.dive=null
-		else: g=v.dive.chest()
+		else:
+			g=v.dive.chest(); var hz:=Vector3(g.x-v.pos.x,0,g.z-v.pos.z)
+			if hz.length()>20: g=v.pos+hz.normalized()*7; g.y=19.0 # bay vuot mai nha, toi gan moi bo nhao
 	elif v.pi<v.path.size(): g=v.path[v.pi]
 	var q:=g-v.pos; var L:=q.length(); v.sp=move_toward(v.sp,minf(top,L*2+.0) if v.dive==null else top,d*14)
 	if L>.05: v.pos+=q/L*minf(L,v.sp*d); if L>1 and Vector2(q.x,q.z).length()>.5: v.yaw=rotate_toward(v.yaw,atan2(q.x,q.z),d*4)

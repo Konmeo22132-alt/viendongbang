@@ -1,0 +1,52 @@
+VIỄN ĐÔNG BĂNG
+
+CÁCH MỞ
+- Giải nén cả thư mục rồi mở VienDongBang.exe. Không cần cài đặt.
+- Windows có thể báo "Windows protected your PC" vì file chưa có chữ ký số.
+  Bấm More info > Run anyway nếu bạn tin người gửi.
+- Máy yếu: vào Cài đặt, giảm bóng đổ, hiệu ứng và độ phân giải 3D.
+- Lần đầu nên chơi mục Huấn luyện.
+
+CHƠI HAI NGƯỜI QUA MẠNG
+1. Cả hai cài cùng một VPN kiểu LAN và vào chung một mạng:
+   - Radmin VPN: một người tạo mạng, người kia vào bằng tên và mật khẩu mạng.
+   - Tailscale: hai máy cùng một mạng Tailscale, hoặc chia sẻ máy cho nhau.
+   - ZeroTier hoặc Hamachi cũng được. Cùng Wi-Fi thì không cần VPN.
+2. Chủ phòng: Chơi mạng > Tạo phòng. Nếu Windows hỏi về tường lửa,
+   đánh dấu cho phép cả mạng riêng (Private) và mạng công cộng (Public).
+3. Bấm Chép cạnh địa chỉ có tên VPN đang dùng, gửi cho người kia.
+4. Người kia: Chơi mạng, chọn phòng trong danh sách "Phòng tìm thấy",
+   hoặc dán địa chỉ rồi bấm Vào phòng.
+Tailscale không tự hiện phòng, phải nhập địa chỉ (dạng 100.x.x.x).
+
+NẾU RỚT MẠNG
+Trận tạm dừng tối đa 2 phút, máy khách tự nối lại. Nếu game của khách bị văng,
+mở lại và bấm Vào phòng trong 2 phút là vào tiếp trận cũ.
+Tự thoát game hoặc về menu thì coi như bỏ trận.
+
+KHÔNG VÀO ĐƯỢC PHÒNG
+- Hai máy phải dùng cùng một bản game.
+- Kiểm tra VPN ở cả hai máy đang bật và thấy nhau.
+- Trên máy chủ phòng: Windows Security > Firewall & network protection >
+  Allow an app through firewall, cho phép VienDongBang ở cả hai cột.
+- Game dùng cổng UDP 24555, và 24556 để tìm phòng.
+
+GIẤY PHÉP
+Game chạy trên Godot Engine (godotengine.org/license), giấy phép MIT:
+Copyright (c) 2014-present Godot Engine contributors.
+Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

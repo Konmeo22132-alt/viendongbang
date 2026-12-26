@@ -68,6 +68,8 @@ func _draw()->void:
 	for fl in s.town.flags: var c:=Color(.8,.8,.8) if fl.own<0 else CT[fl.own] as Color; draw_circle(O+Vector2(fl.p.x,fl.p.z)*k,5,Color(0,0,0,.6)); t(O+Vector2(fl.p.x,fl.p.z)*k+Vector2(-6,4),fl.name,c,11,true,1,12)
 	for u in s.units: if u.st==Unit.ALIVE and (u.team==me or u.seen>0): draw_rect(Rect2(O+Vector2(u.pos.x,u.pos.z)*k-Vector2.ONE,Vector2(2.4,2.4)),CT[u.team])
 	for v in s.vehs: if not v.dead and (v.team==me or v.seen>0): draw_rect(Rect2(O+Vector2(v.pos.x,v.pos.z)*k-Vector2(2.5,2.5),Vector2(5,5)),CT[v.team])
+	for id in s.marks: # phao dich da lo: vong do nhap nhay
+		var mk=s.marks[id]; var a:=clampf(1.2-(s.time-mk[1])/60.0,.35,1.0); var mp:Vector2=(O+Vector2(mk[0].x,mk[0].z)*k).clamp(miniR.position+Vector2(6,6),miniR.end-Vector2(6,6)); draw_arc(mp,5+3.5*fmod(s.time*1.3,1),0,TAU,20,Color(1,.25,.15,a),2,true); draw_circle(mp,2.6,Color(1,.25,.15,a))
 	var vp:=PackedVector2Array(); for c in [Vector2(0,0),Vector2(W,0),Vector2(W,H),Vector2(0,H),Vector2(0,0)]: var q:Vector3=g.rig.ground_at(c); vp.append((O+Vector2(q.x,q.z)*k).clamp(miniR.position,miniR.end))
 	draw_polyline(vp,Color(1,1,1,.6),1)
 	# --- bang mua va xay: 4 the
@@ -93,6 +95,9 @@ func _draw()->void:
 	elif g.mode.begins_with("b:"): var K:Dictionary=Works.K[g.mode.substr(2)]; t(g.mouse+Vector2(16,-6),("%s: giữ chuột trái và kéo thành đường" if K.l>0 else "%s: bấm để đặt, giữ và kéo để xoay hướng")%K.n,ACC,12,true)
 	elif g.mode!="": t(g.mouse+Vector2(16,-6),"Chọn mục tiêu bắn" if g.mode=="fire" else "Chọn nơi tiến công",ACC,12,true)
 	elif g.hover_b and g.sel.size()>0: t(g.mouse+Vector2(16,-6),"Vào nhà · tầng %d/%d  (%s/%s đổi tầng)"%[g.floor_+1,g.hover_b.fl,Cfg.key("up"),Cfg.key("down")],TX,12,true)
+	if g.war.net:
+		var ns:String=g.war.net.status(); if ns!="": panel(Rect2(W/2-270,64,540,30)); t(Vector2(W/2-270,84),ns,ACC,14,true,1,540)
+		var pg:int=g.war.net.ping(); if pg>=0: t(Vector2(W-150,H-26),"ping %d ms"%pg,Color(.1,.1,.12,.8) if pg<150 else Color(.8,.1,.05),11,false,2,142)
 	t(Vector2(W-150,H-10),"%d FPS · %.1fx"%[Engine.get_frames_per_second(),Engine.time_scale],Color(.1,.1,.12,.8),11,false,2,142)
 	if g.state=="pause": btn.clear(); draw_rect(Rect2(0,0,W,H),Color(0,0,0,.55)); _pause(W,H)
 	elif s.over>=0:
@@ -122,6 +127,12 @@ func _world(s:Sim)->void:
 			if q.air: draw_line(scr(q.pos*Vector3(1,0,1)),scr(q.pos),Color(.55,.78,1,.5),1,true)
 			if q.pi<q.path.size(): ring(q.path[-1]*Vector3(1,0,1),1.5,Color(.7,.9,1,.65))
 		if q is Vehicle and q.gp: var p:=scr(q.gp); draw_arc(p,9,0,TAU,20,EN,2,true); draw_line(p-Vector2(13,0),p+Vector2(13,0),EN,1.5); draw_line(p-Vector2(0,13),p+Vector2(0,13),EN,1.5)
+	for id in s.marks:
+		var mk=s.marks[id]; var p:=scr(mk[0]); var R:=Rect2(Vector2(190,80),size-Vector2(400,150)); var a:=clampf(1.2-(s.time-mk[1])/60.0,.4,1.0); var c:=Color(1,.27,.16,a)
+		if R.has_point(p): ring(mk[0]*Vector3(1,0,1),4.2+sin(s.time*4)*.35,c,2.5); t(p+Vector2(-60,34),"PHÁO ĐỊCH",c,12,true,1,120)
+		else: # ngoai man hinh: mui ten o mep
+			var o:=R.get_center(); var dv:=(p-o).normalized(); var e:=o+dv*minf(R.size.x*.5/maxf(.001,absf(dv.x)),R.size.y*.5/maxf(.001,absf(dv.y))); var n:=Vector2(-dv.y,dv.x)
+			draw_colored_polygon(PackedVector2Array([e+dv*13,e-dv*7+n*9,e-dv*7-n*9]),c); t(e-dv*22+Vector2(-50,5),"pháo địch",c,11,true,1,100)
 	for u in s.units:
 		if u.st==Unit.DOWN and (u.team==me or u.seen>0):
 			var p:=scr(u.pos+Vector3(0,1.2,0)); draw_circle(p,7,Color(0,0,0,.65)); draw_arc(p,7,-PI/2,-PI/2+TAU*clampf(u.bleed/60,0,1),20,Color(1,.6,.15),2,true); draw_line(p-Vector2(3,0),p+Vector2(3,0),Color(1,.3,.25),2); draw_line(p-Vector2(0,3),p+Vector2(0,3),Color(1,.3,.25),2)
@@ -196,13 +207,21 @@ func _menu(W:float,H:float)->void:
 			for q in ["nhanh","1","2"]: var en:=Store.has(q); button(Rect2(102,y,456,48),"go:load:"+q,false,en); t(Vector2(116,y+20),Store.label(q),TX if en else DIM,14,true); t(Vector2(116,y+38),Store.info(q) if en else "trống",DIM,12); y+=56
 			t(Vector2(102,y+14),"Trong trận: %s lưu nhanh, %s tải nhanh, hoặc lưu vào ô ở menu Esc."%[Cfg.key("save"),Cfg.key("load")],DIM,12); big(Rect2(102,y+34,140,32),"pg:main","Quay lại")
 		"net":
-			for l in ["Hai người, mỗi người một phe, cùng mạng LAN.","Người mở phòng bấm Tạo phòng rồi đọc địa chỉ cho người kia.","Qua internet: mở cổng %d (UDP) trên modem, hoặc dùng VPN kiểu LAN."%Net.PORT]: t(Vector2(102,y),l,DIM,12); y+=20
-			y+=12; var on:=Net.live!=null
+			var on:=Net.live!=null
 			if not on:
-				big(Rect2(102,y,220,42),"net:host","Tạo phòng"); y+=66; t(Vector2(102,y),"Địa chỉ máy chủ",TX,13,true); ed.visible=true; ed.position=Vector2(102,y+10); ed.size=Vector2(220,32); big(Rect2(332,y+10,120,32),"net:join","Vào phòng"); y+=66
-			else: big(Rect2(102,y,160,36),"net:stop","Hủy"); y+=56
-			for l in Net.note.split("\n"): t(Vector2(102,y),l,ACC,13); y+=20
-			big(Rect2(102,y+12,140,32),"pg:main","Quay lại")
+				Net.look(); for l in ["Hai người, mỗi người một phe. Cần cùng mạng LAN hoặc cùng một VPN","kiểu LAN: Radmin VPN, Tailscale, ZeroTier, Hamachi."]: t(Vector2(102,y),l,DIM,12); y+=19
+				y+=8; big(Rect2(102,y,220,40),"net:host","Tạo phòng"); y+=66; t(Vector2(102,y),"Địa chỉ chủ phòng",TX,13,true); ed.visible=true; ed.position=Vector2(102,y+10); ed.size=Vector2(220,32); big(Rect2(332,y+10,120,32),"net:join","Vào phòng"); y+=68
+				t(Vector2(102,y),"Phòng tìm thấy",TX,13,true); y+=8
+				if Net.rooms.is_empty(): t(Vector2(102,y+15),"Chưa thấy phòng nào. Tailscale không tự tìm được, hãy nhập địa chỉ.",DIM,12); y+=30
+				for ip in Net.rooms.keys().slice(0,4): big(Rect2(102,y,350,30),"net:to:"+ip,ip+("" if Net.rooms[ip][1]==Net.VER else "  (khác phiên bản)")); y+=36
+				y+=8
+			for l in Net.note.split("\n"): t(Vector2(102,y+12),l,ACC,13); y+=20
+			if on and Net.live.host:
+				var A:=Net.addrs(); y+=8; if A.is_empty(): t(Vector2(102,y+12),"Không thấy mạng nào. Hãy bật Wi-Fi hoặc VPN.",TX,13); y+=24
+				for q in A.slice(0,6): panel(Rect2(102,y,350,30)); t(Vector2(112,y+20),q[0],TX,14,true); t(Vector2(250,y+20),q[1],DIM,12); big(Rect2(462,y,90,30),"net:cp:"+q[0],"Chép"); y+=35
+				for l in ["Windows hỏi tường lửa thì cho phép cả mạng riêng và công cộng.",g.info]: t(Vector2(102,y+14),l,DIM,12); y+=20
+			y+=10; if on: big(Rect2(252,y,120,32),"net:stop","Hủy phòng" if Net.live.host else "Hủy")
+			big(Rect2(102,y,140,32),"pg:main","Quay lại")
 		"help":
 			for l in ["Chuột trái: chọn, kéo khung để chọn nhiều đội","Chuột phải: đi tới (giữ và kéo để chọn hướng canh)","Chuột phải lên nhà: vào chiếm, %s / %s đổi tầng"%[Cfg.key("up"),Cfg.key("down")],"Chuột phải lên xe của ta: lính lên xe · %s: xuống xe"%Cfg.key("unload"),"%s: tiến công · %s: bắn vào điểm · %s: dừng · %s: ngừng bắn · %s: rút lui"%[Cfg.key("attack"),Cfg.key("fire"),Cfg.key("stop"),Cfg.key("hold"),Cfg.key("retreat")],"%s: đào hào · %s: đổi thẻ mua quân và xây dựng"%[Cfg.key("trench"),Cfg.key("build")],"","Lính có đạn hữu hạn: về gần sở chỉ huy, kho hoặc xe tiếp tế để lấy thêm.","Đội hao quân sẽ được bù người khi đứng gần sở chỉ huy hoặc hầm tiền phương.","Pháo tự hành bắn chính xác khi có lính hoặc drone nhìn thấy mục tiêu.","Đạn lớn làm sập hào và từng đoạn nhà. Xe cán được dây thép gai.","Xe tải tự chở điểm tới kho. Phá xe tải địch để cắt nguồn của họ."]: t(Vector2(102,y),l,TX,12); y+=23
 			big(Rect2(102,y+12,140,32),"pg:main","Quay lại")

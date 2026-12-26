@@ -5,7 +5,7 @@ static var mat:ShaderMaterial; static var noise:ImageTexture; static var cache:=
 const NR:=[Vector3.RIGHT,Vector3.LEFT,Vector3.UP,Vector3.DOWN,Vector3.BACK,Vector3.FORWARD]
 const SCL:=[.1667,.4,.25,.33,.33,.4,.3,.5,.4]
 static func img(name:String)->Image: 
-	var i:=Image.load_from_file(ProjectSettings.globalize_path("res://assets/"+name)); return i
+	var i:=Image.new(); i.load_png_from_buffer(FileAccess.get_file_as_bytes("res://assets/"+name)); return i # doc thang tu goi .pck duoc
 static func setup()->void:
 	if mat: return
 	var a:Array[Image]=[]

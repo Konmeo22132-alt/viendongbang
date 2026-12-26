@@ -15,6 +15,10 @@ Chạy: nhấp đúp `Choi game.bat`. Người mới nên vào **Huấn luyện*
 ## Chơi mạng
 Máy chủ tính toàn bộ trận, máy khách gửi lệnh (`net.gd`, cổng UDP 24555). Cùng LAN thì nhập địa chỉ hiện ở máy chủ. Windows sẽ hỏi quyền tường lửa ở lần tạo phòng đầu tiên. Hai máy phải cùng phiên bản game. Không có mã hóa hay máy chủ trung gian.
 
+- **VPN kiểu LAN**: trang Chơi mạng liệt kê địa chỉ kèm tên mạng (Radmin VPN, Tailscale, ZeroTier, Hamachi, LAN), có nút Chép. Ô địa chỉ nhận cả `ip:cổng`. Phòng tự hiện nếu mạng cho quảng bá (UDP 24556); Tailscale thì phải nhập địa chỉ.
+- **Rớt mạng**: im lặng 8 giây thì hai bên cắt, chủ phòng tạm dừng tối đa 120 giây, khách tự gọi lại trong 90 giây rồi dựng lại toàn bộ trận từ đầu.
+- **Gói tin**: trạng thái và tin cậy đều chia dưới khoảng 1000 byte; ENet vẫn có lúc gộp tới gần 1392 byte.
+
 ## Mã nguồn (`project/scripts`)
 main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) · sim (chiến đấu, kinh tế) · ai · works (hào, căn cứ) · town + building (bản đồ, phá hủy) · store (lưu) · net · cfg (cài đặt) · hud · fx · ground · rig. Tài sản sinh từ `tools/gen/*.py`.
 
@@ -26,6 +30,8 @@ main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) �
 | `tools/giai.sh "1 2 3"` | nhiều trận máy đấu máy. `REAL=1 D0=1 D1=3` để đo độ khó |
 | `tools/play.sh inp ""` | bấm thử toàn bộ giao diện bằng chuột ảo |
 | `tools/mang.sh` | hai bản game chơi mạng trên cùng máy |
+| `KH=1 NG="60 40 3 10 11" tools/mang.sh` | như trên, giả lập trễ 60 ms, rung 40 ms, mất 3% gói, đứt 11 giây |
+| `tools/dong_goi.sh` | đóng gói `dist/VienDongBang.zip` (một file .exe và hướng dẫn) |
 
 `tools/testproj` chứa liên kết (junction) tới thư mục thật trong `project`: đừng xóa đệ quy.
 
@@ -36,7 +42,8 @@ main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) �
 
 ## Còn thiếu
 - Chưa có người thật chơi trọn trận: độ khó mới đo bằng máy đấu máy.
-- Chơi mạng mới thử hai bản trên cùng một máy, chưa thử hai máy thật hay đường truyền xấu.
+- Chơi mạng mới thử hai bản trên cùng một máy, kể cả đường truyền xấu giả lập; chưa thử hai máy thật qua VPN thật.
+- File .exe dùng bản engine đầy đủ (184 MB) và chưa ký số, nên Windows sẽ cảnh báo khi mở lần đầu.
 - Âm thanh chưa được nghe kiểm tra bằng tai; chưa có nhạc nền trong trận, chưa có tiếng người.
 - Mới một bản đồ. Động tác lính làm bằng code, mềm hơn trước nhưng chưa bằng mocap.
 - Trailer quay trước khi có hào, căn cứ, pháo, drone.
