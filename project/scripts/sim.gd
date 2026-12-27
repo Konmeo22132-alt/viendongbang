@@ -41,7 +41,7 @@ func pop(t:int)->int:
 	for v in vehs: n+=(1 if v.air else 4)*int(v.seat==t and not v.dead and not v.auto and v.kind!="hmg")
 	return n
 func buy(t:int,k:String):
-	var c:int=KIND[k][2]; if pts[t]<c or pop(t)>=limit or c<=0: return null
+	var c:int=KIND[k][2]; if pts[t]<c or pop(t)>=cap(t) or c<=0: return null
 	pts[t]-=c; var F:=Biome.fwd(t); var p:=Biome.gate(t)+Vector3(F.z,0,F.x)*randf_range(-3,3); var f:Vector3=works.spawn_at(t) if works and not VK.has(k) else Vector3.INF; var fwd:=f!=Vector3.INF
 	if fwd: p=f
 	var s=spawn(t,k,p); s.goal=null; say("%s %s đã tới"%[KIND[k][0],s.name],p,Color(.9,.9,.88),10+t); if t==seat: fx.ui("radio")
@@ -163,11 +163,12 @@ func splash(p:Vector3,r:float,dmg:float,by)->void:
 			else:
 				hurt(u,k,p,by); if u.st==Unit.ALIVE and k>35 and u.act<=0: u.act=1.6; u.acta="dazed"
 	for v in vehs: if not v.dead and v.pos.distance_to(p)<r*.8: hurt_v(v,dmg*(.10 if not v.soft() else .7),p,by)
+var mild:=false # danh voi may: phao dich yeu hon, ban tung loat 3 qua roi nghi (loai dan "phao")
 func explode(p:Vector3,kind:String,by)->void:
-	var c:Array={shell=[11.0,4.8,190.0,155.0,"boom0",2.6],ac=[3.6,2.0,42.0,34.0,"grenade",.8],rpg=[7.0,3.2,120.0,115.0,"boom1",1.7],gren=[5.0,3.4,105.0,30.0,"grenade",1.2],arty=[12.5,6.4,200.0,185.0,"boom0",3.0],mine=[8.0,2.4,70.0,60.0,"boom1",1.7],fpv=[6.0,3.0,110.0,95.0,"boom1",1.3]}[kind]
+	var c:Array={shell=[11.0,4.8,190.0,155.0,"boom0",2.6],ac=[3.6,2.0,42.0,34.0,"grenade",.8],rpg=[7.0,3.2,120.0,115.0,"boom1",1.7],gren=[5.0,3.4,105.0,30.0,"grenade",1.2],arty=[12.5,6.4,200.0,185.0,"boom0",3.0],phao=[10.5,3.8,95.0,95.0,"boom0",2.2],mine=[8.0,2.4,70.0,60.0,"boom1",1.7],fpv=[6.0,3.0,110.0,95.0,"boom1",1.3]}[kind]
 	fx.explosion(p,c[0]); fx.sound(c[4],p,2 if kind=="shell" else -1); if p.y<1.8: ground.crater(p,c[5]); ground.scorch(p,c[5]*1.4)
 	net_ev(["x",p,kind]); splash(p,c[1],c[2],by); town.blast(p,c[1]*.75,c[3])
-	if kind in ["arty","mine"]: for v in vehs: if not v.dead and not v.air and v.pos.distance_to(p)<3.4: hurt_v(v,(330 if kind=="arty" else 520)*randf_range(.8,1.2),p,by)
+	if kind in ["arty","mine","phao"]: for v in vehs: if not v.dead and not v.air and v.pos.distance_to(p)<3.4: hurt_v(v,{arty=330,mine=520,phao=130}[kind]*randf_range(.8,1.2),p,by)
 func fire_shell(by,from:Vector3,to:Vector3,kind:String,sp:float,ex:Array[RID],t)->void:
 	var d:=to-from; var r:=ray(from,from+d*1.25,ex); var at:=from+d*1.25; var o=null
 	if not r.is_empty(): at=r.position; o=town.bodies.get(r.rid)
@@ -494,7 +495,7 @@ func step(d:float)->void:
 				if s[4] is Building: s[4].blast(s[1],1.0,9)
 			else: explode(s[1],s[2],s[3])
 			var bv=s[4] if s[4] is Vehicle else (s[4].v if s[4] is Dictionary and s[4].has("wk") else null)
-			if bv and s[2]!="arty": hurt_v(bv,{shell=560,rpg=390,fpv=430,ac=26,gren=20,none=15}[s[2]]*randf_range(.75,1.25)*(1.0 if bv.kind=="tank" else 1.3)*(.35 if s[2] in ["ac","none"] and bv.kind=="tank" else 1.0)*(1.3 if s[2]=="rpg" and ranked(s[3],"at",3) else 1.0),s[1],s[3])
+			if bv and not s[2] in ["arty","phao"]: hurt_v(bv,{shell=560,rpg=390,fpv=430,ac=26,gren=20,none=15}[s[2]]*randf_range(.75,1.25)*(1.0 if bv.kind=="tank" else 1.3)*(.35 if s[2] in ["ac","none"] and bv.kind=="tank" else 1.0)*(1.3 if s[2]=="rpg" and ranked(s[3],"at",3) else 1.0),s[1],s[3])
 		else: k+=1
 	if over<0:
 		flagt+=d # dem quan quanh co 5 lan moi giay la du
@@ -525,10 +526,12 @@ func _draw_units(dt:=.016)->void:
 	for v in vehs: if is_instance_valid(v.hull): v.hull.visible=v.team==me or v.dead or v.seen>0 or both_ai or v.nest!=null
 
 # ---------- kinh te: ben dang thua duoc bu mot phan de tran dau khong troi ve mot phia
+var caps:=[] # quan toi da rieng tung ghe (che do hai nguoi), rong thi dung limit
+func cap(n:int)->int: return caps[n] if n<caps.size() else limit
 var aided:=[0,0] # so lan da nhan vien binh khan cap
 func economy(d:float,own:Array)->void:
 	for n in pts.size(): # moi ghe mot vi diem rieng
-		var t:=n&1; var gap:float=(tickets[1-t]-tickets[t])/maxf(60,tickets[0]+tickets[1]); var big:=pop(n)/float(limit); pts[n]=minf(1500,pts[n]+d*(1.9+.35*own[t]*(.6 if pts.size()>2 else 1.0))*(1+clampf(gap*1.8,-.2,.9))*(1.55-1.15*big)*inc[n])
+		var t:=n&1; var gap:float=(tickets[1-t]-tickets[t])/maxf(60,tickets[0]+tickets[1]); var big:=pop(n)/float(cap(n)); pts[n]=minf(1500,pts[n]+d*(1.9+.35*own[t]*(.6 if pts.size()>2 else 1.0))*(1+clampf(gap*1.8,-.2,.9))*(1.55-1.15*big)*inc[n])
 	for t in 2:
 		var a0:int=aided[t]
 		if aided[t]<3 and bleed>0 and tickets[t]<tickets[1-t]*[.80,.60,.40][aided[t]] and time>150: aided[t]+=1; for n in range(t,pts.size(),2): pts[n]+=280*minf(1.2,inc[n])
@@ -605,7 +608,7 @@ func repair(p:Vector3,team:int,r:float,hp:float)->void:
 func replenish(p:Vector3,team:int,d:float)->void: # bu quan cho doi bi hao
 	for q in squads:
 		if q.team!=team or q.ride or q.alive().is_empty() or q.center().distance_squared_to(p)>300: continue
-		var dead=q.m.filter(func(u): return u.st==Unit.DEAD); if dead.is_empty() or pts[q.seat]<18 or pop(q.seat)>=limit: continue
+		var dead=q.m.filter(func(u): return u.st==Unit.DEAD); if dead.is_empty() or pts[q.seat]<18 or pop(q.seat)>=cap(q.seat): continue
 		q.born-=d; if fposmod(q.born,5.0)>=d: continue
 		var o:Unit=dead[0]; q.m.erase(o); pts[q.seat]-=18; var u:=_man(q,o.w,p+Biome.fwd(q.seat)*5); assign_one(u); return
 func _man(q:Squad,w:int,p:Vector3)->Unit:
@@ -657,12 +660,14 @@ func _arty(v:Vehicle,d:float)->void:
 	if v.ammo<=0: v.why="Hết đạn, cần tiếp tế"; return
 	if v.sp>.2 or absf(angle_difference(v.tyaw,ty))>.04 or v.cd>0: v.why="Đang lấy phần tử bắn"; return
 	var sp:=3.0 if spotted(v.team,p) else 10.0; if v.gp==null: sp+=1.2
+	var nhe:bool=mild and v.team==1; if nhe: sp+=3.0
 	v.cd=5.2; v.ammo-=1; v.salvo+=1; v.rec=1; v.why="Bắn cầu vồng, có quan sát" if sp<5 else "Bắn cầu vồng, không ai quan sát"; var m:=muzzle(v); var md:Vector3=(m-v.pos-Vector3(0,1.5,0)).normalized(); var a:=randf()*TAU; var q:Vector3=p+Vector3(cos(a),0,sin(a))*sqrt(randf())*sp; q.y=.1; var tm:=2.0+L/75.0
 	v.seen=9.0 # tieng no va chop lua dau nong to cao vi tri
 	if time-float(lo_t.get(v.id,-99))>25: say("Pháo địch khai hỏa, đã khoanh đỏ trên bản đồ!",v.pos,Color(1,.55,.3),1-v.team)
 	lo_t[v.id]=time
 	fx.sound("cannon",m,6); fx.muzzle(m,md,5.6,false); fx.tracer(m,m+md*90,Color(1,.7,.35)*1.6,true,0,130)
-	falls.append([time+tm-.32,q]); shells.append([time+tm,q,"arty",v,null])
+	falls.append([time+tm-.32,q]); shells.append([time+tm,q,"phao" if nhe else "arty",v,null])
+	if nhe and v.gp==null and v.salvo>=3: v.salvo=0; v.cd=40.0
 	if v.gp and v.salvo>=6: v.gp=null; v.salvo=0; say("%s bắn xong loạt"%v.name,v.pos,Color(.9,.9,.88),10+v.seat)
 var raze:={}; var raze_t:=0.0; var rz:={}
 func razing()->void: # danh cong trinh dich: xe ban, chong tang ban RPG, bo binh ap sat dat thuoc no

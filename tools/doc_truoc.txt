@@ -8,6 +8,11 @@ CÁCH MỞ
 - Lần đầu nên chơi mục Huấn luyện. Sách hướng dẫn trong game có hình động
   cho từng thao tác.
 
+CẬP NHẬT
+Game tự tải bản mới khi có mạng và báo ở góc dưới bên phải menu. Bấm "Mở lại để
+cập nhật", hoặc cứ chơi, lần mở sau sẽ là bản mới. Tắt được trong Cài đặt.
+Để game ở thư mục ghi được, đừng đặt trong Program Files.
+
 HAI NGƯỜI CHỐNG HAI MÁY, CÙNG WI-FI HOẶC CÙNG DÂY MẠNG
 1. Cả hai máy dùng cùng một bản game này.
 2. Người thứ nhất: Chơi mạng > 2 NGƯỜI CHỐNG 2 MÁY > chọn độ khó >
@@ -16,6 +21,8 @@ HAI NGƯỜI CHỐNG HAI MÁY, CÙNG WI-FI HOẶC CÙNG DÂY MẠNG
 3. Người thứ hai: mở Chơi mạng, đợi vài giây, bấm vào phòng hiện ra.
    Không thấy phòng thì nhập địa chỉ "mạng LAN" hiện trên máy người thứ nhất.
 4. Người thứ nhất bấm BẮT ĐẦU.
+Không thấy phòng dù đã nhập địa chỉ: một máy cắm dây vào modem, máy kia bắt Wi-Fi
+của router khác thì là hai mạng. Hãy để máy cắm vào modem tạo phòng.
 Mỗi người có quân và điểm riêng. Bấm Z để chỉ chỗ cho bạn, nút trên cùng để
 gửi 50 điểm. Bạn rớt mạng thì máy giữ quân thay tới khi bạn vào lại.
 

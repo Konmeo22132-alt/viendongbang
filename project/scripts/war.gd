@@ -13,14 +13,14 @@ func start(c:Dictionary)->void:
 		else: cf=data.cf; c=cf
 	if g.auto=="ft" and OS.get_environment("PLAN")!="luu" and not OS.has_environment("CF"): c.mode="tutorial"
 	var md:String=c.get("mode","menu"); d=c.get("diff",1); sky("day")
-	var cl:bool=md=="net" and Net.live and not Net.live.host; s.me=int(cl); Sim.COL=[Color(.80,.14,.10),Color(.16,.36,.85)] if cl else [Color(.16,.36,.85),Color(.80,.14,.10)]; Sim.CS=Sim.COL; s.seat=s.me; co=Biome.coop(c)
+	var cl:bool=md=="net" and Net.live and not Net.live.host; s.me=int(cl); Sim.COL=[Color(.80,.14,.10),Color(.16,.36,.85)] if cl else [Color(.16,.36,.85),Color(.80,.14,.10)]; Sim.CS=Sim.COL; s.seat=s.me; co=Biome.coop(c); s.mild=md!="net" or co
 	if co: # hai nguoi chung phe 0: ghe 0 va ghe 2. Quan minh luon xanh duong, quan ban luon xanh ngoc
 		var a:=Color(.16,.36,.85); var b:=Color(.06,.60,.50); s.me=0; s.seat=2 if cl else 0; Sim.COL=[a,Color(.80,.14,.10)]; Sim.CS=[b if cl else a,Color(.80,.14,.10),a if cl else b,Color(.90,.44,.06)]
 	for h in Biome.seats():
 		g.works.clear(Biome.base(h),6); if data==null: g.works.add(h,"hq",Biome.base(h),Biome.face(h),true)
 	match md:
 		"mission":
-			M=Story.M[c.id]; sky(M.sky); s.pts=[float(M.pts[0]),float(M.pts[1])]; s.inc=M.inc.duplicate(); s.skill=[1.0,[.55,.7,.82,.95][M.lv]]; s.bleed=0.0; done.resize(M.goal.size()); done.fill(false); s.vet=true; foe=Tuong.CH[Story.ch(c.id)]
+			M=Story.M[c.id]; sky(M.sky); s.pts=[float(M.pts[0]),float(M.pts[1])]; s.inc=[M.inc[0]*1.2,M.inc[1]*.75]; s.skill=[1.1,[.42,.54,.64,.75][M.lv]]; s.bleed=0.0; done.resize(M.goal.size()); done.fill(false); s.vet=true; foe=Tuong.CH[Story.ch(c.id)]
 			if data==null:
 				put(0,M.me,c.get("doi",Doi.auto(c.id))); put(1,_vary(M.en)); for k in M.get("own",{}): setflag(k,M.own[k])
 				for w in M.get("works",[]): g.works.clear(Vector3(w[1],0,w[2]),5); g.works.add(1,w[0],Vector3(w[1],0,w[2]),Biome.face(1),true)
@@ -37,12 +37,12 @@ func start(c:Dictionary)->void:
 			if net.host: put(0,home(0)); put(1,home(1))
 			net.begin(self)
 		_:
-			s.skill=[1.0,[.5,.78,.95,1.08][d]]; s.inc=[[1.25,1.0,1.0,1.0][d],[.62,.85,1.05,1.25][d]]
+			s.skill=[[1.15,1.05,1.0,1.0][d],[.38,.54,.76,.95][d]]; s.inc=[[1.5,1.25,1.1,1.0][d],[.40,.58,.82,1.05][d]]; s.caps=[s.limit,int(s.limit*[.5,.62,.82,1.0][d])]
 			if g.auto=="ai":
 				s.both_ai=true; if not OS.has_environment("REAL"): s.skill=[1.0,1.0]; s.inc=[1.0,1.0]
-			if data==null: put(0,home(0)); put(1,home(1))
+			if data==null: put(0,home(0)); put(1,home(1).filter(func(q): return d>0 or q[0]!="tank"))
 			if md=="skirmish" and g.auto!="trailer": foe=c.get("foe",""); if foe=="": foe=Tuong.CH.pick_random(); c.foe=foe
-			if g.auto!="trailer": ai(1,d)
+			if g.auto!="trailer": ai(1,d); s.ais[-1].nxt=[60.0,35.0,12.0,0.0][d] if data==null else 0.0
 			if s.both_ai: ai(0,int(OS.get_environment("DIFF0")) if OS.has_environment("DIFF0") else d)
 	if g.auto=="ai" and md=="mission": s.both_ai=true; ai(0,2); if M.win.begins_with("defend"): s.ais[-1].zone=Vector3(16,0,-8)
 	if md=="mission": tw=Twist.new(); tw.setup(self)
@@ -62,13 +62,19 @@ func home(t:int)->Array: # doi hinh mac dinh, dat theo cua vao cua ban do
 	if Biome.P.is_empty(): return START[t]
 	var F:=Biome.fwd(t); var R:=Vector3(-F.z,0,F.x); return START[t].map(func(q): var p:Vector3=Biome.gate(t)+F*(91-absf(q[2]))+R*(q[1]-27); return [q[0],p.x,p.z])
 func _coop()->void:
-	var d:=clampi(int(str(cf.map).substr(3)),0,3); s.pts=[300.0,300.0,300.0,300.0]; var e:float=[.62,.85,1.05,1.25][d]; var u:float=[1.25,1.0,1.0,1.0][d]; s.inc=[u,e,u,e]; s.skill=[1.0,[.5,.78,.95,1.08][d]]; s.limit=30; s.tmax=400.0; s.tickets=[400.0,400.0]
+	var d:=clampi(int(str(cf.map).substr(3)),0,3); var p0:float=[440.0,380.0,320.0,300.0][d]; var p1:float=[120.0,170.0,280.0,300.0][d]; s.pts=[p0,p1,p0,p1]; var e:float=[.36,.48,.75,1.0][d]; var u:float=[1.5,1.25,1.1,1.0][d]; s.inc=[u,e,u,e]; s.skill=[[1.15,1.05,1.0,1.0][d],[.38,.50,.74,.92][d]]; s.limit=30; var m:int=[14,17,24,30][d]; s.caps=[30,m,30,m]; s.tmax=400.0; s.tickets=[400.0,400.0]
 	net=Net.live if cf.mode=="net" else null
 	if net==null or net.host:
-		for n in 4: put(n,Biome.P.qs[n])
+		for n in 4:
+			var L0:Array=Biome.P.qs[n]; if n&1 and d==0: L0=L0.slice(0,3) # muc De: dich khoi dau khong co xe
+			put(n,L0)
 		var L:=Tuong.CH.duplicate(); L.shuffle(); foe=L[0]; foe2=L[1]; ai(1,d); ai(3,d)
+		for a in s.ais: a.nxt=[75.0,50.0,20.0,0.0][d] # cho nguoi choi kip bay quan
 		if net==null: ai(2,1)
-		if g.auto=="ai": s.both_ai=true; ai(0,1)
+		if g.auto=="ai":
+			s.both_ai=true; ai(0,1)
+			if OS.has_environment("VUNG"): # nguoi choi vung: do do kho cho dung
+				for a in s.ais: if a.t==0: a.lv=0; a.slow=float(OS.get_environment("VUNG"))
 	if net: net.begin(self)
 func buddy(on:bool)->void: # may giu quan thay khi ban choi cung mat ket noi
 	for a in s.ais.duplicate(): if a.n==2: s.ais.erase(a)

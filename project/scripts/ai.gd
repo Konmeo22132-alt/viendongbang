@@ -1,5 +1,6 @@
 class_name AI
 # Tuong may: gom quan, ghim mat truoc, danh vong suon, xe di cung bo binh, rut khi yeu, dao hao giu diem
+var slow:=1.0 # >1: ra lenh cham nhu nguoi moi choi, chi dung khi do do kho
 var g; var s:Sim; var t:int; var n:=0; var lv:=1; var post:="war"; var groups:=[]; var mem:={}; var avoid:={}; var nxt:=0.0; var buyt:=0.0; var btm:=0.0; var side:=1.0; var home:Vector3; var weak_:=false; var dig:=-99.0; var log_:={flank=0,retreat=0,assault=0,fail=0,take=0,build=0,regroup=0,ride=0}; var want:=""; var cm:=""; var stl:=""; var fav:=""; var sig:=70.0; var fist:={}; var bars:=[]; var ct:={}; var had:={}; var swt:=0.0; var sfail:=0; var waves:=0.0; var zone:=Vector3.INF
 func setup(g_,team:int,level:int,posture:="war")->void: g=g_; s=g.sim; n=team; t=n&1; lv=level; post=posture; home=Biome.gate(n)+Biome.fwd(n)*11; side=1.0 if randf()<.5 else -1.0
 # ---------- chi huy: kieu danh rieng (Tuong.T)
@@ -63,14 +64,14 @@ func _fist(vs:Array)->void: # Bua Thep: gom xe mot cho roi cung huc
 func _barrage()->void: # Nhac Truong: ban vao chỗ quan dong, bao truoc bang vong do
 	for b in bars.duplicate(): if s.time>b[1]+4: bars.erase(b)
 	if style()!="brandt" or s.time<sig or g.war.M.get("shell",false) or s.both_ai and t==0: return
-	var bp:=Vector3.INF; var bs:=2.5
+	var bp:=Vector3.INF; var bs:=3.5
 	for k in mem: if k>=0 and s.time-mem[k][1]<4:
 		var n:=0.0; for j in mem: if j>=0 and mem[j][0].distance_squared_to(mem[k][0])<120: n+=1
 		for u in s.units: if u.team==t and u.st==Unit.ALIVE and u.pos.distance_squared_to(mem[k][0])<200: n=0; break
 		if n>bs: bs=n; bp=mem[k][0]
 	if bp==Vector3.INF: sig=s.time+4; return
-	bp.y=0; sig=s.time+[90.0,82.0,64.0,54.0][lv]*randf_range(.85,1.2); var t1:=s.time+7.0; bars.append([bp,t1]); act_("Pháo địch đang lấy phần tử: rời khỏi vòng đỏ!",bp,Color(1,.4,.3)); g.fx.ui("radio",-2)
-	for i in 4+lv: var a:=randf()*TAU; var q:=bp+Vector3(cos(a),0,sin(a))*sqrt(randf())*8.0; q.y=.1; s.falls.append([t1+i*.55-.32,q]); s.shells.append([t1+i*.55,q,"shell",null,null])
+	bp.y=0; sig=s.time+[150.0,125.0,100.0,80.0][lv]*randf_range(.85,1.2); var t1:=s.time+8.0; bars.append([bp,t1]); act_("Pháo địch đang lấy phần tử: rời khỏi vòng đỏ!",bp,Color(1,.4,.3)); g.fx.ui("radio",-2)
+	for i in [2,3,3,4][lv]: var a:=randf()*TAU; var q:=bp+Vector3(cos(a),0,sin(a))*sqrt(randf())*9.0; q.y=.1; s.falls.append([t1+i*.9-.32,q]); s.shells.append([t1+i*.9,q,"phao",null,null])
 	s.falls.sort_custom(func(a,b): return a[0]<b[0])
 func P(q)->Vector3: return q.center() if q is Squad else q.pos
 func pw(q)->float: return q.alive().size()*1.0 if q is Squad else {tank=9.0,apc=5.0,hmg=3.0,sph=1.0}.get(q.kind,0.0)*(.3+.7*q.hp/q.mhp)
@@ -85,7 +86,7 @@ func mine(p:Vector3,r:float)->float:
 func free_(p:Vector3)->Vector3: return s.town.pos(s.town.near_free(s.town.cell(p.clamp(Vector3(-90,0,-90),Vector3(90,0,90)))))
 func think()->void:
 	if s.time<nxt: return
-	nxt=s.time+[4.0,2.6,1.9,1.5][lv]
+	nxt=s.time+[4.0,2.6,1.9,1.5][lv]*slow
 	for u in s.units: if u.team!=t and u.st==Unit.ALIVE and u.seen>0: mem[u.id]=[u.pos,s.time,1.0,u.w]
 	for v in s.vehs: if v.team!=t and not v.dead and v.seen>0 and not v.air: mem[-1-v.id]=[v.pos,s.time,{tank=9.0,apc=5.0,hmg=3.0}.get(v.kind,1.0),-1]
 	for k in mem.keys(): if s.time-mem[k][1]>(14.0 if k>=0 else 30.0): mem.erase(k)
@@ -260,7 +261,7 @@ func _try(k:String,p:Vector3,r:float,d:=Vector3.ZERO)->Array:
 	return []
 # ---------- mua quan theo tinh hinh
 func _buy(sq:Array,vs:Array)->void:
-	buyt=s.time+[7.0,3.5,2.5,2.0][lv]; if post=="hold" and s.pop(n)>int(s.limit*.6): return
+	buyt=s.time+[7.0,3.5,2.5,2.0][lv]*slow; if post=="hold" and s.pop(n)>int(s.cap(n)*.6): return
 	if s.pts[n]<200 and sq.any(func(q): return q.ai.has("rest")): return # danh diem bu quan truoc
 	var K:={}
 	for q in sq: K[q.kind]=K.get(q.kind,0)+1
@@ -271,10 +272,10 @@ func _buy(sq:Array,vs:Array)->void:
 		var L:=[["rifle",4.0-K.get("rifle",0)*.7],["mg",2.0-K.get("mg",0)*.8],["at",1.2+arm*1.6-K.get("at",0)*1.1],["apc",1.6-K.get("apc",0)*1.3],["tank",1.9-K.get("tank",0)*1.0]]
 		if lv>0: L.append(["eng",2.6-K.get("eng",0)*2.6]); L.append(["drone",1.3-K.get("drone",0)*1.6])
 		if lv>0: L.append(["fpv",arm*1.3+sf*.4-K.get("fpv",0)*1.5])
-		if lv>1: L.append(["sph",1.6-K.get("sph",0)*1.7])
+		if lv>1 and not (s.mild and t==1 and s.vehs.any(func(v): return v.kind=="sph" and v.team==1 and not v.dead)): L.append(["sph",1.6-K.get("sph",0)*1.7]) # ca phe dich chi mot khau
 		if cm!="": var B:Dictionary=Tuong.T[stl].buy; for q in L: q[1]+=B.get(q[0],0.0)
 		var best:=-1e9
 		for q in L: var x:float=q[1]+randf()*1.6; if x>best: best=x; want=q[0]
 		if (sq.size()+K.get("eng",0))<3 and want in ["tank","sph","drone"]: want="rifle"
 	if s.buy(n,want)!=null: want=""
-	elif s.pop(n)>=s.limit-3: want=""
+	elif s.pop(n)>=s.cap(n)-3: want=""

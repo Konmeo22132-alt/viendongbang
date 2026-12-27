@@ -21,6 +21,8 @@ Máy chủ tính toàn bộ trận, máy khách gửi lệnh (`net.gd`, cổng U
 - **Hai người chống hai máy** (`Net.coop`, map `hai0`..`hai3` theo độ khó): bản đồ riêng Bốn Cửa Ô (`Maps.HAI`), 5 cờ, mỗi bên 400 quân lực, mỗi ghế tối đa 30 quân.
   - **Ghế** (`seat`): 0 chủ phòng, 1 và 3 hai máy địch, 2 khách. Số chẵn là phe ta. `pts`, `inc`, `pop`, `buy`, `gate`, `base` nhận ghế; cờ, quân lực, tầm nhìn tính theo phe (`team = seat & 1`).
   - Khách rớt mạng thì trận chạy tiếp, `War.buddy` cho máy giữ quân ghế 2; khách vào lại thì trả quân.
+  - **Độ khó riêng** (`War._coop`): Dễ/Thường/Khó/Rất khó khác nhau ở tiền, độ chính xác, số quân tối đa của mỗi máy địch (`Sim.caps`: 14/17/24/30, người chơi luôn 30) và thời gian địch đứng yên đầu trận (75/50/20/0 giây). Mức Dễ địch khởi đầu không có xe. Đo bằng `VUNG=25` (máy đóng vai người chơi ra lệnh rất chậm).
+  - **Pháo địch khi đánh với máy** (`Sim.mild`, loại đạn `phao`): loạt 3 quả rồi nghỉ 40 giây, cả phe địch chỉ một khẩu, sát thương khoảng một nửa. Đấu người với người giữ pháo cũ (`arty`).
   - Lệnh thêm: `ping` (phím Z), `gift` (gửi 50 điểm). Một người vẫn chơi được bằng nút "Đồng đội là máy". Không lưu trận giữa chừng.
 - **VPN kiểu LAN**: trang Chơi mạng liệt kê địa chỉ kèm tên mạng (Radmin VPN, Tailscale, ZeroTier, Hamachi, LAN), có nút Chép. Ô địa chỉ nhận cả `ip:cổng`. Phòng tự hiện nếu mạng cho quảng bá (UDP 24556); Tailscale thì phải nhập địa chỉ.
 - **Rớt mạng (1 chọi 1)**: im lặng 8 giây thì hai bên cắt, chủ phòng tạm dừng tối đa 120 giây, khách tự gọi lại trong 90 giây rồi dựng lại toàn bộ trận từ đầu.
@@ -49,6 +51,7 @@ main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) �
 | `tools/play.sh hd ""`, `cu ""` | tự chơi huấn luyện, thử cảm ứng (`TOUCH=1`) |
 | `tools/sach.sh "nhin chon"` | quay lại hình động cho sách hướng dẫn |
 | `tools/dong_goi.sh` | đóng gói `dist/Salient.zip` (một file .exe và hướng dẫn) |
+| `tools/phat_hanh.sh 1.2.0` | phát hành bản mới lên GitHub, người chơi tự nhận (`docs/09`) |
 
 `tools/testproj` chứa liên kết (junction) tới thư mục thật trong `project`: đừng xóa đệ quy.
 

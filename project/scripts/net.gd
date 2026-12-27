@@ -1,6 +1,6 @@
 class_name Net extends Node
 # Choi mang 2 nguoi. May chu tinh toan bo tran; may khach chi ve lai va gui lenh.
-const PORT:=24555; const VER:=7; const HZ:=12.0
+const PORT:=24555; const VER:=8; const HZ:=12.0
 static var live=null; static var note:=""; static var coop:=true; static var lvl:=1 # coop: hai nguoi chong hai may, map la "hai0".."hai3" theo do kho
 static func mkey(k:String)->String: return "hai%d"%lvl if coop else k
 static func okmap(m:String)->bool: return m in Biome.ORDER or m in ["hai0","hai1","hai2","hai3"]
@@ -376,7 +376,7 @@ func _ev(e:Array)->void:
 		"mz": X.muzzle(e[1],e[2],e[3],e[4])
 		"sd": X.sound(e[1],e[2],e[3])
 		"x": s.explode(e[1],e[2],null)
-		"cr": var z:float={shell=2.6,ac=.8,rpg=1.7,gren=1.2,arty=3.0,mine=1.7,fpv=1.3}.get(e[2],1.0); s.ground.crater(e[1],z); s.ground.scorch(e[1],z*1.4)
+		"cr": var z:float={shell=2.6,ac=.8,rpg=1.7,gren=1.2,arty=3.0,phao=2.2,mine=1.7,fpv=1.3}.get(e[2],1.0); s.ground.crater(e[1],z); s.ground.scorch(e[1],z*1.4)
 		"nu":
 			while s.squads.size()<=e[2]: var q:=Squad.new(); q.id=s.squads.size(); q.team=-1; s.squads.append(q)
 			var q:Squad=s.squads[e[2]]; q.seat=e[3]; q.team=e[3]&1; q.kind=e[4]; q.name=e[5]; var u:=Unit.new(); u.id=e[1]; u.sq=q; u.team=q.team; u.w=e[6]; u.pos=e[7]; u.yaw=PI if q.team==0 else 0.0; u.play("idle"); q.m.append(u); s.units.append(u); um[u.id]=u

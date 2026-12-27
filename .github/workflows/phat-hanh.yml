@@ -1,0 +1,39 @@
+# Day tag v1.2.3 len la tu dong goi va dang ban phat hanh. Game cua nguoi choi tu tai ban do ve. Xem docs/09
+name: Phat hanh
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  goi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      G: https://github.com/godotengine/godot/releases/download/4.8-stable
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag phai trung so phien ban trong ma
+        run: grep -q "const N:=\"${GITHUB_REF_NAME#v}\"" project/scripts/upd.gd
+      - name: Tai engine
+        run: |
+          mkdir -p e
+          curl -fsSL -o e/l.zip "$G/Godot_v4.8-stable_linux.x86_64.zip"
+          curl -fsSL -o e/w.zip "$G/Godot_v4.8-stable_win64.exe.zip"
+          unzip -q e/l.zip -d e && unzip -q e/w.zip -d e
+          echo "8c7728414c31641c0ce9411dc0e00f2f06915890d7fbf94e63b6592379ee491c  e/Godot_v4.8-stable_win64.exe" | sha256sum -c
+      - name: Dong goi
+        run: |
+          L=$PWD/e/Godot_v4.8-stable_linux.x86_64; chmod +x "$L"; mkdir -p dist
+          timeout 300 "$L" --headless --path project --import || true
+          test -s project/.godot/global_script_class_cache.cfg
+          timeout 120 "$L" --headless --path project -s "$PWD/tools/goi.gd" -- "$PWD/dist/game.pck" | tee goi.log
+          ! grep -q LOI goi.log
+          python3 tools/goi_exe.py e/Godot_v4.8-stable_win64.exe dist/game.pck dist
+      - name: Dang ban phat hanh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --title "Salient ${GITHUB_REF_NAME#v}" --generate-notes dist/Salient.zip dist/Salient.pck dist/ban.json
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

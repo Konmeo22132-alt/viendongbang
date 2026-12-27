@@ -7,4 +7,4 @@ Game chiến thuật thời gian thực: năm vùng đất, cốt truyện 25 m�
 2. Lần đầu: mở `project/project.godot` bằng Godot một lần để nhập tài nguyên.
 3. Nhấp đúp `Choi game.bat`.
 
-Chi tiết: `docs/03-ban-choi-duoc.md`. Bản đồ và điểm riêng từng màn: `docs/05-diem-rieng-va-huong-di.md`.
+Chi tiết: `docs/03-ban-choi-duoc.md`. Phát hành và tự cập nhật: `docs/09-cap-nhat.md`. Bản đồ và điểm riêng từng màn: `docs/05-diem-rieng-va-huong-di.md`.

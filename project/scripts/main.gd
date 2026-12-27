@@ -2,6 +2,7 @@ extends Node3D
 var sim:Sim; var town:Town; var fx:FX; var rig:Rig; var ground:Ground; var works:Works; var hud:Hud; var sel:=[]; var mode:=""; var state:="menu"; var shown:=true; var drag:=false; var d0:=Vector2.ZERO; var mouse:=Vector2.ZERO; var hover_b=null; var floor_:=0; var r0:=Vector3.ZERO; var rs:=Vector2.ZERO; var rdown:=false; var face_on:=false; var auto:=OS.get_environment("AUTO"); var perf:=[]; static var quick:=false
 static var stage:=0; static var boot_probe:=false; static var boot:={}; var cf:={}; var page:="main"; var dragsl:=""; var bindk:=""; var tab:=0; var ba:=Vector3.ZERO; var bpress:=false; var war:War; var info:=""; var diff:=1; static var mapk:="bang"; var th:=Touch.new(); var touch:=false
 func _ready()->void:
+	if Upd.start(self): set_process(false); set_physics_process(false); set_process_input(false); set_process_unhandled_input(false); get_tree().quit(); return
 	Do.start(); randomize(); if auto!="": seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 5)
 	Cfg.boot(); th.g=self; touch=Touch.on(); var c0:Dictionary=boot
 	if OS.has_environment("CF") and not boot_probe: c0=str_to_var(OS.get_environment("CF"))
@@ -131,6 +132,7 @@ func act(id:String,r:=Rect2())->void:
 		"tutskip": if war.tut: war.tut.skip()
 		"tutok": if war.tut: war.tut.know=true
 		"df": diff=int(a[1])
+		"upd": Upd.click(self)
 		"quit":
 			if Net.live: Net.live.bye()
 			get_tree().quit()

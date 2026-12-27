@@ -256,6 +256,7 @@ func _settings(x:float,y:float)->void:
 	y=y0; x+=390; t(Vector2(x,y),"Phím",ACC,12,true); t(Vector2(x+60,y),"bấm vào ô rồi nhấn phím mới",DIM,11); y+=10
 	for a in Cfg.ACTS: t(Vector2(x,y+13),a[1],TX,11); var r:=Rect2(x+170,y,104,18); var on:bool=g.bindk==a[0]; button(r,"key:"+a[0],on); t(r.position+Vector2(0,13),"nhấn phím..." if on else Cfg.key(a[0]),ACC if on else TX,10,true,1,104); y+=22
 	big(Rect2(x+170,y+4,104,22),"defkeys","Về mặc định",DIM,true,10); big(Rect2(x-390,y0+452,140,30),"pg:main","Quay lại")
+	if not Net.web(): tog(x-230,y0+457,"Tự tải bản mới","upd")
 func _menu(W:float,H:float)->void:
 	if g.page=="camp": st.chapters(W,H); return
 	if g.page=="chap": st.chapter(W,H); return
@@ -270,7 +271,7 @@ func _menu(W:float,H:float)->void:
 		"skir":
 			m(Vector2(102,y),"Độ khó",TX,13,true); y+=12
 			for i in 4: var r:=Rect2(102+i*108,y,102,36); button(r,"df:%d"%i,g.diff==i); t(r.position+Vector2(0,23),War.DIFF[i],TX,13,true,1,102)
-			y+=62; for l in [["Địch bắn kém, ít quân, đánh thẳng, không đào hào.","Bạn được thêm điểm tiếp viện."],["Địch biết đánh vòng sườn, rút lui, xây công sự.",""],["Địch dùng pháo, chọn sườn yếu, chờ đủ quân mới đánh.","Địch có nhiều điểm hơn một chút."],["Như Khó, phản ứng nhanh hơn, bắn chính xác hơn","và có nhiều quân hơn bạn."]][g.diff]: m(Vector2(102,y),l,DIM,13); y+=20
+			y+=62; for l in [["Địch bắn kém, chỉ có nửa số quân, đứng yên phút đầu.","Bạn được thêm nhiều điểm tiếp viện."],["Địch biết đánh vòng sườn, rút lui, xây công sự.",""],["Địch dùng pháo, chọn sườn yếu, chờ đủ quân mới đánh.","Quân địch gần ngang bạn."],["Như Khó, phản ứng nhanh hơn, bắn chính xác hơn","và đông ngang bạn."]][g.diff]: m(Vector2(102,y),l,DIM,13); y+=20
 			m(Vector2(102,y+14),"Giữ nhiều điểm A, B, C hơn địch để rút cạn quân lực của họ.",DIM,13); y+=44
 			m(Vector2(102,y),"Bản đồ",TX,13,true); y+=12
 			for i in 5: var k:String=Biome.ORDER[i]; var r:=Rect2(102+i*92,y,87,54); st.cover(k,r,Color.WHITE if g.mapk==k else Color(.45,.45,.45)); draw_rect(r,ACC if g.mapk==k else BD,false,2 if g.mapk==k else 1); btn.append([r,"mp:"+k,true]); m(Vector2(r.position.x,r.end.y+15),Biome.NAME[k],TX if g.mapk==k else DIM,10,false,1,87)
@@ -289,3 +290,10 @@ func _main(W:float,H:float)->void: # menu chinh, cung kieu voi cot truyen
 	if Net.web(): L.pop_back()
 	for q in L: st.btn(Rect2(72,y,400,42),q[0],q[1],ACC if q[0]=="go:tut" and not Cfg.v.tut else TX,18); y+=50
 	if g.info!="": t(Vector2(72,H-24),g.info,ACC,13)
+	if not Net.web(): _ban(W,H)
+func _ban(W:float,H:float)->void: # phien ban va tinh trang cap nhat, goc duoi phai
+	var p:=Vector2(W-392,H-106); st.t(Vector2(W-272,H-22),"Bản %s"%Upd.N,14,Color(1,1,1,.55),false,2,240); if Upd.st=="": return
+	var L:Array={co=["Có bản mới %s"%Upd.ver,"Tải bản mới"],tai=["Đang tải bản %s"%Upd.ver,""],ghep=["Đang chuẩn bị bản %s"%Upd.ver,""],xong=["Bản %s đã sẵn sàng"%Upd.ver,"Mở lại để cập nhật"],tay=["Bản %s cần tải lại cả gói"%Upd.ver,"Mở trang tải"],loi=[Upd.err,"Thử lại"]}[Upd.st]
+	var bt:bool=L[1]!=""; var r:=Rect2(p-Vector2(0,44 if bt else 0),Vector2(360,108 if bt else 64)); st.rr(r,Color(.03,.04,.05,.88),8,Color(1,1,1,.16),1); st.t(r.position+Vector2(18,28),L[0],17)
+	if bt: st.btn(Rect2(r.position+Vector2(18,48),Vector2(324,44)),"upd",L[1],ACC if Upd.st=="xong" else TX,17)
+	else: var f:float=Upd.live.part() if Upd.st=="tai" and Upd.live else 1.0; draw_rect(Rect2(r.position+Vector2(18,44),Vector2(324,6)),Color(1,1,1,.15)); draw_rect(Rect2(r.position+Vector2(18,44),Vector2(324*f,6)),ACC)
