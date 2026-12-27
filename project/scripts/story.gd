@@ -61,7 +61,7 @@ const M0:=[
 # ---------------- V
 {n="Vào thành phố",d="Đại lộ chéo giữa những khối nhà đổ nát. Lính địch bị áp chế và bị vây sẽ đầu hàng, mỗi người thêm điểm tiếp viện.",sky="ash",lv=1,post="hold",pts=[260,110],goal=["Chiếm điểm A","Chiếm điểm B","Giữ cả hai trong 30 giây"],win="hold:AB:30",inc=[1.05,.6],by="vy",par=420,
  talk=[[2,"vy","Tro rơi như tuyết. Giống hệt ngày đầu tiên."],[24,"lam","Họ mệt rồi. Ghìm được họ xuống thì nhiều người sẽ buông súng."]],end=["bach","Trên tường có vẽ một con sói. Ai đó đang chờ chúng ta."]},
-{n="Từng căn nhà",d="Boong ke khóa chặt các ngã tư. Những toà nhà cao bên cạnh có thể đánh sập đè lên chúng. Phá ba boong ke.",sky="ember",lv=2,post="hold",pts=[340,150],goal=["Phá 3 boong ke địch"],win="raze:bunker:3",inc=[1.15,.75],by="bach",par=540,
+{n="Từng căn nhà",d="Boong ke khóa chặt các ngã tư. Những toà nhà cao bên cạnh có thể đánh sập đè lên chúng: bấm Đánh sập nhà rồi bấm vào vòng cam. Phá ba boong ke.",sky="ember",lv=1,post="hold",pts=[430,110],goal=["Phá 3 boong ke địch"],win="raze:bunker:3",inc=[1.25,.6],by="bach",par=540,
  talk=[[2,"bach","Nhà cao, móng mục. Đổ về phía nào là do tôi quyết."],[60,"kor","Ta sinh ra trên con phố này. Các người đang giẫm lên nhà ta."]],end=["vy","Có tín hiệu dân thường ở phía bắc. Yếu lắm."]},
 {n="Đường sống",d="Ba xe chở dân kẹt ở phía bắc kênh. Hai cánh quân đánh vào giữa: gặp nhau là cả đội hồi sức. Đưa hai xe về phía nam.",sky="ash",lv=1,post="static",pts=[280,80],goal=["Đưa 2 xe về phía nam","Không mất quá 1 xe"],win="convoy:40,72:2",inc=[1.1,.5],by="vy",par=480,
  talk=[[2,"vy","Tôi đang ở cùng đoàn xe. Đường chính bị chặn, nhưng vẫn phải đi."],[30,"lam","Tổ phía nam đánh lên đón họ. Gặp nhau ở mấy cây cầu."]],end=["lam","Vy, về nghỉ đi. Đó là lệnh."]},

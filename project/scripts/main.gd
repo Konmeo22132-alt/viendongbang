@@ -28,6 +28,7 @@ func _ready()->void:
 	elif auto=="inp": get_tree().paused=true; _inp()
 	elif auto=="net": _nett()
 	elif auto=="quay": var ql:=Quay.new(); ql.g=self; add_child(ql)
+	elif auto=="phim": var ph:=Phim.new(); ph.g=self; add_child(ph)
 	elif auto=="trailer": var tl:=Trailer.new(); tl.g=self; add_child(tl)
 	elif auto!="": _auto()
 	else: get_tree().paused=state=="menu"
