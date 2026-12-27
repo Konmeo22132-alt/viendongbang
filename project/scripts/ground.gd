@@ -11,12 +11,12 @@ class Lay extends Node2D:
 			if s[3]: draw_texture_rect_region(s[3],Rect2(-.5,-.5,1,1),s[4],s[5])
 			else: draw_rect(Rect2(-.5,-.5,1,1),s[5])
 func _ready()->void:
-	tc=ImageTexture.create_from_image(MB.img("crater.png")); ts=ImageTexture.create_from_image(MB.img("splat.png"))
+	tc=MB.tex("crater.png",false); ts=MB.tex("splat.png",false)
 	vp=SubViewport.new(); vp.size=Vector2i(2048,2048); vp.disable_3d=true; vp.transparent_bg=false; vp.render_target_clear_mode=SubViewport.CLEAR_MODE_NEVER; vp.render_target_update_mode=SubViewport.UPDATE_ALWAYS; add_child(vp)
 	var bl:=[CanvasItemMaterial.BLEND_MODE_MIX,CanvasItemMaterial.BLEND_MODE_ADD,CanvasItemMaterial.BLEND_MODE_SUB]; var ns:=[]
 	for i in 3: var l:=Lay.new(); l.g=self; l.i=i; var m:=CanvasItemMaterial.new(); m.blend_mode=bl[i]; l.material=m; vp.add_child(l); ns.append(l)
 	mix=ns[0]; add=ns[1]; sub=ns[2]
-	mat=ShaderMaterial.new(); mat.shader=load("res://shaders/ground.gdshader"); mat.set_shader_parameter("noise",MB.noise); mat.set_shader_parameter("scar",vp.get_texture())
+	mat=ShaderMaterial.new(); mat.shader=MB.sh("ground"); mat.set_shader_parameter("noise",MB.noise); mat.set_shader_parameter("scar",vp.get_texture())
 	var bg:Dictionary=Biome.d().g; for k in bg: mat.set_shader_parameter("farc" if k=="far" else k,Vector3(bg[k].r,bg[k].g,bg[k].b) if bg[k] is Color else bg[k])
 	RenderingServer.global_shader_parameter_set("biome_cover",Vector3(Biome.d().cover.r,Biome.d().cover.g,Biome.d().cover.b)); RenderingServer.global_shader_parameter_set("biome_cov",Biome.d().cov)
 	var g:=MeshInstance3D.new(); var p:=PlaneMesh.new(); p.size=Vector2(700,700); g.mesh=p; g.material_override=mat; g.cast_shadow=0; add_child(g)

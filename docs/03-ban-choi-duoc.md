@@ -29,7 +29,7 @@ main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) �
 | Lệnh | Việc |
 |---|---|
 | `tools/check.sh` | cú pháp + `lint.py` dò lỗi `else` bám nhầm. `IMP=1` khi thêm class |
-| `tools/probe.sh xay,hao,xe,phao,quan` | từng tính năng; thêm `luu`, `hl` (huấn luyện); `CF='{"mode":"mission","id":0}' ... nv` cho nhiệm vụ |
+| `tools/probe.sh xay,hao,xe,phao,quan` | từng tính năng; thêm `CF='{"mode":"skirmish","diff":1}' ... luu` (không chạy hai lượt `luu` cùng lúc, chúng chung một tệp); `CF='{"mode":"mission","id":0}' ... nv` cho nhiệm vụ |
 | `tools/bando.sh` | dựng 25 bản đồ, kiểm đường đi lính và xe, ghép sơ đồ |
 | `tools/tw.sh "0 1 2" [nv]` | điểm riêng của từng phần; `nv` là điều kiện thắng |
 | `tools/aiplay.sh "0 1 2"` | máy tự đánh cả hai bên trên từng phần |
@@ -37,6 +37,13 @@ main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) �
 | `tools/play.sh inp ""` | bấm thử toàn bộ giao diện bằng chuột ảo |
 | `tools/mang.sh` | hai bản game chơi mạng trên cùng máy |
 | `KH=1 NG="60 40 3 10 11" tools/mang.sh` | như trên, giả lập trễ 60 ms, rung 40 ms, mất 3% gói, đứt 11 giây |
+| `SV=ws://127.0.0.1:18090 tools/mang.sh` | như trên, đi qua máy chủ web |
+| `node server/thu.js` | kiểm máy chủ web |
+| `tools/dong_goi_web.sh` | dựng `server/web` và `dist/VienDongBang-may-chu.zip`; `NHANH=1` để thử nhanh |
+| `node tools/web_thu.js URL "kế hoạch"` | bấm thử bản web trong Edge ẩn, giả điện thoại nằm ngang; `M=pc` giả máy tính, `GL=1` đo lệnh WebGL |
+| `tools/web_app.sh "kế hoạch"` | bản app mở phòng, trình duyệt vào bằng link mời |
+| `tools/play.sh hd ""`, `cu ""` | tự chơi huấn luyện, thử cảm ứng (`TOUCH=1`) |
+| `tools/sach.sh "nhin chon"` | quay lại hình động cho sách hướng dẫn |
 | `tools/dong_goi.sh` | đóng gói `dist/VienDongBang.zip` (một file .exe và hướng dẫn) |
 
 `tools/testproj` chứa liên kết (junction) tới thư mục thật trong `project`: đừng xóa đệ quy.
@@ -50,7 +57,7 @@ main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) �
 
 - Chữ báo vì sao một đội không bắn, và vòng tầm bắn. Đây là việc nên làm đầu tiên, xem `docs/06`.
 - Chưa có người thật chơi trọn trận: độ khó mới đo bằng máy đấu máy.
-- Chơi mạng mới thử hai bản trên cùng một máy, kể cả đường truyền xấu giả lập; chưa thử hai máy thật qua VPN thật.
+- Chơi mạng mới thử hai bản trên cùng một máy, kể cả đường truyền xấu giả lập; chưa thử hai máy thật qua VPN thật, VPS thật hay điện thoại thật.
 - File .exe dùng bản engine đầy đủ (184 MB) và chưa ký số, nên Windows sẽ cảnh báo khi mở lần đầu.
 - Âm thanh chưa được nghe kiểm tra bằng tai; chưa có nhạc nền trong trận, chưa có tiếng người.
 - Động tác lính làm bằng code, mềm hơn trước nhưng chưa bằng mocap.

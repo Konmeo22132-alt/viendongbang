@@ -29,7 +29,13 @@ func road(r:Rect2,ax:int)->void:
 	for o in [.18,.36,.62,.80]:
 		if ax==0: ground.paint(Rect2(r.position.x,r.position.y+w*o,r.size.x,.55),Color(1,0,0,.9),3)
 		else: ground.paint(Rect2(r.position.x+w*o,r.position.y,.55,r.size.y),Color(1,0,0,.9),3)
+static var MEM:={}; static var mord:=[]; var mem:={} # nho nha, duong, nuoc cua vai ban do gan nhat: vao lai la co ngay
 func build()->void:
+	var k:=hash([Biome.cur,Biome.P]); mord.erase(k); mord.append(k)
+	while mord.size()>(2 if Touch.on() else 4): MEM.erase(mord.pop_front())
+	if not MEM.has(k): MEM[k]={b={}}
+	mem=MEM[k]; _build(); mem={}
+func _build()->void:
 	rng.seed=11; h.resize(N*N); h.fill(0); fl2.resize(N*N); fl2.fill(0); astar.region=Rect2i(0,0,N,N); astar.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; astar.update(); vg.region=Rect2i(0,0,128,128); vg.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; vg.update()
 	if not Biome.P.is_empty(): _map(); return
 	var B:Dictionary=Biome.d(); var std:=true; var sn:=1.0
@@ -41,11 +47,11 @@ func build()->void:
 	var apt:Array=B.apts if not std else Biome.TUYET.apts
 	for a in apt:
 		var b:=Building.new(); b.ruin=B.get("ruin",0.0); b.id=blds.size(); b.tint=a[5]; b.lay=a[6] if a.size()>6 else 0; blds.append(b); b.setup(self,a[0],a[1],a[2],a[3],a[4],rng)
-	var hs:Array=B.houses if not std else Biome.TUYET.houses
+	Do.m("chungcu"); var hs:Array=B.houses if not std else Biome.TUYET.houses
 	var tn:Array=B.get("tints",[Color(.92,.90,.82),Color(.55,.68,.72),Color(.78,.62,.42),Color(.62,.72,.55),Color(.80,.80,.80),Color(.72,.42,.34)]); var rf:Array=B.get("roofs",[Color(.55,.55,.56),Color(.42,.52,.66),Color(.62,.36,.30),Color(.45,.42,.40)])
 	for a in hs:
 		var b:=Building.new(); b.id=blds.size(); b.gable=not B.has("flat"); b.lay=B.get("hl",1) if b.gable else [3,7,7][b.id%3]; b.tint=tn[rng.randi()%tn.size()]; b.rooftint=rf[rng.randi()%rf.size()]; blds.append(b); b.setup(self,a[0],a[1],a[2],a[3],a[4] if a.size()>4 else 1,rng); plot(b)
-	var cs:Array=B.cars if not std else [[-62,-9.5,0,14],[-28,3.4,0,8],[34,-64,1,13],[57,-54,1,10],[-34,30,0,5]]
+	Do.m("nha"); var cs:Array=B.cars if not std else [[-62,-9.5,0,14],[-28,3.4,0,8],[34,-64,1,13],[57,-54,1,10],[-34,30,0,5]]
 	for r in cs:
 		for i in r[3]:
 			if rng.randf()<.55:
@@ -61,7 +67,7 @@ func build()->void:
 	var bs:Array=B.bags if not std else [[8,-10,0],[17,-9,PI/2],[10,-19,0],[53,20,PI/2],[62,19.5,0],[55,28.5,0],[-77,8.5,0],[-67,7.5,PI/2],[-76,2,0]]
 	for g in bs: bags(Vector3(g[0],0,g[1]),g[2],pm)
 	var pi_:=MeshInstance3D.new(); pi_.mesh=pm.mesh(); add_child(pi_)
-	var ls:Array=B.lines if not std else [[Vector3(-66,0,-95),Vector3(-66,0,-54)],[Vector3(56,0,-95),Vector3(56,0,-64)],[Vector3(60,0,-56),Vector3(95,0,-56)],[Vector3(-95,0,56),Vector3(-42,0,56)],[Vector3(-40,0,60),Vector3(-40,0,95)],[Vector3(52,0,72),Vector3(52,0,95)],[Vector3(-30,0,-78),Vector3(20,0,-78)]]
+	Do.m("xe"); var ls:Array=B.lines if not std else [[Vector3(-66,0,-95),Vector3(-66,0,-54)],[Vector3(56,0,-95),Vector3(56,0,-64)],[Vector3(60,0,-56),Vector3(95,0,-56)],[Vector3(-95,0,56),Vector3(-42,0,56)],[Vector3(-40,0,60),Vector3(-40,0,95)],[Vector3(52,0,72),Vector3(52,0,95)],[Vector3(-30,0,-78),Vector3(20,0,-78)]]
 	var mx:Array=B.get("mix",[0,1,2,3,4,5,5,6,7,4]); var rm:Array=B.get("rim",[0,1,2,3,4,5,6,7])
 	for l in ls:
 		var L:float=l[0].distance_to(l[1]); var k:=0.0
@@ -74,7 +80,7 @@ func build()->void:
 		if ok and free_at(q): tree(q,mx[rng.randi()%mx.size()])
 	for i in 9: for j in 15: # vien rung ngoai ban do
 		var a:=rng.randf()*TAU; tree(Vector3(cos(a),0,sin(a))*rng.randf_range(138,175),rm[rng.randi()%rm.size()],false)
-	grove(); vnav()
+	Do.m("cay"); grove(); Do.m("rungve"); vnav()
 # ---------- ban do rieng cua tung phan (Maps)
 const FN:=128
 var wf:=PackedFloat32Array(); var lvl:=0.0; var brs:=[]; var holes:=[]; var wtex:ImageTexture; var wimg:Image; var ice:=false; var sweep:=-1; var flooded:Callable
@@ -112,18 +118,22 @@ func _hol(o:Array)->void:
 	for y in range(maxi(0,int(c.y)-R),mini(512,int(c.y)+R+1)): for x in range(maxi(0,int(c.x)-R),mini(512,int(c.x)+R+1)): var q:=wimg.get_pixel(x,y); var d:=Vector2(x,y)-c; var e:=clampf(.5+(rr-d.length()-sin(d.angle()*7+float(o[0]))*1.6)*.35,0,1); if e>q.g: q.g=e; wimg.set_pixel(x,y,q)
 func _water(D:Dictionary)->void:
 	if not (D.has("riv") or D.has("lak")): return
-	wf.resize(FN*FN); wf.fill(-48.0); ice=D.get("ice",false)
-	for q in D.get("riv",[]):
-		var c:=curve(q[0]); var w:float=q[1]*.5
-		for j in FN: for i in FN:
-			var p:=Vector2(i*1.5-95.25,j*1.5-95.25); var m:=1e9
-			for s in c.size()-1: m=minf(m,seg(p,c[s],c[s+1]))
-			var k:=j*FN+i; m=w-m+sin(p.x*.21+p.y*.13)*.7+sin(p.y*.33-p.x*.08)*.5; if m>wf[k]: wf[k]=m
-	for q in D.get("lak",[]): for j in FN: for i in FN: var p:=Vector2((i*1.5-95.25-q[0])/q[2],(j*1.5-95.25-q[1])/q[3]); var k:=j*FN+i; wf[k]=maxf(wf[k],(1-p.length()*(1+.05*sin(p.angle()*5)+.03*sin(p.angle()*11)))*minf(q[2],q[3]))
-	for q in D.get("dry",[]):
-		var a:=Vector2(q[0][0][0],q[0][0][1]); var b:=Vector2(q[0][1][0],q[0][1][1])
-		for j in FN: for i in FN: var k:=j*FN+i; var e:float=seg(Vector2(i*1.5-95.25,j*1.5-95.25),a,b)-q[1]*.5; if e<4 and wf[k]<2: wf[k]=minf(wf[k],e*12)
-	var im:=Image.create(FN,FN,false,Image.FORMAT_RGBA8); for j in FN: for i in FN: im.set_pixel(i,j,Color(.5+wf[j*FN+i]/96.0,0,0))
+	ice=D.get("ice",false); var im:Image
+	if mem.has("wf"): wf=mem.wf.duplicate(); im=mem.im.duplicate()
+	else:
+		wf.resize(FN*FN); wf.fill(-48.0)
+		for q in D.get("riv",[]):
+			var c:=curve(q[0]); var w:float=q[1]*.5
+			for j in FN: for i in FN:
+				var p:=Vector2(i*1.5-95.25,j*1.5-95.25); var m:=1e9
+				for s in c.size()-1: m=minf(m,seg(p,c[s],c[s+1]))
+				var k:=j*FN+i; m=w-m+sin(p.x*.21+p.y*.13)*.7+sin(p.y*.33-p.x*.08)*.5; if m>wf[k]: wf[k]=m
+		for q in D.get("lak",[]): for j in FN: for i in FN: var p:=Vector2((i*1.5-95.25-q[0])/q[2],(j*1.5-95.25-q[1])/q[3]); var k:=j*FN+i; wf[k]=maxf(wf[k],(1-p.length()*(1+.05*sin(p.angle()*5)+.03*sin(p.angle()*11)))*minf(q[2],q[3]))
+		for q in D.get("dry",[]):
+			var a:=Vector2(q[0][0][0],q[0][0][1]); var b:=Vector2(q[0][1][0],q[0][1][1])
+			for j in FN: for i in FN: var k:=j*FN+i; var e:float=seg(Vector2(i*1.5-95.25,j*1.5-95.25),a,b)-q[1]*.5; if e<4 and wf[k]<2: wf[k]=minf(wf[k],e*12)
+		im=Image.create(FN,FN,false,Image.FORMAT_RGBA8); for j in FN: for i in FN: im.set_pixel(i,j,Color(.5+wf[j*FN+i]/96.0,0,0))
+		mem.wf=wf.duplicate(); mem.im=im.duplicate()
 	im.resize(512,512,Image.INTERPOLATE_CUBIC); wimg=im; wtex=ImageTexture.create_from_image(im); ground.mat.set_shader_parameter("wat",wtex); ground.mat.set_shader_parameter("haw",1.0); ground.mat.set_shader_parameter("ice",1.0 if ice else 0.0); var c:Color=Biome.W0[Biome.cur]; ground.mat.set_shader_parameter("wc",Vector3(c.r,c.g,c.b))
 	for q in D.get("br",[]): brs.append({p=Vector3(q[0],0,q[1]),len=float(q[2]),w=float(q[3]),ax=q[4],ok=true,node=null}); deck(brs[-1])
 	soak(0,N)
@@ -207,8 +217,11 @@ func room(r:Rect2,g:float)->bool:
 func _map()->void:
 	var D:Dictionary=Biome.P; var B:Dictionary=Biome.d(); rng.seed=100+Biome.mi; rmat=MB.variant({snow_amt=1.12 if Biome.cur!="cat" else .9})
 	for f in D.get("fld",[]): ground.paint(Rect2(f[0],f[1],f[2],f[3]),Color(0,.95 if B.g.paddy>0 else .8,f[4],0),1)
-	for q in D.road: ground.trail(curve(q[0]),q[1])
-	ground.done(); _water(D)
+	if mem.has("mask"): ground.mask=mem.mask.duplicate()
+	else:
+		for q in D.road: ground.trail(curve(q[0]),q[1])
+		mem.mask=ground.mask.duplicate()
+	ground.done(); Do.m("duong"); _water(D); Do.m("nuoc")
 	for f in D.f: block(Vector3(f[0],0,f[1]),.5,.5,0,3.0)
 	for q in D.get("rid",[]):
 		var c:=curve(q[0])
@@ -218,9 +231,10 @@ func _map()->void:
 	for q in D.get("rk",[]):
 		rock(Vector3(q[0],0,q[1]),q[2],q[3])
 		for i in 3: var a:=rng.randf()*TAU; rock(Vector3(q[0]+cos(a)*q[2]*1.3,0,q[1]+sin(a)*q[2]*1.3),q[2]*.35,q[3]*.35)
+	Do.m("da")
 	for a in D.get("apt",[]): var b:=Building.new(); b.ruin=B.get("ruin",0.0) if a[4]<6 else .12; b.id=blds.size(); b.lay=0 if Biome.cur!="cat" else 3; b.tint=[Color(1.0,.90,.68),Color(.95,.95,.92),Color(.98,.84,.62),Color(.86,.88,.90)][b.id%4] if Biome.cur!="tro" else [Color(.80,.78,.74),Color(.70,.72,.76),Color(.84,.80,.72)][b.id%3]; blds.append(b); b.setup(self,a[0],a[1],a[2],a[3],a[4],rng)
 	for q in D.get("lots",[]): _lot(q,q[4])
-	var pm:=MB.new(); var side:=1
+	Do.m("nha"); var pm:=MB.new(); var side:=1
 	for q in D.road: # cot dien, xe hong doc duong
 		var c:=curve(q[0]); var w:float=q[1]*.5+1.8; var u:=5.0; side=-side; if q[1]<5: continue
 		for i in c.size()-1:
@@ -241,11 +255,12 @@ func _map()->void:
 		for k in 3: var a:=k*TAU/3+rng.randf()*1.2; var e:=p+Vector3(cos(a),0,sin(a))*rng.randf_range(5.5,8); if _open(e,1.8): bags(e,-a+PI/2,pm)
 	var pi_:=MeshInstance3D.new(); pi_.mesh=pm.mesh(); add_child(pi_)
 	var mx:Array=B.get("mix",[0,1,2,3,4,5,5,6,7,4]); var rm:Array=B.get("rim",[0,1,2,3,4,5,6,7])
+	Do.m("xe")
 	for q in D.get("wood",[]):
 		for i in q[4]: var a:=rng.randf()*TAU; var u:=sqrt(rng.randf()); _tree(Vector3(q[0]+cos(a)*u*q[2],0,q[1]+sin(a)*u*q[3]),mx,1.2)
 	for i in D.get("n",60): _tree(Vector3(rng.randf_range(-93,93),0,rng.randf_range(-93,93)),mx,2.6)
 	for i in 135: var a:=rng.randf()*TAU; tree(Vector3(cos(a),0,sin(a))*rng.randf_range(138,175),rm[rng.randi()%rm.size()],false)
-	grove(); vnav()
+	Do.m("cay"); grove(); Do.m("rungve"); vnav()
 func _open(p:Vector3,r:float)->bool: # cho trong, khong duong, khong nuoc
 	if absf(p.x)>92 or absf(p.z)>92: return false
 	for t in 2: if p.distance_to(Biome.base(t))<r+8 or p.distance_to(Biome.gate(t))<r+5: return false
@@ -262,7 +277,7 @@ func _tree(p:Vector3,mx:Array,g:float)->void:
 	for w in Biome.P.get("wall",[]): if Rect2(Vector2(w[0],w[1]),Vector2(w[2]-w[0],w[3]-w[1])).abs().grow(2).has_point(Vector2(p.x,p.z)): return
 	tree(p,mx[rng.randi()%mx.size()])
 func grove()->void: # cay 3D: gop theo loai va theo o 48 m de phan ngoai man hinh khong phai ve
-	tmat=ShaderMaterial.new(); tmat.shader=load("res://shaders/tree.gdshader"); var im:=MB.img("tla.png"); im.fix_alpha_edges(); im.generate_mipmaps(); tmat.set_shader_parameter("atlas",ImageTexture.create_from_image(im)); tmat.set_shader_parameter("cap",{bang=.85,tro=.30}.get(Biome.cur,0.0)); tmat.set_shader_parameter("gust",{cat=1.7,lua=1.5,thu=1.3}.get(Biome.cur,1.0))
+	tmat=ShaderMaterial.new(); tmat.shader=MB.sh("tree"); var im:=MB.img("tla.png"); im.fix_alpha_edges(); im.generate_mipmaps(); tmat.set_shader_parameter("atlas",ImageTexture.create_from_image(im)); tmat.set_shader_parameter("cap",{bang=.85,tro=.30}.get(Biome.cur,0.0)); tmat.set_shader_parameter("gust",{cat=1.7,lua=1.5,thu=1.3}.get(Biome.cur,1.0))
 	var G:={}
 	for i in trees.size():
 		var c:=Vector3i(floori(trees[i].p.x/48),floori(trees[i].p.z/48),trees[i].k)

@@ -6,25 +6,41 @@ const NR:=[Vector3.RIGHT,Vector3.LEFT,Vector3.UP,Vector3.DOWN,Vector3.BACK,Vecto
 const SCL:=[.1667,.4,.25,.33,.33,.4,.3,.5,.4]
 static func img(name:String)->Image: 
 	var i:=Image.new(); i.load_png_from_buffer(FileAccess.get_file_as_bytes("res://assets/"+name)); return i # doc thang tu goi .pck duoc
+static var shd:={}
+static func sh(n:String)->Shader: # giu shader qua cac lan doi man, khong thi moi lan vao tran phai bien dich lai
+	if not shd.has(n): shd[n]=load("res://shaders/%s.gdshader"%n)
+	return shd[n]
+static var tx:={}
+static func tex(n:String,mip:=true)->ImageTexture: # giai nen anh mot lan, dung cho moi tran
+	if not tx.has(n):
+		var i:=img(n)
+		if mip: i.generate_mipmaps()
+		tx[n]=ImageTexture.create_from_image(i)
+	return tx[n]
 static func setup()->void:
 	if mat: return
 	var a:Array[Image]=[]
 	for i in 9: var m:=img("w%d.png"%i); m.convert(Image.FORMAT_RGBA8); m.generate_mipmaps(); a.append(m)
 	var t:=Texture2DArray.new(); t.create_from_images(a)
 	var q:=img("noise.png"); q.generate_mipmaps(); noise=ImageTexture.create_from_image(q)
-	mat=ShaderMaterial.new(); mat.shader=load("res://shaders/world.gdshader"); mat.set_shader_parameter("tex",t); mat.set_shader_parameter("noise",noise)
+	mat=ShaderMaterial.new(); mat.shader=sh("world"); mat.set_shader_parameter("tex",t); mat.set_shader_parameter("noise",noise)
 static func variant(d:Dictionary)->ShaderMaterial:
 	var m:ShaderMaterial=mat.duplicate()
 	for k in d: m.set_shader_parameter(k,d[k])
 	return m
 func quad(a:Vector3,b:Vector3,d:Vector3,e:Vector3,nn:Vector3,col:Color,lay:int,ofs:=Vector2.ZERO)->void:
 	if (b-a).cross(d-a).dot(nn)>0: var t:=b; b=e; e=t
-	var s:float=SCL[lay]; var l2:=Vector2(lay,0)
-	for p:Vector3 in [a,b,d,a,d,e]:
-		v.append(p); n.append(nn); c.append(col); uv2.append(l2)
-		if absf(nn.x)>.7: uv.append(Vector2(p.z*s,-p.y*(.17857 if lay==0 else s))+ofs)
-		elif absf(nn.y)>.7: uv.append(Vector2(p.x*s,p.z*s)+ofs)
-		else: uv.append(Vector2(p.x*s,-p.y*(.17857 if lay==0 else s))+ofs)
+	var s:float=SCL[lay]; var l2:=Vector2(lay,0); var A:Vector2; var B:Vector2; var D:Vector2; var E:Vector2
+	if absf(nn.y)>.7 and absf(nn.x)<=.7: A=Vector2(a.x*s,a.z*s)+ofs; B=Vector2(b.x*s,b.z*s)+ofs; D=Vector2(d.x*s,d.z*s)+ofs; E=Vector2(e.x*s,e.z*s)+ofs
+	else:
+		var y:=-.17857 if lay==0 else -s
+		if absf(nn.x)>.7: A=Vector2(a.z*s,a.y*y)+ofs; B=Vector2(b.z*s,b.y*y)+ofs; D=Vector2(d.z*s,d.y*y)+ofs; E=Vector2(e.z*s,e.y*y)+ofs
+		else: A=Vector2(a.x*s,a.y*y)+ofs; B=Vector2(b.x*s,b.y*y)+ofs; D=Vector2(d.x*s,d.y*y)+ofs; E=Vector2(e.x*s,e.y*y)+ofs
+	v.append(a); v.append(b); v.append(d); v.append(a); v.append(d); v.append(e)
+	uv.append(A); uv.append(B); uv.append(D); uv.append(A); uv.append(D); uv.append(E)
+	n.append(nn); n.append(nn); n.append(nn); n.append(nn); n.append(nn); n.append(nn)
+	c.append(col); c.append(col); c.append(col); c.append(col); c.append(col); c.append(col)
+	uv2.append(l2); uv2.append(l2); uv2.append(l2); uv2.append(l2); uv2.append(l2); uv2.append(l2)
 func box(o:Vector3,s:Vector3,col:Color,lay:int,mask:=63,bs:=Basis.IDENTITY,ofs:=Vector2.ZERO)->void:
 	var h:=s*.5
 	for f in 6:

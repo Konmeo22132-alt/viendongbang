@@ -60,11 +60,14 @@ func parts(ty:int)->Array:
 	return [[0.,.45,0.,H],[2.6,3.,0.,H],[.45,1.05,2.15,H],[1.05,1.9,2.5,H],[1.9,2.6,2.0,H],[.45,.6,0.,1.3],[2.4,2.6,0.,.8]]
 func inside(f:int)->Color: return [Color(.75,.82,.80),Color(.90,.84,.70),Color(.72,.78,.88),Color(.86,.76,.72),Color(.8,.86,.74)][(f+id)%5]*Color(1,1,1,0)
 func build(f:int)->void:
+	var ck:=id*100+f
+	if not town.mem.is_empty() and town.mem.b.has(ck): nodes[f].mesh=town.mem.b[ck]; return # da dung o lan truoc
 	var b:=MB.new()
 	for k in ns:
 		if f<top[k]: _floor(b,f,k)
 		elif f==top[k] and f>0: _cap(b,k)
 	nodes[f].mesh=b.mesh()
+	if not town.mem.is_empty(): town.mem.b[ck]=nodes[f].mesh
 func ghost(k:int,f:int)->ArrayMesh: # khoi roi: tang f cua doan k (f==top la mai)
 	var b:=MB.new()
 	if f<top[k]: _floor(b,f,k)

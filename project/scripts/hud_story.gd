@@ -4,6 +4,12 @@ var h:Hud; var g; var art:={}; var face:Texture2D; var w:=[1.0,1.0,1.0,1.0,1.0];
 const WH:=Color(.95,.95,.92); const GR:=Color(.72,.74,.74)
 func setup(hud:Hud)->void:
 	h=hud; g=h.g; last=Time.get_ticks_msec()
+	if not OS.has_feature("windows"): # trinh duyet, dien thoai khong co Bahnschrift: bop ngang phong san co cho vua cac khung
+		for b in [false,true]:
+			var v:=FontVariation.new(); v.base_font=h.f; v.variation_transform=Transform2D(Vector2(.88,0),Vector2(0,1),Vector2.ZERO); v.variation_embolden=.75 if b else 0.0; v.spacing_glyph=-1
+			if b: fb=v
+			else: ff=v
+		return
 	for k in [[400,85],[700,78]]:
 		var s:=SystemFont.new(); s.font_names=PackedStringArray(["Bahnschrift","Segoe UI","Noto Sans"]); s.font_weight=k[0]; s.font_stretch=k[1]; s.fallbacks=[h.f]
 		if k[0]==400: ff=s
@@ -271,7 +277,7 @@ func intro(W:float,H:float)->void: # canh mo dau mo dan sau khi nap
 func radio(W:float,H:float)->void:
 	var L:Array=g.war.line; if L.is_empty(): return
 	var u:float=(Time.get_ticks_msec()-L[2])*.001; var life:float=5.0+L[1].length()*.075; if u>life: g.war.line=[]; return
-	var a:=smoothstep(0,.25,u)*(1-smoothstep(life-.5,life,u)); var K:Array=Story.who(L[0]); var r:=Rect2(W-346+(1-a)*60,H-140,338,108); h.pans.append(r); h.draw_rect(r,Color(.04,.05,.06,.90*a)); h.draw_rect(Rect2(r.position,Vector2(3,108)),Color(K[2],a)); if a>.6: who(L[0],Rect2(r.position+Vector2(12,12),Vector2(72,72)))
+	var a:=smoothstep(0,.25,u)*(1-smoothstep(life-.5,life,u)); var K:Array=Story.who(L[0]); var r:=Rect2(W-346-(92 if g.touch else 0)+(1-a)*60,H-(260 if g.touch else 140),338,108); h.pans.append(r); h.draw_rect(r,Color(.04,.05,.06,.90*a)); h.draw_rect(Rect2(r.position,Vector2(3,108)),Color(K[2],a)); if a>.6: who(L[0],Rect2(r.position+Vector2(12,12),Vector2(72,72)))
 	for i in 9: var hh:=3+9*absf(sin(now*9+i*1.3))*(1.0 if u<L[1].length()/45.0 else .15); h.draw_rect(Rect2(r.position+Vector2(14+i*8,99-hh),Vector2(5,hh)),Color(K[2],.8*a))
 	t(r.position+Vector2(96,24),K[0],15,Color(K[2],a)); t(r.position+Vector2(104+wid(K[0],15),24),K[1],11,Color(GR,a),false); para(r.position+Vector2(96,44),L[1].left(int(u*45)),232,14,Color(WH,a),4)
 func finish(W:float,H:float)->void: # man ket thuc nhiem vu
@@ -296,3 +302,118 @@ func finish(W:float,H:float)->void: # man ket thuc nhiem vu
 		for i in rows.size(): t(Vector2(W*.5-330,ry+4+i*24),rows[i][0],14,Color(rows[i][2],a)); t(Vector2(W*.5-220,ry+4+i*24),rows[i][1],14,Color(WH,a),false,0,550)
 	var A:=[["again","Đánh lại"],["pg:camp","Các chương"],["menu","Về menu"]]; if win and id<Story.M.size()-1: A.push_front(["mi:%d"%(id+1),"Chương %s"%Story.CH[id/5+1].r if fin else "Phần tiếp theo"])
 	var bx:=W*.5-A.size()*96; for i in A.size(): btn(Rect2(bx+i*192,y+ht-72,182,46),A[i][0],A[i][1],ac if i==0 else WH,17,u>.6,i==0)
+# ---------------- huan luyen va cach choi: ve chuot, phim
+var sb:=StyleBoxFlat.new()
+func rr(r:Rect2,c:Color,rad:=6,bc:=Color(0,0,0,0),bw:=0)->void: sb.bg_color=c; sb.set_corner_radius_all(rad); sb.border_color=bc; sb.set_border_width_all(bw); sb.anti_aliasing=true; h.draw_style_box(sb,r)
+func cap(p:Vector2,s:String,on:=false,sz:=Vector2(30,30))->void: rr(Rect2(p,sz),YL if on else Color(.16,.18,.20),6,Color(.62,.64,.64),1); t(p+Vector2(0,sz.y*.5+6),s,16 if s.length()<3 else 13,Color(.06,.06,.07) if on else WH,true,1,sz.x)
+const YL:=Color(1,.80,.30)
+func mice(p:Vector2,k:String)->void: # chuot 34x48, sang nut can bam
+	var u:=fmod(now,1.3)/1.3; var hit:=u<.45; if k=="drag": p.x+=smoothstep(.2,.8,u)*22-11
+	rr(Rect2(p,Vector2(36,50)),Color(.13,.15,.17),17,Color(.80,.82,.82),2); var c:=YL if hit or k=="drag" else Color(YL,.45)
+	if k in ["lmb","drag"]: h.draw_colored_polygon(PackedVector2Array([p+Vector2(3,20),p+Vector2(4,12),p+Vector2(9,5),p+Vector2(16.5,3),p+Vector2(16.5,20)]),c)
+	if k=="rmb": h.draw_colored_polygon(PackedVector2Array([p+Vector2(33,20),p+Vector2(32,12),p+Vector2(27,5),p+Vector2(19.5,3),p+Vector2(19.5,20)]),c)
+	h.draw_line(p+Vector2(18,2),p+Vector2(18,21),Color(.80,.82,.82),1.5); h.draw_line(p+Vector2(2,21),p+Vector2(34,21),Color(.80,.82,.82),1.5); rr(Rect2(p+Vector2(15,8),Vector2(6,10)),YL if k=="wheel" else Color(.5,.52,.53),3)
+	if k=="wheel": var y:=sin(now*4)*3; for z in [-1,1]: h.draw_polyline(PackedVector2Array([p+Vector2(46,25+z*7+z*y),p+Vector2(52,25+z*14+z*y),p+Vector2(58,25+z*7+z*y)]),YL,2.5,true)
+func deed(p:Vector2,k:String,key:="")->void: # hinh thao tac trong o 72x60
+	match k:
+		"wasd": var n:=int(now*1.6)%4; for i in 4: cap(p+[Vector2(21,0),Vector2(-9,32),Vector2(21,32),Vector2(51,32)][i],"WASD"[i],i==n,Vector2(28,28))
+		"key": cap(p+Vector2(14,8),Cfg.key(key),fmod(now,1.2)<.6,Vector2(44,44))
+		"wait": for i in 3: h.draw_circle(p+Vector2(18+i*18,31),4.5,Color(YL,.35+.65*maxf(0,sin(now*4-i*.9))))
+		"ok": pass
+		"tap","hold","pan","swipe","pinch": finger(p+Vector2(36,20),k)
+		_: mice(p+Vector2(18,5),k)
+func finger(p:Vector2,k:String)->void: # dau ngon tay tron, vong song cho biet cham, giu, keo, chum
+	var u:=fmod(now,1.5)/1.5; var A:=[p]; var e:=smoothstep(.15,.8,u)*30-15
+	if k=="pan" or k=="swipe": A=[p+Vector2(e,0)]; h.draw_line(p-Vector2(22,0),p+Vector2(22,0),Color(YL,.5),2)
+	if k=="pinch": A=[p-Vector2(16+e*.6,0),p+Vector2(16+e*.6,0)]
+	for q in A:
+		if k=="tap": h.draw_arc(q,8+u*18,0,TAU,24,Color(YL,1-u),2.5,true)
+		if k=="hold": h.draw_arc(q,20,-PI/2,-PI/2+TAU*minf(1,u*1.3),28,YL,4,true)
+		rr(Rect2(q-Vector2(9,9),Vector2(18,38)),Color(.86,.84,.80),9,Color(0,0,0,.5),1); rr(Rect2(q-Vector2(5,6),Vector2(10,10)),Color(1,.95,.9),4)
+func arrow(p:Vector2,c:Color,dir:=Vector2.DOWN)->void: # mui ten nhun, dau nhon tai p
+	var q:=p-dir*(6+absf(sin(now*4))*10); var n:=Vector2(-dir.y,dir.x); var a:=PackedVector2Array([q,q-dir*17+n*15,q-dir*17+n*6,q-dir*36+n*6,q-dir*36-n*6,q-dir*17-n*6,q-dir*17-n*15]); h.draw_colored_polygon(a,c); a.append(a[0]); h.draw_polyline(a,Color(0,0,0,.75),1.6,true)
+func tutor(W:float,H:float,T:Tutor)->void:
+	if T.i>=T.N.size(): return
+	var D:=T.now(); var c:=Color(1,.42,.3) if D.get("bad",false) else YL; var wait:bool=D.act=="wait"
+	# chi vao dung cho
+	var P=null; var up:float=D.get("up",0.0)
+	if D.has("q") and D.q!=null:
+		var s:bool=D.q is Squad; P=(D.q.center() if s else D.q.pos); h.ring(P*Vector3(1,0,1),3.6 if s else 4.6,Color(c,.9),2.5); up=4.9 if s else 5.4
+	elif D.has("at"): P=D.at; for k in 2: h.ring(P,D.r*(1.0-.12*k*absf(sin(now*3))),Color(c,.95-.5*k),3.0 if k==0 else 1.6)
+	if D.has("to"): var a:Vector2=h.scr(D.at); var b:Vector2=h.scr(D.to); h.draw_dashed_line(a,b,YL,4,12); h.draw_circle(b,7,YL); h.draw_circle(a.lerp(b,smoothstep(.1,.9,fmod(now,1.6)/1.6)),6,Color.WHITE)
+	if P!=null and not wait:
+		var p:Vector2=h.scr(P+Vector3(0,up,0)); var R:=Rect2(Vector2(210,190),Vector2(W-440,H-300))
+		if R.has_point(p): arrow(p,c)
+		else: # ngoai man hinh: mui ten o mep, nhac cach nhin toi
+			var o:=R.get_center(); var v:=(p-o).normalized(); arrow(o+v*minf(R.size.x*.5/maxf(.001,absf(v.x)),R.size.y*.5/maxf(.001,absf(v.y))),c,v)
+	if D.has("b") and not wait:
+		var B:=Rect2(W/2-190,8,380,46) if D.b=="ve" else Rect2(); for b in h.btn: if b[1]==D.b: B=b[0]
+		if B.size.x>0:
+			h.draw_rect(B.grow(3+2*sin(now*6)),YL,false,3)
+			if D.b=="ve": arrow(Vector2(B.end.x+4,31),YL,Vector2.LEFT)
+			elif B.position.x>W*.7: arrow(Vector2(B.position.x-4,B.get_center().y),YL,Vector2.RIGHT)
+			else: arrow(Vector2(B.get_center().x,B.position.y-4),YL)
+	# bang loi dan
+	var pw:=640.0; var r:=Rect2(W/2-pw/2,64,pw,104); if r.position.x<202: r.position.x=202
+	h.pans.append(r); rr(r,Color(.04,.05,.06,.94),8,Color(YL,.75),2); who("vy",Rect2(r.position+Vector2(12,12),Vector2(80,80)))
+	t(r.position+Vector2(108,27),"%d/%d  %s"%[T.i+1,T.N.size(),T.N[T.i]],15,YL); para(r.position+Vector2(108,54),D.say,352,19,WH,2); deed(r.position+Vector2(480,22),D.act,D.get("key",""))
+	if now-T.praise<1.6: t(r.position+Vector2(300,27),"Tốt lắm!",15,Color(.55,1,.6,clampf(1.6-(now-T.praise),0,1)),true,2,160)
+	var q:=Rect2(r.end-Vector2(84,34),Vector2(74,24)); if D.act=="ok": btn(Rect2(r.position+Vector2(474,28),Vector2(152,40)),"tutok","Đã hiểu",YL,17,true,true)
+	else: var o:bool=q.has_point(g.mouse); t(q.position+Vector2(0,17),"Bỏ qua",13,WH if o else GR,false,2,74); h.btn.append([q,"tutskip",true])
+	for i in T.N.size(): h.draw_rect(Rect2(r.position+Vector2(108+i*28,86),Vector2(24,4)),YL if i<T.i else (Color(YL,.55+.45*sin(now*4)) if i==T.i else Color(1,1,1,.16)))
+func tut_done(W:float,H:float)->void:
+	h.draw_rect(Rect2(0,0,W,H),Color(0,0,0,.72)); var y:=H/2-190; t(Vector2(0,y),"Bạn đã sẵn sàng",44,WH,true,1,W); t(Vector2(0,y+32),"Bốn điều cần nhớ khi vào trận",17,YL,false,1,W)
+	var A:=[["Giữ nhiều cờ hơn địch","Quân lực của họ tụt dần. Về 0 là bạn thắng."],["Luôn cho lính chỗ nấp","Trong nhà, trong hào hoặc sau tường."],["Rút lui trước khi quá muộn","Đội còn sống sẽ lên cấp và đi tiếp cùng bạn."],["Hết đạn thì về gần căn cứ","Đứng cạnh sở chỉ huy, kho hoặc xe tiếp tế."]]
+	for i in 4: var r:=Rect2(W/2-330+(i%2)*336,y+58+(i/2)*88,324,78); rr(r,Color(.08,.09,.10,.95),8,Color(1,1,1,.18),1); h.draw_circle(r.position+Vector2(30,39),15,YL); t(r.position+Vector2(15,45),str(i+1),17,Color(.06,.06,.07),true,1,30); t(r.position+Vector2(58,32),A[i][0],17); para(r.position+Vector2(58,53),A[i][1],256,14,GR,2)
+	btn(Rect2(W/2-330,y+254,324,52),"pg:camp","VÀO CỐT TRUYỆN",YL,20,true,true); btn(Rect2(W/2+6,y+254,156,52),"again","Tập lại",WH,17); btn(Rect2(W/2+174,y+254,156,52),"menu","Về menu",WH,17)
+# ---------------- choi mang: mot trang cho ca app va trinh duyet
+func maps_row(p:Vector2,w0:float,sel_:String,en:bool)->void:
+	var cw:=(w0-32)/5.0
+	for i in 5: var k:String=Biome.ORDER[i]; var r:=Rect2(p+Vector2(i*(cw+8),0),Vector2(cw,58)); var on:=sel_==k; cover(k,r,Color.WHITE if on else Color(.42,.42,.42)); h.draw_rect(r,YL if on else Color(1,1,1,.2),false,3 if on else 1); t(Vector2(r.position.x,r.end.y+18),Biome.NAME[k],13,WH if on else GR,on,1,cw); if en: h.btn.append([r,"mpn:"+k,true])
+func card_(r:Rect2,s:String)->void: rr(r,Color(.055,.065,.075,.93),10,Color(1,1,1,.14),1); t(r.position+Vector2(22,38),s,24)
+func net_page(W:float,H:float)->void:
+	h.draw_rect(Rect2(0,0,W,H),Color(.02,.03,.04,.80)); t(Vector2(60,70),"Chơi mạng",44); var L=Net.live; var x0:=60.0; var cw:=(W-144)/2.0; var x1:=x0+cw+24; var y:=98.0; var ch_:=H-98-150
+	for e in h.eds.values(): if L!=null: e.visible=false
+	if L==null:
+		Net.look(); t(Vector2(W-470,66),"Tên của bạn",16,GR,false,2,130); h.field("name",Rect2(W-326,40,266,40)); var U:=Net.wsurl(Cfg.v.sv)
+		card_(Rect2(x0,y,cw,ch_),"Tạo phòng"); t(Vector2(x0+22,y+64),"Chọn bản đồ, rồi gửi mã cho bạn bè.",15,GR,false); maps_row(Vector2(x0+22,y+80),cw-44,g.mapk,true)
+		btn(Rect2(x0+22,y+176,cw-44,60),"net:hostw","TẠO PHÒNG TRÊN MÁY CHỦ WEB" if W>1200 else "TẠO PHÒNG QUA WEB",YL,20,U!="",true); t(Vector2(x0+22,y+258),"Bạn bè vào được bằng máy tính, trình duyệt hoặc điện thoại." if U!="" else "Cần địa chỉ máy chủ web ở dòng cuối trang.",14,GR,false)
+		var pr:=Rect2(x0+22,y+272,28,28); rr(pr,YL if Cfg.v.pub else Color(.1,.11,.12),5,Color(1,1,1,.5),1); if Cfg.v.pub: h.draw_polyline(PackedVector2Array([pr.position+Vector2(6,15),pr.position+Vector2(12,21),pr.position+Vector2(22,8)]),Color(.05,.05,.06),3,true)
+		h.btn.append([Rect2(pr.position,Vector2(330,28)),"net:pub",true]); t(pr.position+Vector2(38,20),"Hiện phòng trong danh sách chung",15,WH,false)
+		if not Net.web(): btn(Rect2(x0+22,y+318,cw-44,46),"net:host","Tạo phòng qua LAN hoặc VPN",WH,17); t(Vector2(x0+22,y+386),"Cùng Wi-Fi, hoặc cùng Radmin VPN, Tailscale, ZeroTier, Hamachi.",14,GR,false)
+		card_(Rect2(x1,y,cw,ch_),"Vào phòng"); h.field("ip",Rect2(x1+22,y+58,cw-44-152,48)); btn(Rect2(x1+cw-22-142,y+58,142,48),"net:join","Vào phòng",YL,18,true,true)
+		t(Vector2(x1+22,y+140),"Phòng đang chờ",18,YL); var yy:=y+154; var R:=[]
+		for q in Net.wrooms: R.append(["net:to:"+str(q.c),str(q.n).left(20),Biome.NAME.get(q.get("m",""),""),"Web",int(q.get("v",0))==Net.VER])
+		for ip in Net.rooms: R.append(["net:to:"+ip,ip,"","LAN",Net.rooms[ip][1]==Net.VER])
+		if R.is_empty(): para(Vector2(x1+22,yy+22),"Chưa thấy phòng nào. Bạn có thể tạo phòng, hoặc nhập mã 5 ký tự mà bạn bè gửi.",cw-44,15)
+		for q in R.slice(0,int((ch_-164)/54)): var r:=Rect2(x1+22,yy,cw-44,48); btn(r,q[0],"",WH,16,q[4]); t(r.position+Vector2(20,30),q[1],18,WH if q[4] else GR); t(r.position+Vector2(0,30),(q[2]+"   "+q[3]) if q[4] else "khác phiên bản",15,GR,false,2,r.size.x-20); yy+=54
+		var by:=H-140; var c:=Color(.45,.85,.5) if Net.lobP>=0 else (Color(1,.75,.3) if U!="" else Color(.5,.5,.5)); h.draw_circle(Vector2(x0+8,by+20),6,c); t(Vector2(x0+24,by+26),"Máy chủ web",16)
+		if Net.web(): t(Vector2(x0+140,by+26),Net.home_url().get_slice("://",1),16,GR,false)
+		else: h.field("sv",Rect2(x0+130,by,420,40))
+		t(Vector2(x0+(566 if not Net.web() else 460),by+26),"%d ms"%Net.lobP if Net.lobP>=0 else ("đang gọi..." if U!="" else "chưa đặt, vẫn chơi LAN được"),15,c,false)
+	elif not L.inlob:
+		card_(Rect2(x0,y,W-120,ch_),"Phòng đang chờ người chơi" if L.host else "Đang vào phòng"); for i in 3: h.draw_circle(Vector2(W-120+i*18,y+30),5,Color(YL,.3+.7*maxf(0,sin(now*4-i*.9))))
+		if L.host and L.rel:
+			t(Vector2(0,y+84),"Mã phòng",18,GR,false,1,W); t(Vector2(0,y+170),ls(L.code) if L.code!="" else "...",84,YL,true,1,W); if L.code!="": t(Vector2(0,y+206),Net.link(L.code),17,GR,false,1,W)
+			btn(Rect2(W/2-260,y+230,250,54),"net:link","Chép đường dẫn",YL,19,L.code!="",true); btn(Rect2(W/2+10,y+230,250,54),"net:code","Chép mã",WH,19,L.code!=""); t(Vector2(0,y+316),"Gửi đường dẫn cho bạn bè. Mở bằng điện thoại hay máy tính đều vào thẳng phòng.",15,GR,false,1,W)
+		elif L.host:
+			var A:=Net.addrs(); t(Vector2(x0+22,y+70),"Gửi cho bạn bè một địa chỉ dưới đây. Nếu Windows hỏi về tường lửa, hãy cho phép cả hai loại mạng." if A.size()>0 else "Không thấy mạng nào. Hãy bật Wi-Fi hoặc VPN.",15,GR,false); var yy:=y+90
+			for q in A.slice(0,5): rr(Rect2(x0+22,yy,520,46),Color(.09,.10,.11),6,Color(1,1,1,.15),1); t(Vector2(x0+38,yy+31),q[0],20); t(Vector2(x0+250,yy+30),q[1],15,GR,false); btn(Rect2(x0+556,yy,110,46),"net:cp:"+q[0],"Chép",WH,16); yy+=54
+		maps_row(Vector2(W/2-300,y+ch_-92),600,L.map,true) if L.host else t(Vector2(0,y+ch_*.5),L.note,20,WH,true,1,W)
+	else: # da du hai nguoi
+		card_(Rect2(x0,y,W-120,ch_),"Đủ hai người"); var P:=[[Cfg.v.name,"Bạn",Hud.US],[L.pname,"Đối thủ",Hud.EN]]
+		for i in 2: var r:=Rect2(W/2-440+i*460,y+64,420,104); rr(r,Color(P[i][2],.16),10,Color(P[i][2],.8),2); t(r.position+Vector2(24,46),P[i][0],28); t(r.position+Vector2(24,78),P[i][1]+(" · chủ phòng" if L.host==(i==0) else ""),16,GR,false)
+		t(Vector2(0,y+126),"VS",26,YL,true,1,W); maps_row(Vector2(W/2-360,y+206),720,L.map,L.host)
+		if L.host: btn(Rect2(W/2-190,y+310,380,64),"net:go","BẮT ĐẦU",YL,24,true,true)
+		else: t(Vector2(0,y+346),"Chờ chủ phòng bấm bắt đầu",20,YL,true,1,W)
+	var ms_:String=Net.note if L==null else ""; if g.info!="": ms_=g.info
+	t(Vector2(x0+220 if L!=null else x0+196,H-46),ms_.replace("\n"," "),16,YL,false)
+	if L!=null: btn(Rect2(x0,H-76,200,48),"net:stop","Rời phòng",WH,17)
+	else: btn(Rect2(x0,H-76,170,48),"pg:main","Quay lại",WH,17)
+func pointer(c:Dictionary)->void: # con tro ve tay cho hinh dong trong sach
+	var p:Vector2=c.p; var col:=YL if c.b!=2 else Color(.45,.85,1); if c.t<.5 or c.dn: h.draw_arc(p,8+40*minf(c.t,.5) if not c.dn else 13.0,0,TAU,28,Color(col,1 if c.dn else 1-c.t*2),4,true)
+	h.draw_set_transform(p,0,Vector2(1.7,1.7)); var a:=PackedVector2Array([Vector2.ZERO,Vector2(0,17),Vector2(4,13.4),Vector2(7,19.6),Vector2(9.8,18.4),Vector2(7,12.4),Vector2(12,12)]); h.draw_colored_polygon(a,Color.WHITE); a.append(a[0]); h.draw_polyline(a,Color.BLACK,1.2,true); h.draw_set_transform(Vector2.ZERO)
+	var S:Vector2=h.size; var k:=Vector2(S.x/2-22,S.y-(160.0 if g.sel.size()>0 and g.shown else 80.0))
+	if c.kt<1.4 and c.key!="": cap(k,c.key,true,Vector2(46,46))
+	elif c.t<1.0 or c.dn: rr(Rect2(k-Vector2(6,6),Vector2(66 if c.b==4 else 50,64)),Color(0,0,0,.65),8); mice(k,{1:"lmb",2:"rmb",4:"wheel"}.get(c.b,"lmb"))
+

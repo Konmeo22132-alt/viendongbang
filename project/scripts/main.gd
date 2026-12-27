@@ -1,19 +1,20 @@
 extends Node3D
 var sim:Sim; var town:Town; var fx:FX; var rig:Rig; var ground:Ground; var works:Works; var hud:Hud; var sel:=[]; var mode:=""; var state:="menu"; var shown:=true; var drag:=false; var d0:=Vector2.ZERO; var mouse:=Vector2.ZERO; var hover_b=null; var floor_:=0; var r0:=Vector3.ZERO; var rs:=Vector2.ZERO; var rdown:=false; var face_on:=false; var auto:=OS.get_environment("AUTO"); var perf:=[]; static var quick:=false
-static var stage:=0; static var boot_probe:=false; static var boot:={}; var cf:={}; var page:="main"; var dragsl:=""; var bindk:=""; var tab:=0; var ba:=Vector3.ZERO; var bpress:=false; var war:War; var info:=""; var diff:=1; static var mapk:="bang"
+static var stage:=0; static var boot_probe:=false; static var boot:={}; var cf:={}; var page:="main"; var dragsl:=""; var bindk:=""; var tab:=0; var ba:=Vector3.ZERO; var bpress:=false; var war:War; var info:=""; var diff:=1; static var mapk:="bang"; var th:=Touch.new(); var touch:=false
 func _ready()->void:
-	randomize(); if auto!="": seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 5)
-	Cfg.boot(); var c0:Dictionary=boot
+	Do.start(); randomize(); if auto!="": seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 5)
+	Cfg.boot(); th.g=self; touch=Touch.on(); var c0:Dictionary=boot
 	if OS.has_environment("CF") and not boot_probe: c0=str_to_var(OS.get_environment("CF"))
 	if c0.get("mode","")=="load": var sv=Store.read(c0.slot); if sv: c0=sv.cf
-	Biome.pick(c0); MB.setup(); SoldierMesh.load_all(); ground=Ground.new(); add_child(ground); rig=Rig.new(); add_child(rig); fx=FX.new(); fx.rig=rig; add_child(fx); rig.fx=fx; town=Town.new(); town.fx=fx; town.ground=ground; fx.town=town; add_child(town)
-	sim=Sim.new(); town.sim=sim; town.build(); sim.town=town; sim.fx=fx; sim.ground=ground; sim.rig=rig; works=Works.new(); works.sim=sim; works.town=town; works.fx=fx; works.ground=ground; town.works=works; sim.works=works; add_child(works); add_child(sim)
-	hud=Hud.new(); hud.g=self; var cl:=CanvasLayer.new(); add_child(cl); var vg:=ColorRect.new(); var vm:=ShaderMaterial.new(); vm.shader=load("res://shaders/grade.gdshader"); vg.material=vm; vg.mouse_filter=Control.MOUSE_FILTER_IGNORE; vg.set_anchors_preset(Control.PRESET_FULL_RECT); fx.grade=vg; cl.add_child(vg); cl.add_child(hud)
-	Cfg.apply(self); cf=boot; boot={}
+	Biome.pick(c0); Do.m("cfg"); MB.setup(); Do.m("mb"); SoldierMesh.load_all(); Do.m("linh"); ground=Ground.new(); add_child(ground); Do.m("dat"); rig=Rig.new(); add_child(rig); fx=FX.new(); fx.rig=rig; add_child(fx); Do.m("fx"); rig.fx=fx; town=Town.new(); town.fx=fx; town.ground=ground; fx.town=town; add_child(town)
+	sim=Sim.new(); town.sim=sim; Do.m("a"); town.build(); Do.m("rung"); sim.town=town; sim.fx=fx; sim.ground=ground; sim.rig=rig; works=Works.new(); works.sim=sim; works.town=town; works.fx=fx; works.ground=ground; town.works=works; sim.works=works; add_child(works); add_child(sim)
+	Do.m("sim"); hud=Hud.new(); hud.g=self; var cl:=CanvasLayer.new(); add_child(cl); var vg:=ColorRect.new(); var vm:=ShaderMaterial.new(); vm.shader=MB.sh("grade"); vg.material=vm; vg.mouse_filter=Control.MOUSE_FILTER_IGNORE; vg.set_anchors_preset(Control.PRESET_FULL_RECT); fx.grade=vg; cl.add_child(vg); cl.add_child(hud)
+	Do.m("hud"); Cfg.apply(self); cf=boot; boot={}
 	if OS.has_environment("CF") and not boot_probe: cf=str_to_var(OS.get_environment("CF"))
-	if cf.is_empty() and auto!="" and auto!="inp" and auto!="truyen" and auto!="net" and boot_probe==false: cf={mode="skirmish",diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1}
+	if cf.is_empty() and auto!="" and auto!="inp" and auto!="truyen" and auto!="hd" and auto!="cu" and auto!="net" and boot_probe==false: cf={mode="skirmish",diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1}
 	if Net.back: Net.back=false; page="net"
-	war=War.new(); war.g=self; add_child(war); state="play" if not cf.is_empty() else "menu"; war.start(cf)
+	if Net.ask!="" and cf.is_empty(): page="net"; Cfg.v.ip=Net.ask; Net.ask=""; Net.act.call_deferred(self,"join")
+	war=War.new(); war.g=self; add_child(war); state="play" if not cf.is_empty() else "menu"; war.start(cf); Do.m("war")
 	if auto=="ft":
 		var pb:=Probe.new(); add_child(pb)
 		if boot_probe: pb.g=self; pb.s=sim; print("sau   ",pb.sum()); pb.ck("tai lai giong truoc",str(pb.sum())==Net.note); await get_tree().create_timer(6).timeout; print("chay tiep t=%.0f quan %d"%[sim.time,roster().size()]); get_tree().quit()
@@ -21,13 +22,35 @@ func _ready()->void:
 	elif auto=="inp" and stage==1: _inp2()
 	elif auto=="inp" and stage==2: _again()
 	elif auto=="truyen": _truyen()
+	elif auto=="hd" and stage==1: _hd2()
+	elif auto=="hd": _hd()
+	elif auto=="cu": _cu()
 	elif auto=="inp": get_tree().paused=true; _inp()
 	elif auto=="net": _nett()
+	elif auto=="quay": var ql:=Quay.new(); ql.g=self; add_child(ql)
 	elif auto=="trailer": var tl:=Trailer.new(); tl.g=self; add_child(tl)
 	elif auto!="": _auto()
 	else: get_tree().paused=state=="menu"
 	process_mode=PROCESS_MODE_ALWAYS; for n in [sim,town,fx,works,war]: n.process_mode=PROCESS_MODE_PAUSABLE
-func go(b:Dictionary)->void: boot=b; quick=true; get_tree().paused=false; Engine.time_scale=1; get_tree().reload_current_scene()
+static var veil:CanvasLayer; var going:=false
+func go(b:Dictionary)->void:
+	boot=b; quick=true
+	if going: return
+	going=true; get_tree().paused=false; Engine.time_scale=1; cover(b)
+	if DisplayServer.get_name()!="headless": # cho man cho hien ra roi moi dung canh
+		get_tree().paused=true
+		for i in 2: await RenderingServer.frame_post_draw
+		get_tree().paused=false
+	get_tree().reload_current_scene()
+func cover(b:Dictionary)->void: # man cho, song qua luc doi canh
+	if DisplayServer.get_name()=="headless" or veil: return
+	var s:="Đang dựng trận địa" if not b.is_empty() else "Đang về màn hình chính"
+	if Net.web(): JavaScriptBridge.eval("window.vdbCho&&vdbCho('%s')"%s,true); return
+	veil=CanvasLayer.new(); veil.layer=90; var r:=ColorRect.new(); r.color=Color(.055,.066,.074); r.set_anchors_preset(Control.PRESET_FULL_RECT); veil.add_child(r)
+	var l:=Label.new(); l.text=s; l.add_theme_font_override("font",hud.st.fb); l.add_theme_font_size_override("font_size",30); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; veil.add_child(l); get_tree().root.add_child(veil)
+func uncover()->void:
+	if veil: veil.queue_free(); veil=null
+	if Net.web(): JavaScriptBridge.eval("window.vdbCho&&vdbCho('')",true)
 func roster()->Array: return sim.squads.filter(func(s): return s.team==sim.me and not s.living().is_empty())+sim.vehs.filter(func(v): return v.team==sim.me and not v.dead and not v.auto and v.kind!="hmg")
 func held()->bool: return sel.size()>0 and sel[0].hold_fire
 func describe()->String:
@@ -38,9 +61,14 @@ func describe()->String:
 	var c:={}; for u in q.alive(): c[u.why]=c.get(u.why,0)+1
 	var b:=""; for k in c: if b=="" or c[k]>c[b]: b=k
 	return "%s · %s · %d người · %s%s"%[q.name,sim.KIND[q.kind][0].to_lower()+(" "+Doi.RANK[q.sk].to_lower() if q.sk>0 else ""),q.alive().size(),b," · SẮP HẾT ĐẠN" if am*2>=q.alive().size() else ""]
+var kf:=0
 func _process(_d:float)->void:
+	if kf<15: Do.frame(kf); kf+=1
+	if kf==2: fx.lights[0][0].position=rig.focus+Vector3(0,3,0); fx.lights[0][0].omni_range=70 # bien dich san ban "co den no" luc con man cho, khoi khung o phat sung dau
+	if kf==5: fx.lights[0][0].omni_range=22; uncover()
 	rig.free=state=="play"; sel=sel.filter(func(q): return (q is Squad and not q.living().is_empty()) or (q is Vehicle and not q.dead))
-	hover_b=pick_b(mouse) if state=="play" and (auto=="" or auto=="inp") else null
+	touch=Touch.on(); if touch: th.process()
+	hover_b=pick_b(mouse) if state=="play" and not touch and (auto=="" or auto=="inp") else null
 	if hover_b: floor_=clampi(floor_,0,hover_b.fl-1)
 	var want:={}
 	for q in sel: if q is Squad: for u in q.m: if u.st!=Unit.DEAD and u.bld: want[u.bld]=maxi(want.get(u.bld,0),u.fl)
@@ -56,7 +84,7 @@ func pick_b(s:Vector2):
 func world_at(s:Vector2)->Vector3:
 	var o:=rig.cam.project_ray_origin(s); var r:=sim.ray(o,o+rig.cam.project_ray_normal(s)*260); return r.position if not r.is_empty() else rig.ground_at(s)
 func pick_e(s:Vector2):
-	var b=null; var bd:=26.0
+	var b=null; var bd:=42.0 if touch else 26.0
 	for u in sim.units: if u.team!=sim.me and u.st==Unit.ALIVE and u.seen>0: var d:=hud.scr(u.pos+Vector3(0,.9,0)).distance_to(s); if d<bd: bd=d; b=u
 	for v in sim.vehs: if v.team!=sim.me and not v.dead and v.seen>0: var d:=hud.scr(v.pos+Vector3(0,1,0)).distance_to(s)*.55; if d<bd: bd=d; b=v
 	for v in sim.vehs: if sim.marks.has(v.id) and not v.dead and v.seen<=0 and v.pos.distance_to(sim.marks[v.id][0])<4: var d:=hud.scr(v.pos+Vector3(0,1,0)).distance_to(s)*.55; if d<bd: bd=d; b=v # phao da khoanh, chua doi cho
@@ -98,6 +126,9 @@ func act(id:String,r:=Rect2())->void:
 		"mp": mapk=a[1]
 		"go": go({camp={mode="mission",id=int(a[2]) if a.size()>2 else 0},tut={mode="tutorial"},sk={mode="skirmish",diff=diff,map=mapk},load={mode="load",slot=a[2] if a.size()>2 else ""}}[a[1]])
 		"pg": page=a[1]; info=""
+		"bk": hud.bk.go(int(a[1]))
+		"tutskip": if war.tut: war.tut.skip()
+		"tutok": if war.tut: war.tut.know=true
 		"df": diff=int(a[1])
 		"quit":
 			if Net.live: Net.live.bye()
@@ -111,7 +142,16 @@ func act(id:String,r:=Rect2())->void:
 		"save": sim.say("Đã lưu trận" if Store.save(self,a[1]) else "Không lưu được lúc này",null,Color(.7,.9,.7)); info="Đã lưu vào %s"%Store.label(a[1])
 		"net":
 			if a[1]=="cp": DisplayServer.clipboard_set(a[2]); info="Đã chép %s"%a[2]
-			elif a[1]=="to": Cfg.v.ip=a[2]; hud.ed.text=a[2]; war.net_act("join")
+			elif a[1]=="to": Cfg.v.ip=a[2]; war.net_act("join")
+			elif a[1]=="link": DisplayServer.clipboard_set(Net.link(Net.live.code)); info="Đã chép đường dẫn. Dán gửi cho bạn bè."
+			elif a[1]=="code": DisplayServer.clipboard_set(Net.live.code); info="Đã chép mã phòng"
+			elif a[1]=="go" and Net.live: Net.live.begin_()
+			elif a[1]=="pub":
+				Cfg.v.pub=not Cfg.v.pub; Cfg.save()
+				if Net.live and Net.live.rel: Net.live.pick(Net.live.map)
+			elif a[1]=="re":
+				if war.net.host: war.net.begin_()
+				elif war.net.linked and not war.net.want: war.net.want=true; war.net.rpc_id(1,"again")
 			else: war.net_act(a[1])
 		"sl": dragsl=a[1]; slide(r)
 		"tg": Cfg.v[a[1]]=not Cfg.v[a[1]]; Cfg.apply(self); Cfg.save()
@@ -121,7 +161,10 @@ func act(id:String,r:=Rect2())->void:
 			for k in Cfg.ACTS: Cfg.keys[k[0]]=k[2]
 			Cfg.save()
 		"tab": tab=int(a[1])
-		"b": mode="" if mode==id else id
+		"b": mode="" if mode==id else id; th.open=false
+		"tc": th.act(a[1])
+		"ed": hud.type(a[1])
+		"mpn": mapk=a[1]; if Net.live: Net.live.pick(a[1])
 		"tw":
 			if war.tw==null or sim.over>=0: return
 			if Twist.AB[a[1]][1]: mode="" if mode==id else id
@@ -148,17 +191,25 @@ func toggle_pause()->void:
 	if state=="play": state="pause"; page="main"; get_tree().paused=true
 	elif state=="pause": state="play"; get_tree().paused=false
 func _input(e:InputEvent)->void:
-	if e is InputEventMouse: mouse=e.position
-	if auto!="" and auto!="inp" and auto!="truyen": return
+	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+		if auto=="" or auto=="cu" or auto=="hd": th.input(e)
+		return
+	if e is InputEventMouse:
+		var emu:bool=e.device==InputEvent.DEVICE_ID_EMULATION
+		if not emu and e is InputEventMouseButton and e.pressed and not OS.has_environment("TOUCH") and Time.get_ticks_msec()-Touch.last>1500: Touch.seen=false # trinh duyet gui them chuot gia sau moi cu cham
+		if emu and state=="play" and sim.over<0 and not hud.miniR.has_point(e.position) and (e is InputEventMouseMotion or not e.pressed or not over_ui(e.position)): return # ngon tay tren chien truong do Touch lo
+		mouse=e.position
+	if auto!="" and auto!="inp" and auto!="truyen" and auto!="hd" and auto!="cu": return
 	if e is InputEventKey and e.pressed and not e.echo:
 		var kc:int=e.physical_keycode
 		if bindk!="":
 			if kc!=KEY_ESCAPE and not (kc>=KEY_0 and kc<=KEY_9): Cfg.bind(bindk,kc)
 			bindk=""; return
-		if hud.ed.has_focus(): return
+		if hud.typing(): return
 		var ac:=Cfg.act(kc)
 		if kc==KEY_ESCAPE:
 			if mode!="": mode=""; bpress=false
+			elif page=="help" and hud.bk.pg>=0: hud.bk.go(-1)
 			elif page=="doi": page="chap"
 			elif page=="chap": page="camp"
 			elif page!="main" and (state!="play" or sim.over>=0): page="main"
@@ -183,32 +234,20 @@ func _input(e:InputEvent)->void:
 			"": if kc>=KEY_0 and kc<=KEY_9: var k:int=kc-KEY_0; act("sq:%d"%(k if k>0 else 10))
 	if e is InputEventMouseButton:
 		if e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
-			for b in hud.btn:
-				if b[0].has_point(mouse):
-					if b[2]: act(b[1],b[0])
-					return
+			var hb=hit(mouse)
+			if hb!=null:
+				if hb[2]: act(hb[1],hb[0])
+				return
 			if state!="play" or sim.over>=0: return
 			if hud.miniR.has_point(mouse): mini_go(); return
 			if hud.solid(mouse): return
 			if mode.begins_with("b:"): bpress=true; ba=rig.ground_at(mouse); return
-			if mode.begins_with("tw:"):
-				if war.tw and war.tw.use(mode.substr(3),rig.ground_at(mouse)): mode=""
-				return
-			if mode!="":
-				if mode=="fire":
-					if not sel.any(func(q): return q is Vehicle and q.kind!="truck"): sim.say("Lệnh bắn vào điểm chỉ dành cho xe có pháo và drone cảm tử",null,Color(1,.6,.4))
-					else: cmd(["fire",ids(sel),world_at(mouse)])
-					mode=""; fx.ui("click",-6)
-				else: order(mouse)
-				return
+			if mode!="": mode_click(); return
 			drag=true; d0=mouse
 		elif not e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 			if hud.st.dg>0: hud.st.drop()
 			elif dragsl!="": dragsl=""; Cfg.apply(self); Cfg.save()
-			elif bpress:
-				bpress=false; var k:=mode.substr(2); fx.ui("click",-6)
-				if not cmd(["build",k,ba,rig.ground_at(mouse),ids(sel)]): sim.say("Không xây được: vướng, gần địch hoặc thiếu điểm",null,Color(1,.6,.4))
-				if Works.K[k].l<=0 and not e.shift_pressed: mode=""
+			elif bpress: build_end(e.shift_pressed)
 			elif drag: drag=false; select(e.shift_pressed)
 		elif e.button_index==MOUSE_BUTTON_RIGHT and state=="play":
 			if e.pressed:
@@ -217,12 +256,32 @@ func _input(e:InputEvent)->void:
 			elif rdown:
 				rdown=false; if sel.size()>0: order(rs,(rig.ground_at(mouse)-r0).normalized() if rs.distance_to(mouse)>22 else Vector3.ZERO)
 				face_on=false
-		elif e.pressed and e.button_index==MOUSE_BUTTON_WHEEL_UP: rig.tsize=maxf(13,rig.tsize*.87)
-		elif e.pressed and e.button_index==MOUSE_BUTTON_WHEEL_DOWN: rig.tsize=minf(105,rig.tsize*1.15)
+		elif e.pressed and state=="play" and e.button_index==MOUSE_BUTTON_WHEEL_UP: rig.tsize=maxf(13,rig.tsize*.87)
+		elif e.pressed and state=="play" and e.button_index==MOUSE_BUTTON_WHEEL_DOWN: rig.tsize=minf(105,rig.tsize*1.15)
 	if e is InputEventMouseMotion and dragsl!="":
 		for b in hud.btn: if b[1]=="sl:"+dragsl: slide(b[0])
 		if dragsl in ["vol","sfx","wind","ui"]: Cfg.apply(null)
 	elif e is InputEventMouseMotion and e.button_mask&MOUSE_BUTTON_MASK_LEFT and not drag and not bpress and state=="play" and hud.miniR.has_point(mouse): mini_go()
+func hit(p:Vector2): # nut duoi con tro; ngon tay duoc phep lech mot chut
+	for b in hud.btn: if b[0].has_point(p): return b
+	if not touch: return null
+	var o=null; var bd:=13.0
+	for b in hud.btn: var d:float=p.distance_to(p.clamp(b[0].position,b[0].end)); if d<bd: bd=d; o=b
+	return o
+func over_ui(p:Vector2)->bool: return hud.miniR.has_point(p) or hud.solid(p) or hit(p)!=null
+func build_end(more:bool)->void:
+	if not bpress: return
+	bpress=false; var k:=mode.substr(2); fx.ui("click",-6)
+	if not cmd(["build",k,ba,rig.ground_at(mouse),ids(sel)]): sim.say("Không xây được: vướng, gần địch hoặc thiếu điểm",null,Color(1,.6,.4))
+	if Works.K[k].l<=0 and not more or touch: mode=""
+func mode_click()->void: # bam vao chien truong khi dang o mot che do lenh
+	if mode.begins_with("tw:"):
+		if war.tw and war.tw.use(mode.substr(3),rig.ground_at(mouse)): mode=""
+	elif mode=="fire":
+		if not sel.any(func(q): return q is Vehicle and q.kind!="truck"): sim.say("Lệnh bắn vào điểm chỉ dành cho xe có pháo và drone cảm tử",null,Color(1,.6,.4))
+		else: cmd(["fire",ids(sel),world_at(mouse)])
+		mode=""; fx.ui("click",-6)
+	else: order(mouse)
 func mini_go()->void: var q:=(mouse-hud.miniR.position)/hud.miniR.size*192-Vector2(96,96); rig.tf=Vector3(q.x,0,q.y)
 func select(add:bool)->void:
 	var hit:=[]; var box:=d0.distance_to(mouse)>8; var r:=Rect2(d0,mouse-d0).abs(); var bd:=30.0
@@ -276,6 +335,60 @@ func _snap(n:String)->void: await RenderingServer.frame_post_draw; get_viewport(
 func _btn(id:String)->Vector2:
 	for b in hud.btn: if b[1]==id: return b[0].get_center()
 	return Vector2(-9,-9)
+func _st(i:int,p:Vector2,dn:bool)->void: var e:=InputEventScreenTouch.new(); e.index=i; e.position=p; e.pressed=dn; Input.parse_input_event(e)
+func _sd(i:int,a:Vector2,b:Vector2)->void: var e:=InputEventScreenDrag.new(); e.index=i; e.position=b; e.relative=b-a; Input.parse_input_event(e)
+func _tap(p:Vector2,hold:=.08)->void: _st(0,p,true); await _w(hold); _st(0,p,false); await _w(.12)
+func _drag(a:Vector2,b:Vector2)->void:
+	_st(0,a,true); await get_tree().process_frame
+	for i in 8: _sd(0,a.lerp(b,i/8.0),a.lerp(b,(i+1)/8.0)); await get_tree().process_frame
+	_st(0,b,false); await _w(.12)
+func _two(a:Vector2,b:Vector2,a1:Vector2,b1:Vector2)->void:
+	_st(0,a,true); _st(1,b,true); await get_tree().process_frame
+	for i in 8: _sd(0,a.lerp(a1,i/8.0),a.lerp(a1,(i+1)/8.0)); _sd(1,b.lerp(b1,i/8.0),b.lerp(b1,(i+1)/8.0)); await get_tree().process_frame
+	_st(0,a1,false); _st(1,b1,false); await _w(.12)
+func _cu()->void: # thu cam ung bang ngon tay ao
+	if stage==0: stage=1; await _w(.6); await _tap(_btn("pg:net")); await _w(.5); print("trang ",page," cam ung ",touch); await _snap("c0"); await _tap(_btn("pg:main")); await _tap(_btn("pg:skir")); await _tap(_btn("go:sk")); return
+	await _w(1.2); sim.pts[0]=2000; var q=roster()[0]; rig.tf=q.center(); rig.tsize=38; await _w(1.2); await _tap(hud.scr(q.center()+Vector3(0,4.2,0))); print("cham chon doi: ",sel==[q])
+	var p0:=rig.tf; var gp:=rig.ground_at(Vector2(700,400)); await _drag(Vector2(700,400),Vector2(500,330)); var g2:=rig.ground_at(Vector2(500,330)); print("keo nhin quanh: ",p0.distance_to(rig.tf)>5," dat bam theo ngon tay lech %.2f"%gp.distance_to(g2)," khong ra lenh: ",q.order=="hold")
+	var z:=rig.tsize; await _two(Vector2(500,400),Vector2(800,400),Vector2(620,400),Vector2(700,400)); print("chum tay thu nho: ",rig.tsize>z+5); await _two(Vector2(620,400),Vector2(700,400),Vector2(500,400),Vector2(800,400))
+	var y:=rig.tyaw; var pw:=rig.ground_at(Vector2(860,420)); await _two(Vector2(520,400),Vector2(760,400),Vector2(560,300),Vector2(720,500)); print("xoay: ",snappedf((rig.tyaw-y)/PI*180,1)); await _w(.8); var sc:=hud.scr(pw); print("   diem ben phai chuyen toi ",sc.round()," (xoay theo chieu kim dong ho thi phai xuong duoi)"); rig.tyaw=y; await _w(.7)
+	rig.tf=q.center(); rig.tsize=44; await _w(1); var d:=hud.scr(q.center())+Vector2(-120,-90); var w:=rig.ground_at(d); await _tap(d); await _w(.2); print("cham dat de di: ",q.order," ",snappedf(q.dest.distance_to(w),.1))
+	_st(0,d+Vector2(60,-30),true); await _w(.6); _sd(0,d+Vector2(60,-30),d+Vector2(150,-30)); await _w(.2); print("giu: ",th.kind," huong ",face_on); await _snap("c1"); _st(0,d+Vector2(150,-30),false); await _w(.2)
+	await _tap(_btn("tc:box")); await _drag(Vector2(200,200),Vector2(1000,600)); print("khung chon: ",sel.size()," tat khung ",not th.boxm); await _tap(_btn("tc:none")); print("bo chon: ",sel.size())
+	await _tap(_btn("tc:buy")); var n:=squads_n(); await _tap(_btn("buy:rifle")); await _w(.2); print("mua: +",squads_n()-n); await _tap(_btn("tab:2")); await _w(.2); await _snap("c2"); await _tap(_btn("b:trench")); rig.tf=Vector3(16,0,58); await _w(.9); n=works.items.size(); await _drag(hud.scr(Vector3(12,0,58)),hud.scr(Vector3(23,0,54))); await _w(.2); print("ve hao: +",works.items.size()-n," che do '",mode,"'")
+	sel=[sim.squads.filter(func(x): return x.kind=="eng" and x.team==0)[0]]; await _w(.2); await _snap("c3"); var ap=sim.vehs.filter(func(v): return v.kind=="apc" and v.team==0)[0]; sel=[sim.squads.filter(func(x): return x.kind=="mg" and x.team==0)[0]]; var mg=sel[0]; rig.tf=ap.pos; await _w(1); await _tap(hud.scr(ap.pos+Vector3(0,1,0)),.7); print("giu vao xe de len: ",mg.ride==ap)
+	await _tap(hud.scr(ap.pos+Vector3(0,1,0))); print("cham xe de chon: ",sel==[ap]); await _tap(_btn("tc:pause")); await _w(.2); print("dung: ",state); await _snap("c4"); await _tap(_btn("resume")); await _w(.2); print("tiep: ",state); get_tree().quit()
+func _hd()->void: # choi het huan luyen, chi lam dung nhung gi man hinh bao
+	if stage>0: return
+	stage=1; await _w(.6); await _snap("h_menu"); if touch: await _tap(_btn("go:tut")); return
+	await _click(_btn("pg:help"),1); await _w(.4); await _snap("k0"); await _click(_btn("bk:5"),1); await _w(.2); await _snap("k1"); await _w(1.6); await _snap("k2"); print("trang sach ",hud.bk.pg); await _click(_btn("bk:6"),1); await _w(1.2); hud.bk.go(14); await _w(1); await _snap("k3"); hud.bk.go(1); await _w(1.5); await _snap("k4"); await _click(_btn("go:tut"),1)
+func _hd2()->void:
+	await _w(1.5); var T=war.tut; var last:=-1; var tries:=0; var T0:=Time.get_ticks_msec()
+	if touch: print("CAM UNG")
+	while sim.over<0 and Time.get_ticks_msec()-T0<110000:
+		var D:Dictionary=T.now()
+		if T.i!=last: print("  %5.1fs buoc %d %s"%[sim.time,T.i+1,D.say]); last=T.i; tries=0; await _w(.9); await _snap("h%02d"%T.i); continue
+		if D.act=="wait" or D.get("ok",false): Engine.time_scale=2.5; await _w(.25); continue
+		Engine.time_scale=1; tries+=1; if tries>9: print("KET o buoc ",T.i+1," ",D.say," ",D.act); break
+		var P:=Vector2(-9,-9)
+		if D.has("q") and D.q!=null: P=hud.scr((D.q.center() if D.q is Squad else D.q.pos)+Vector3(0,4.2 if D.q is Squad and D.act=="lmb" else (5.0 if D.act=="lmb" else 1.0),0))
+		elif D.has("at"): P=hud.scr(D.at+Vector3(0,D.get("up",0.0),0))
+		if D.has("b") and D.b!="ve": P=_btn(D.b)
+		match D.act:
+			"tap": await _tap(P)
+			"hold": await _tap(P,.7)
+			"pan": await _drag(Vector2(700,500),Vector2(400,420))
+			"swipe": await _drag(P,hud.scr(D.to))
+			"pinch": await _two(Vector2(500,450),Vector2(800,450),Vector2(600,450),Vector2(700,450))
+			"wasd": var e:=InputEventKey.new(); e.physical_keycode=KEY_W; e.keycode=KEY_W; e.pressed=true; Input.parse_input_event(e); await _w(.7); e=e.duplicate(); e.pressed=false; Input.parse_input_event(e)
+			"wheel": for z in 4: await _click(Vector2(640,400),4)
+			"lmb": await _mv(P); await _click(P,1)
+			"rmb": await _mv(P); await _click(P,2)
+			"key": await _key(Cfg.keys[D.key])
+			"ok": await _click(_btn("tutok"),1)
+			"drag": var B:Vector2=hud.scr(D.to); await _mv(P); mouse=P; await _click(P,1,B)
+		await _w(.35)
+	Engine.time_scale=1; await _w(.6); await _snap("h99"); print("KET QUA buoc ",T.i,"/",T.N.size()," thang=",sim.over," da luu=",Cfg.v.tut," ",int((Time.get_ticks_msec()-T0)/1000),"s"); get_tree().quit()
 func _dtest()->void: # trang chon doi: bam doi, bam tan binh, keo tha, doi cho
 	var T=hud.st; var S:Array=T.slots(); await _click(_btn("ds:%d"%S[1]),1); await _w(.1); var id:int=-1
 	for b in hud.btn: if b[1].begins_with("dv:") and int(b[1].substr(3))>0 and not T.lo.has(int(b[1].substr(3))): id=int(b[1].substr(3)); break
@@ -289,11 +402,19 @@ func _mv(p:Vector2)->void: var m:=InputEventMouseMotion.new(); m.position=p; m.g
 func _nett()->void: # hai ban chay tren cung may, chi nghe 127.0.0.1
 	var h:=OS.get_environment("ROLE")=="host"; Cfg.v.ip=OS.get_environment("JOIN") if OS.has_environment("JOIN") else "127.0.0.1"
 	if state=="menu":
+		var wb:=OS.get_environment("SV"); Cfg.v.sv=wb; mapk=OS.get_environment("MAPK") if OS.has_environment("MAPK") else "bang"
 		await _w(.5 if h else 3.0)
 		if not h:
-			for i in 25: Net.look(); await _w(.1)
-			print("phong tim thay ",Net.rooms)
-		Net.act(self,"host" if h else "join"); print("mo mang ",Net.note.replace("\n"," ")); return
+			for z in 25: Net.look(); await _w(.1)
+			print("phong tim thay ",Net.rooms," web ",Net.wrooms.map(func(q): return [q.n,q.m])," tre ",Net.lobP)
+			if wb!="": Cfg.v.ip=Net.wrooms[-1].c if Net.wrooms.size()>0 else "AAAAA"
+		Net.act(self,("hostw" if wb!="" else "host") if h else "join"); print("mo mang ",Net.note.replace("\n"," ")," ma dai ",Net.find_code(Cfg.v.ip).length())
+		if h:
+			if DisplayServer.get_name()!="headless": page="net"; await _w(1); await _snap("p1")
+			while Net.live and not Net.live.inlob: await _w(.1)
+			await _w(.4); if DisplayServer.get_name()!="headless": await _snap("p2")
+			print("khach vao phong cho: ",Net.live.pname); Net.live.pick(mapk); await _w(.3); Net.live.begin_()
+		return
 	var n=war.net; var W:=func(t:float): while is_inside_tree() and sim.time<t and sim.over<0: await get_tree().process_frame
 	await W.call(3.0)
 	if not h:

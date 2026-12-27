@@ -31,7 +31,7 @@ func start(c:Dictionary)->void:
 			tut=Tutor.new(); tut.w=self; tut.g=g
 		"net":
 			net=Net.live; s.pts=[320.0,320.0]
-			if net.host: put(0,START[0]); put(1,START[1])
+			if net.host: put(0,home(0)); put(1,home(1))
 			net.begin(self)
 		_:
 			s.skill=[1.0,[.5,.78,.95,1.08][d]]; s.inc=[[1.25,1.0,1.0,1.0][d],[.62,.85,1.05,1.25][d]]

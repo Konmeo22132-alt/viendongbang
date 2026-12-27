@@ -15,3 +15,5 @@ __pycache__/
 .env
 # ban dong goi
 dist/
+# ban web dong goi tu tools/dong_goi_web.sh
+server/web/

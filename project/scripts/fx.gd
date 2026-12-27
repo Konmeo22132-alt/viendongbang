@@ -31,24 +31,25 @@ class Tr:
 	var arc:=0.0
 const SUN:=Vector3(.66,0,-.62)
 var gust:=0.0; var gk:=0.0; var gx:=Vector2.ZERO; var puffs:Array[Puff]=[]; var trs:Array[Tr]=[]; var glows:=[]; var mf:MultiMesh; var ms:MultiMesh; var mg:MultiMesh; var md:MultiMesh; var di:=0; var dm:ShaderMaterial; var sm:ShaderMaterial
-var lights:=[]; var li:=0; var now:=0.0; var town; var rig; var snd:={}; var pool:Array[AudioStreamPlayer]=[]; var pi:=0; var sq:=[]; var shake:=0.0; var fires:=[]; var last:={}; var sparks:=[]; var chunks:=[]; var grade:ColorRect; var q:=1.0; var flakes:MultiMesh; var upool:AudioStreamPlayer
+var lights:=[]; var li:=0; var now:=0.0; var town; var rig; var snd:={}; static var SND:={}; var pool:Array[AudioStreamPlayer]=[]; var pi:=0; var sq:=[]; var shake:=0.0; var fires:=[]; var last:={}; var sparks:=[]; var chunks:=[]; var grade:ColorRect; var q:=1.0; var flakes:MultiMesh; var upool:AudioStreamPlayer
 func mm(me:Mesh,n:int,mat:Material,pr:=0)->MultiMesh:
 	var m:=MultiMesh.new(); m.transform_format=1; m.use_colors=true; m.use_custom_data=true; m.mesh=me; m.instance_count=n; m.custom_aabb=AABB(Vector3(-400,-50,-400),Vector3(800,300,800)); m.visible_instance_count=0
 	var x:=MultiMeshInstance3D.new(); x.multimesh=m; x.material_override=mat; x.cast_shadow=0; mat.render_priority=pr; add_child(x); return m
 func _ready()->void:
 	var q:=QuadMesh.new()
 	for k in ["fire","smoke"]:
-		var i:=MB.img(k+".png"); i.generate_mipmaps(); var m:=ShaderMaterial.new(); m.shader=load("res://shaders/puff.gdshader"); m.set_shader_parameter("atlas",ImageTexture.create_from_image(i)); m.set_shader_parameter("noise",MB.noise); m.set_shader_parameter("fire",1.0 if k=="fire" else 0.0)
+		var m:=ShaderMaterial.new(); m.shader=MB.sh("puff"); m.set_shader_parameter("atlas",MB.tex(k+".png")); m.set_shader_parameter("noise",MB.noise); m.set_shader_parameter("fire",1.0 if k=="fire" else 0.0)
 		pm=m if k=="smoke" else pm; if k=="fire": mf=mm(q,150,m,2)
 		else: ms=mm(q,440,m,1)
-	var gm:=ShaderMaterial.new(); gm.shader=load("res://shaders/glow.gdshader"); mg=mm(q,700,gm,3); mr=mm(q,90,gm.duplicate(),0)
-	dm=ShaderMaterial.new(); dm.shader=load("res://shaders/debris.gdshader"); md=mm(BoxMesh.new(),2200,dm); md.visible_instance_count=2200
+	var gm:=ShaderMaterial.new(); gm.shader=MB.sh("glow"); mg=mm(q,700,gm,3); mr=mm(q,90,gm.duplicate(),0)
+	dm=ShaderMaterial.new(); dm.shader=MB.sh("debris"); md=mm(BoxMesh.new(),2200,dm); md.visible_instance_count=2200
 	for i in 2200: md.set_instance_transform(i,Transform3D(Basis(),Vector3(0,-90,0))); md.set_instance_custom_data(i,Color(0,0,0,1e6))
-	sm=ShaderMaterial.new(); sm.shader=load("res://shaders/snow.gdshader"); gd=Biome.d().dust; var wx:Dictionary=Biome.d().wx; sm.set_shader_parameter("mode",wx.k); sm.set_shader_parameter("col",wx.c); sm.set_shader_parameter("vel",wx.v); sm.set_shader_parameter("len",wx.len); sm.set_shader_parameter("sz",wx.sz); var fl:=mm(q,900,sm,4); fl.visible_instance_count=900; flakes=fl
+	sm=ShaderMaterial.new(); sm.shader=MB.sh("snow"); gd=Biome.d().dust; var wx:Dictionary=Biome.d().wx; sm.set_shader_parameter("mode",wx.k); sm.set_shader_parameter("col",wx.c); sm.set_shader_parameter("vel",wx.v); sm.set_shader_parameter("len",wx.len); sm.set_shader_parameter("sz",wx.sz); var fl:=mm(q,900,sm,4); fl.visible_instance_count=900; flakes=fl
 	for i in 900: fl.set_instance_transform(i,Transform3D(Basis(),Vector3(randf(),randf(),randf())))
 	for i in 3: var l:=OmniLight3D.new(); l.omni_range=22; l.light_color=Color(1,.62,.28); l.light_energy=0; add_child(l); lights.append([l,0.0,0.0])
 	for i in 28: var a:=AudioStreamPlayer.new(); a.bus="SFX"; add_child(a); pool.append(a)
-	for n in ["rifle0","rifle1","rifle2","mg0","mg1","cannon","boom0","boom1","grenade","rpg","hit0","hit1","hit2","crack","collapse","click","radio","loop_wind","loop_engine"]: snd[n]=AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes("res://assets/%s.wav"%n))
+	snd=SND
+	if SND.is_empty(): for n in ["rifle0","rifle1","rifle2","mg0","mg1","cannon","boom0","boom1","grenade","rpg","hit0","hit1","hit2","crack","collapse","click","radio","loop_wind","loop_engine"]: snd[n]=AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes("res://assets/%s.wav"%n))
 	var w:AudioStreamWAV=snd["loop_wind"]; w.loop_mode=1; w.loop_end=int(w.get_length()*w.mix_rate); var a2:=AudioStreamPlayer.new(); a2.stream=w; a2.volume_db=-17; a2.bus="GIO"; upool=AudioStreamPlayer.new(); upool.bus="UI"; add_child(upool); add_child(a2); a2.play()
 var mr:MultiMesh; var pm:ShaderMaterial; var rings:=[]; var smold:=[]; var jets:=[]; var embers:=[]; var amb:=0.0; var fl:=0.0; var chim:=0; var gd:=Color(.95,.95,.98)
 func _g(c:Color)->Color: return Color(gd.r,gd.g,gd.b,c.a) if c.r>.90 and c.g>.90 and c.b>.92 else c # mau trang tuyet doi theo bui cua vung

@@ -1,8 +1,8 @@
 class_name Net extends Node
 # Choi mang 2 nguoi. May chu tinh toan bo tran; may khach chi ve lai va gui lenh.
-const PORT:=24555; const VER:=5; const HZ:=12.0
+const PORT:=24555; const VER:=6; const HZ:=12.0
 static var live=null; static var note:=""
-var host:=false; var peer:ENetMultiplayerPeer; var w=null; var s:Sim; var ready_:=false; var st:=0.0; var sl:=0.0; var ku:={}; var kv:={}; var kw:={}; var um:={}; var vm:={}; var cn:=[]; var left:=false; var quota:=60.0; var bytes:=0; var other:=0; var got:=0; var seqn:=0; var lastq:=-1
+var host:=false; var peer=null; var rel:=false; var pname:=""; var inlob:=false; var map:="bang"; var code:=""; var rkey:=""; var url:=""; var want:=false; var w=null; var s:Sim; var ready_:=false; var st:=0.0; var sl:=0.0; var ku:={}; var kv:={}; var kw:={}; var um:={}; var vm:={}; var cn:=[]; var left:=false; var quota:=60.0; var bytes:=0; var other:=0; var got:=0; var seqn:=0; var lastq:=-1
 var hist:=[]; var first:={}; var wait:=0.0; var rt:=0.0; var ct:=0.0; var linked:=false; var quiet_t:=0.0; var buf:=PackedByteArray(); var srv:PacketPeerUDP; var ip_:=""; var po:=PORT; var closed:=false; var rejoin:=0; var hb:=0.0
 func log_(m:String)->void: if OS.get_environment("AUTO")=="net": print("%.0fs mang: "%(Time.get_ticks_msec()/1000.0),m)
 @rpc("any_peer","call_remote","unreliable") func beat()->void: quiet_t=0
@@ -35,8 +35,49 @@ static func parse(s:String)->Array: # "ip", "ip:cong", chap nhan ten may
 	if s.count(":")==1: k=int(s.split(":")[1])
 	if x=="" or " " in x or ":" in x or k<1 or k>65535: return []
 	return [x,k]
+# ---------- may chu web: mot dia chi cho ca trinh duyet va app
+const AB:="ACDEFGHJKMNPQRTUVWXY34679"
+static var lob:WebSocketPeer; static var wrooms:=[]; static var lobT:=0.0; static var lobU:=""; static var lobQ:=0.0; static var lobP:=-1; static var ask:="" # ask: ma phong lay tu duong dan
+static func web()->bool: return OS.has_feature("web")
+static func enet(): return ClassDB.instantiate("ENetMultiplayerPeer") if ClassDB.class_exists("ENetMultiplayerPeer") else null
+static func wsurl(s:String)->String: # "ten.mien", "https://ten/?phong=X", "1.2.3.4:20123" -> dia chi ws
+	var x:=s.strip_edges(); if x=="": return ""
+	var sec:=not x.begins_with("http://") and not x.begins_with("ws://"); var had:="://" in x; if had: x=x.split("://",true,1)[1]
+	x=x.split("/")[0].split("?")[0].to_lower(); if x=="" or " " in x or x.count(":")>1: return ""
+	if not had: sec=not (x.begins_with("localhost") or x.split(":")[0].is_valid_ip_address())
+	return ("wss://" if sec else "ws://")+x+"/ws"
+static func home_url()->String: # duong dan de gui ban be
+	var u:=wsurl(Cfg.v.sv); return u.trim_suffix("/ws").replace("wss://","https://").replace("ws://","http://") if u!="" else ""
+static func link(c:String)->String: return home_url()+"/?phong="+c
+static func find_code(s:String)->String: # nhan ma phong hoac ca duong dan
+	var x:=s.strip_edges(); if "phong=" in x: x=x.split("phong=")[1].split("&")[0]
+	x=x.to_upper().replace(" ","").replace("-",""); if x.length()!=5: return ""
+	for c in x: if not c in AB: return ""
+	return x
+static func boot_web()->void: # tren trinh duyet: may chu la chinh trang dang mo
+	if not web(): return
+	Cfg.v.sv=str(JavaScriptBridge.eval("location.origin",true)); ask=find_code("phong="+str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('phong')||''",true)))
+static func peek()->void: # hoi danh sach phong tren may chu web
+	var u:=wsurl(Cfg.v.sv); var now:=Time.get_ticks_msec()/1000.0
+	if u!=lobU: unpeek(); lobU=u; lobT=0
+	if u=="": return
+	if lob==null:
+		if now<lobT: return
+		lob=WebSocketPeer.new(); lobT=now+4; lobQ=0; if lob.connect_to_url(u)!=OK: lob=null; return
+	lob.poll(); var s:=lob.get_ready_state()
+	if s==WebSocketPeer.STATE_CLOSED: lob=null; lobP=-1; wrooms=[]; return
+	if s!=WebSocketPeer.STATE_OPEN: return
+	if now>lobQ: lobQ=now+2; lob.send_text(JSON.stringify({t="p",k=Time.get_ticks_msec()})); lob.send_text('{"t":"list"}')
+	while lob.get_available_packet_count()>0:
+		var j=JSON.parse_string(lob.get_packet().get_string_from_utf8()); if not j is Dictionary: continue
+		if j.get("t")=="p": lobP=Time.get_ticks_msec()-int(j.get("k",0))
+		if j.get("t")=="rooms" and j.get("l") is Array: wrooms=j.l.filter(func(q): return q is Dictionary and q.has("c"))
+static func unpeek()->void:
+	if lob: lob.close(); lob=null
+	lobP=-1; wrooms=[]; lobU=""
 # ---------- tim phong: khach hoi quang ba, chu tra loi
 static func look()->void: # goi moi khung khi dang o trang choi mang
+	peek(); if web(): return
 	var now:=Time.get_ticks_msec()/1000.0
 	if scan==null: scan=PacketPeerUDP.new(); scan.set_broadcast_enabled(true)
 	if now>scan_t:
@@ -51,6 +92,7 @@ static func look()->void: # goi moi khung khi dang o trang choi mang
 		var b:=scan.get_packet(); if b.size()==5 and b.slice(0,4).get_string_from_ascii()=="VDB!": rooms[scan.get_packet_ip()]=[now,b[4]]
 	for k in rooms.keys(): if now-rooms[k][0]>6: rooms.erase(k)
 static func unlook()->void:
+	unpeek()
 	if scan: scan.close(); scan=null
 	rooms.clear()
 func reply()->void:
@@ -58,32 +100,47 @@ func reply()->void:
 	for i in 20:
 		if srv.get_available_packet_count()<=0: return
 		var b:=srv.get_packet(); if b.get_string_from_ascii()=="VDB?" and other==0: srv.set_dest_address(srv.get_packet_ip(),srv.get_packet_port()); srv.put_packet("VDB!".to_utf8_buffer()+PackedByteArray([VER]))
-static func act(g,k:String)->void:
+static func act(g,k:String)->void: # host: mang LAN/VPN, hostw: may chu web, join: theo o nhap
 	if live: live.bye(); live.close()
 	if k=="stop": note=""; return
-	var n:=Net.new(); n.name="Net"; n.process_mode=Node.PROCESS_MODE_ALWAYS; g.get_tree().root.add_child(n); var e:int=n.open(k=="host",Cfg.v.ip)
-	if e!=OK: n.close(); note="Không mở được phòng: cổng %d đang bận. Có thể game đang mở ở cửa sổ khác."%PORT if k=="host" else "Địa chỉ chưa đúng. Ví dụ: 100.101.102.103"; return
-	live=n; Cfg.save(); unlook()
-	if k=="host": note="Đang chờ người kia vào phòng. Gửi cho họ một địa chỉ dưới đây:"
-	else: note="Đang kết nối tới %s..."%Cfg.v.ip
+	var n:=Net.new(); n.name="Net"; n.process_mode=Node.PROCESS_MODE_ALWAYS; n.map=g.mapk; g.get_tree().root.add_child(n); var a:String=Cfg.v.ip; var c:=find_code(a)
+	if k=="join" and c!="":
+		if "://" in a: Cfg.v.sv=a.split("?")[0]
+		n.rel=true; n.code=c
+	if k=="hostw": n.rel=true
+	if n.rel: n.url=wsurl(Cfg.v.sv); if n.url=="": n.close(); note="Hãy nhập địa chỉ máy chủ web trước."; return
+	if web() and not n.rel: n.close(); note="Mã phòng gồm 5 chữ hoặc số. Hãy kiểm tra lại."; return
+	var e:int=n.open(k!="join",a)
+	if e!=OK: n.close(); note="Không mở được phòng: cổng %d đang bận. Có thể game đang mở ở cửa sổ khác."%PORT if k=="host" else ("Không gọi được máy chủ web." if n.rel else "Hãy nhập mã phòng 5 ký tự, đường dẫn, hoặc địa chỉ như 100.101.102.103"); return
+	live=n; Cfg.save(); unlook(); note="" if k!="join" else "Đang vào phòng %s..."%(c if n.rel else a)
 func open(h:bool,ip:String)->int:
 	host=h; multiplayer.server_relay=false
 	multiplayer.peer_connected.connect(_join); multiplayer.peer_disconnected.connect(_left); multiplayer.server_disconnected.connect(_left.bind(1)); multiplayer.connection_failed.connect(func(): ct=minf(ct,1.0))
 	if not h:
-		var a:=parse(ip); if a.is_empty(): return ERR_INVALID_PARAMETER
-		ip_=a[0]; po=a[1]; rt=20.0; return dial()
-	peer=ENetMultiplayerPeer.new(); var bi:=OS.get_environment("NETBIND") if OS.has_environment("NETBIND") else "*"; if bi!="*": peer.set_bind_ip(bi)
-	var e:=peer.create_server(PORT,4); if e!=OK: return e
+		ip_=code; rt=45.0 if rel else 20.0
+		if not rel: var a:=parse(ip); if a.is_empty(): return ERR_INVALID_PARAMETER
+		if not rel: var a:=parse(ip); ip_=a[0]; po=a[1]
+		return dial()
+	if rel: return dial()
+	peer=enet(); if peer==null: return FAILED
+	var bi:=OS.get_environment("NETBIND") if OS.has_environment("NETBIND") else "*"; if bi!="*": peer.set_bind_ip(bi)
+	var e:int=peer.create_server(PORT,4); if e!=OK: return e
 	multiplayer.multiplayer_peer=peer; srv=PacketPeerUDP.new(); if srv.bind(PORT+1,bi)!=OK: srv=null # khong tim thay phong tu dong, van vao bang dia chi duoc
 	return OK
 func dial()->int:
-	if peer: peer.close()
-	peer=ENetMultiplayerPeer.new(); ct=5.0; log_("goi"); var e:=peer.create_client(ip_,po); if e!=OK: return e
+	if peer: multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new(); peer.close()
+	ct=14.0 if rel else 5.0; log_("goi"); var e:int
+	if rel: peer=Relay.new(); e=peer.start(url,host,code,rkey,{ver=VER,name=Cfg.v.name,map=map,pub=Cfg.v.pub})
+	else:
+		peer=enet(); if peer==null: return FAILED
+		e=peer.create_client(ip_,po)
+	if e!=OK: return e
 	multiplayer.multiplayer_peer=peer; return OK
+func fl()->void: if peer and not rel and peer.host: peer.host.flush()
 func client()->bool: return not host
 func bye()->void: # bao cho ben kia biet la roi han, khong phai rot mang
 	if closed or not linked or peer==null or other==0: return
-	rpc_id(other,"gone"); linked=false; if peer.host: peer.host.flush()
+	rpc_id(other,"gone"); linked=false; fl(); if rel and not host: peer.leave()
 func close()->void:
 	if closed: return
 	closed=true; linked=false
@@ -96,13 +153,30 @@ func _notification(k:int)->void: if k==NOTIFICATION_WM_CLOSE_REQUEST: bye()
 func _join(id:int)->void:
 	if closed or (not host and id!=1): return
 	if other!=0: return
-	log_("noi %d"%id); other=id; linked=true; quiet_t=0.0; var q:=peer.get_peer(id); if q: q.set_timeout(64,12000,20000) # VPN hay khung vai giay
-	if host: peer.refuse_new_connections=true; rpc_id(id,"hello",VER); if s==null: _go()
+	log_("noi %d"%id); other=id; linked=true; quiet_t=0.0; var q=null if rel else peer.get_peer(id); if q: q.set_timeout(64,12000,20000) # VPN hay khung vai giay
+	if host: peer.refuse_new_connections=true; 
+	if host:
+		if s==null: rpc_id(id,"hey",VER,Cfg.v.name,map)
+		else: rpc_id(id,"hello",VER,map)
+# ---------- phong cho: hai ben thay ten nhau, chu phong chon ban do roi bam bat dau
+@rpc("authority","call_remote","reliable") func hey(v:int,n:String,m:String)->void:
+	if v!=VER: fail("Hai máy dùng phiên bản game khác nhau. Hãy dùng chung một bản."); return
+	if s!=null: return
+	inlob=true; pname=n.left(20); set_map(m); note=""; rpc_id(1,"iam",Cfg.v.name)
+@rpc("any_peer","call_remote","reliable") func iam(n:String)->void: if host: pname=n.left(20); inlob=true; note=""
+@rpc("authority","call_remote","reliable") func set_map(m:String)->void: if m in Biome.ORDER: map=m
+func pick(m:String)->void:
+	set_map(m); if host and other and s==null: rpc_id(other,"set_map",map)
+	if host and rel: peer.ctl({t="info",map=map,pub=Cfg.v.pub})
+@rpc("any_peer","call_remote","reliable") func again()->void: if host: want=true
+func begin_()->void: # chu phong bat dau hoac dau lai
+	if not host or not linked or other==0: return
+	s=null; w=null; ready_=false; left=false; want=false; rejoin=0; quiet_t=0; wait=0; hist.clear(); first.clear(); rpc_id(other,"hello",VER,map); _go()
 func _left(id:int)->void:
 	if closed or left or id!=other: return
 	log_("rot"); linked=false; other=0
 	if host:
-		ready_=false; wait=WAIT; peer.refuse_new_connections=false; if s and s.over>=0: left=true
+		ready_=false; inlob=false; pname=""; wait=WAIT; peer.refuse_new_connections=false; if s and s.over>=0: left=true
 	elif s==null or not is_instance_valid(s): ct=1.0
 	elif s.over>=0: left=true
 	else: rt=90.0; ct=.5
@@ -111,11 +185,13 @@ func _left(id:int)->void:
 	left=true; linked=false
 	if s and is_instance_valid(s) and s.over<0: s.over=s.me; s.say("Đối phương đã rời trận",null,Color(1,.7,.4))
 func fail(m:String)->void: note=m; var g=get_tree().current_scene; var inm:bool=s!=null; close(); if inm: back=true; g.go({})
-func _go()->void: get_tree().current_scene.go({mode="net"})
-@rpc("authority","call_remote","reliable") func hello(v:int)->void:
+func _go()->void: get_tree().current_scene.go({mode="net",map=map})
+@rpc("authority","call_remote","reliable") func hello(v:int,m:String)->void:
 	if v!=VER: fail("Hai máy dùng phiên bản game khác nhau. Hãy dùng chung một bản."); return
-	buf.clear(); lastq=-1; quiet_t=0.0; _go()
-func ping()->int: var q:=peer.get_peer(other) if peer and linked and other else null; return int(q.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)) if q else -1
+	set_map(m); s=null; w=null; left=false; want=false; ready_=false; buf.clear(); lastq=-1; quiet_t=0.0; _go()
+func ping()->int:
+	if rel: return peer.rtt if peer and linked else -1
+	var q=peer.get_peer(other) if peer and linked and other else null; return int(q.get_statistic(3)) if q else -1
 func status()->String: # dong bao tren man hinh; rong khi moi thu on
 	if left or s==null or s.over>=0: return ""
 	if host: return "" if ready_ else ("Đối phương đang vào trận..." if linked or wait<=0 else "Đối phương mất kết nối. Trận tạm dừng, chờ họ quay lại: %d giây"%ceil(wait))
@@ -145,7 +221,7 @@ func keep(e:Array)->void: # nhung thay doi vinh vien cua ban do
 		"x": if e[1].y<1.8: hist.append(["cr",e[1],e[2]])
 func big(k:String,b:PackedByteArray)->void: # chia nho, may khach rap lai
 	b=b.compress(FileAccess.COMPRESSION_DEFLATE); bytes+=b.size()
-	for i in range(0,b.size(),CH): rpc_id(other,"part",k,b.slice(i,i+CH),i+CH>=b.size()); peer.host.flush()
+	for i in range(0,b.size(),CH): rpc_id(other,"part",k,b.slice(i,i+CH),i+CH>=b.size()); fl()
 @rpc("authority","call_remote","reliable") func part(k:String,b:PackedByteArray,end:bool)->void:
 	if host: return
 	quiet_t=0; got+=b.size(); buf.append_array(b); if not end: return
@@ -186,8 +262,15 @@ func _process(d:float)->void:
 			if host: multiplayer.disconnect_peer(o)
 			else: peer.close()
 			return
+	if rel and peer:
+		if peer.code!="": code=peer.code
+		if peer.key!="": rkey=peer.key
+		if peer.err!="" and not linked and (host or s==null or peer.err in ["khong","ban"]) and peer.err!="mang" and peer.err!="roi":
+			fail({khong="Không có phòng %s. Phòng có thể đã đóng."%code,ban="Hai máy dùng phiên bản game khác nhau. Hãy tải lại trang hoặc cập nhật game.",day="Phòng %s đã đủ người."%code,vang="Chủ phòng đang mất mạng. Thử lại sau vài giây.",dong="Máy chủ đang đầy phòng. Thử lại sau."}.get(peer.err,"Máy chủ từ chối.")); return
+		if host and peer.err=="mang" and code=="": fail("Không gọi được máy chủ web. Kiểm tra địa chỉ máy chủ và mạng."); return
 	if not host and not linked and not left:
 		ct-=d; rt-=d
+		if rt<=0 and rel: fail("Không vào được phòng %s. Kiểm tra mạng rồi thử lại."%code); return
 		if rt<=0: fail("Không kết nối được tới %s.\nKiểm tra: hai máy cùng bật VPN, địa chỉ đúng, chủ phòng đã bấm Tạo phòng\nvà đã cho phép game qua tường lửa Windows."%ip_ if s==null else "Mất kết nối với chủ phòng. Bấm Vào phòng để thử vào lại trận."); return
 		if ct<=0: dial()
 	if w==null or not is_instance_valid(s) or left: return
@@ -212,7 +295,7 @@ func _process(d:float)->void:
 		for i in range(0,maxi(1,L.size()),65): _snap(L.slice(i,i+65),[])
 		for i in range(0,V.size(),42): _snap([],V.slice(i,i+42))
 	if sl<=0: sl=.4; big("in",var_to_bytes(slow()))
-func _snap(L:Array,V:Array)->void: seqn+=1; var b:=snap(L,V); bytes+=b.size(); rpc_id(other,"state",b); peer.host.flush()
+func _snap(L:Array,V:Array)->void: seqn+=1; var b:=snap(L,V); bytes+=b.size(); rpc_id(other,"state",b); fl()
 func snap(L:Array,V:Array)->PackedByteArray:
 	var b:=StreamPeerBuffer.new(); b.put_u32(seqn); b.put_float(s.time); b.put_u16(L.size())
 	for u in L:

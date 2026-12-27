@@ -5,9 +5,16 @@ CÁCH MỞ
 - Windows có thể báo "Windows protected your PC" vì file chưa có chữ ký số.
   Bấm More info > Run anyway nếu bạn tin người gửi.
 - Máy yếu: vào Cài đặt, giảm bóng đổ, hiệu ứng và độ phân giải 3D.
-- Lần đầu nên chơi mục Huấn luyện.
+- Lần đầu nên chơi mục Huấn luyện. Sách hướng dẫn trong game có hình động
+  cho từng thao tác.
 
-CHƠI HAI NGƯỜI QUA MẠNG
+CHƠI VỚI BẠN DÙNG TRÌNH DUYỆT HOẶC ĐIỆN THOẠI
+Cần một người dựng máy chủ web (xem gói VienDongBang-may-chu.zip).
+1. Chơi mạng > ô Máy chủ web > nhập địa chỉ mà bạn bè mở trên trình duyệt.
+2. Bấm TẠO PHÒNG TRÊN MÁY CHỦ WEB rồi gửi mã 5 ký tự, hoặc nhập mã của bạn mình.
+Cách này không cần VPN và không cần mở tường lửa.
+
+CHƠI HAI NGƯỜI QUA MẠNG VPN HOẶC CÙNG WI-FI
 1. Cả hai cài cùng một VPN kiểu LAN và vào chung một mạng:
    - Radmin VPN: một người tạo mạng, người kia vào bằng tên và mật khẩu mạng.
    - Tailscale: hai máy cùng một mạng Tailscale, hoặc chia sẻ máy cho nhau.

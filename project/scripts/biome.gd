@@ -7,13 +7,13 @@ static func d()->Dictionary: return D[cur]
 static func pick(c:Dictionary)->void: # chon vung theo tran sap dung
 	match c.get("mode",""):
 		"mission": cur=ORDER[clampi(int(c.id)/5,0,4)]
-		"skirmish": cur=c.get("map","bang")
+		"skirmish","net": cur=c.get("map","bang")
 		"": cur=ORDER[clampi(Cfg.v.camp/5,0,4)]
 		_: cur="bang"
 	if not D.has(cur): cur="bang"
 	mi=-1; match c.get("mode",""):
 		"mission": mi=int(c.id)
-		"skirmish": mi=Maps.SK.get(cur,-1)
+		"skirmish","net": mi=Maps.SK.get(cur,-1)
 		"": mi=clampi(Cfg.v.camp,0,24) if cur!="bang" else -1
 	P=layout(mi)
 static var mi:=-1; static var P:={} # so do dang dung; rong = thi tran tuyet goc
