@@ -1,10 +1,10 @@
 class_name AI
 # Tuong may: gom quan, ghim mat truoc, danh vong suon, xe di cung bo binh, rut khi yeu, dao hao giu diem
-var g; var s:Sim; var t:int; var lv:=1; var post:="war"; var groups:=[]; var mem:={}; var avoid:={}; var nxt:=0.0; var buyt:=0.0; var btm:=0.0; var side:=1.0; var home:Vector3; var weak_:=false; var dig:=-99.0; var log_:={flank=0,retreat=0,assault=0,fail=0,take=0,build=0,regroup=0,ride=0}; var want:=""; var cm:=""; var stl:=""; var fav:=""; var sig:=70.0; var fist:={}; var bars:=[]; var ct:={}; var had:={}; var swt:=0.0; var sfail:=0; var waves:=0.0; var zone:=Vector3.INF
-func setup(g_,team:int,level:int,posture:="war")->void: g=g_; s=g.sim; t=team; lv=level; post=posture; home=Biome.gate(t)+Biome.fwd(t)*11; side=1.0 if randf()<.5 else -1.0
+var g; var s:Sim; var t:int; var n:=0; var lv:=1; var post:="war"; var groups:=[]; var mem:={}; var avoid:={}; var nxt:=0.0; var buyt:=0.0; var btm:=0.0; var side:=1.0; var home:Vector3; var weak_:=false; var dig:=-99.0; var log_:={flank=0,retreat=0,assault=0,fail=0,take=0,build=0,regroup=0,ride=0}; var want:=""; var cm:=""; var stl:=""; var fav:=""; var sig:=70.0; var fist:={}; var bars:=[]; var ct:={}; var had:={}; var swt:=0.0; var sfail:=0; var waves:=0.0; var zone:=Vector3.INF
+func setup(g_,team:int,level:int,posture:="war")->void: g=g_; s=g.sim; n=team; t=n&1; lv=level; post=posture; home=Biome.gate(n)+Biome.fwd(n)*11; side=1.0 if randf()<.5 else -1.0
 # ---------- chi huy: kieu danh rieng (Tuong.T)
 func lead(k:String)->void:
-	cm=k; stl=k if k!="korvin" else Tuong.CH[randi()%4]; fav="ABC"[randi()%3]; sig=s.time+randf_range(70,100); swt=s.time+randf_range(95,130); s.pts[t]*=randf_range(.9,1.15)
+	cm=k; stl=k if k!="korvin" else Tuong.CH[randi()%4]; fav="ABC"[randi()%3]; sig=s.time+randf_range(70,100); swt=s.time+randf_range(95,130); s.pts[n]*=randf_range(.9,1.15)
 func style()->String: return stl if lv>0 else ""
 func act_(txt:String,p,c:=Color(1,.6,.35))->void: # bao cho nguoi choi biet chieu sap toi, de kip doi pho
 	s.say(txt,p,c); if randf()<.6 and Tuong.T[cm].act.size()>0: g.war.speak(cm,Tuong.T[cm].act.pick_random())
@@ -35,7 +35,7 @@ func _counter()->void: # Tho San: mat diem thi gom quan danh lai
 		if had.get(f.name,-1)==t and f.own!=t and f.own>=0 and ct.is_empty() and style()=="ilma" and (zone==Vector3.INF or f.p.distance_to(zone)<=40): ct={f=f,t=s.time+16}; act_("Địch đang gom quân giành lại điểm %s"%f.name,f.p)
 		if f.own>=0: had[f.name]=f.own
 	if ct.is_empty() or s.time<ct.t: return
-	s.pts[t]+=70; for w in groups: if w.st!="assault" and w.st!="flank": w.f=ct.f; w.st="new"
+	s.pts[n]+=70; for w in groups: if w.st!="assault" and w.st!="flank": w.f=ct.f; w.st="new"
 	ct={}
 func _fist(vs:Array)->void: # Bua Thep: gom xe mot cho roi cung huc
 	if style()!="voss": return
@@ -89,12 +89,12 @@ func think()->void:
 	for u in s.units: if u.team!=t and u.st==Unit.ALIVE and u.seen>0: mem[u.id]=[u.pos,s.time,1.0,u.w]
 	for v in s.vehs: if v.team!=t and not v.dead and v.seen>0 and not v.air: mem[-1-v.id]=[v.pos,s.time,{tank=9.0,apc=5.0,hmg=3.0}.get(v.kind,1.0),-1]
 	for k in mem.keys(): if s.time-mem[k][1]>(14.0 if k>=0 else 30.0): mem.erase(k)
-	var sq:=s.squads.filter(func(q): return q.team==t and not q.alive().is_empty() and q.ride==null); var vs:=s.vehs.filter(func(v): return v.team==t and not v.dead and not v.auto and v.kind in ["tank","apc"] and not v.ai.has("hunt") and not v.ai.has("fist"))
+	var sq:=s.squads.filter(func(q): return q.seat==n and not q.alive().is_empty() and q.ride==null); var vs:=s.vehs.filter(func(v): return v.seat==n and not v.dead and not v.auto and v.kind in ["tank","apc"] and not v.ai.has("hunt") and not v.ai.has("fist"))
 	if cm!="": _adapt(); _ambush(sq); _barrage()
 	_rest(sq,vs)
 	if post=="static": # giu cho, thinh thoang goi them mot doi danh lai
-		if s.pts[t]>170 and s.pop(t)<24:
-			var q=s.buy(t,["rifle","rifle","at","mg"].pick_random())
+		if s.pts[n]>170 and s.pop(n)<24:
+			var q=s.buy(n,["rifle","rifle","at","mg"].pick_random())
 			if q: var L:=s.town.flags.filter(func(f): return f.name!="C"); s.order_move([q],L.pick_random().p,true)
 		return
 	_engineers(sq.filter(func(q): return q.kind=="eng" and not q.ai.has("rest")))
@@ -105,7 +105,7 @@ func _rest(sq:Array,vs:Array)->void:
 	for q in sq:
 		var full:float=Sim.KIND[q.kind][1].size(); var k:float=q.alive().size()/full
 		if q.ai.has("rest"):
-			if k>=.8 or s.time>q.ai.rest+(38 if k>.4 else 60) or s.pts[t]<30 and s.time>q.ai.rest+22: q.ai.erase("rest")
+			if k>=.8 or s.time>q.ai.rest+(38 if k>.4 else 60) or s.pts[n]<30 and s.time>q.ai.rest+22: q.ai.erase("rest")
 		elif lv>0 and post!="static":
 			var sup:=0.0; for u in q.alive(): sup+=u.supp/q.alive().size()
 			var low:bool=q.alive().all(func(u): return u.mags<=1 and u.w!=3)
@@ -128,6 +128,7 @@ func _pick(p:Vector3)->Dictionary:
 		if weak_: sc+=f.p.distance_to(home)*.8
 		if f.own==t: sc+=20 if enemy(f.p,26)>mine(f.p,22) else 75
 		for w in groups: if w.f==f: sc+=34
+		for o in s.ais: if o!=self and o.t==t: for w in o.groups: if w.f==f: sc+=16 # hai may chia nhau muc tieu
 		if avoid.get(f.name,-99.0)>s.time: sc+=55
 		if sc<bs: bs=sc; best=f
 	return best
@@ -211,13 +212,13 @@ func _lift(inf:Array,p:Vector3)->void: # thiet giap ranh cho bo binh di xa
 	if lv<1: return
 	for q in inf:
 		if P(q).distance_to(p)<70: continue
-		for v in s.vehs: if v.team==t and v.kind=="apc" and not v.dead and v.cargo.is_empty() and not v.ai.has("rest") and not v.ai.has("lift") and v.pos.distance_to(P(q))<22 and s.vehs_wait(v,q)==0:
+		for v in s.vehs: if v.seat==n and v.kind=="apc" and not v.dead and v.cargo.is_empty() and not v.ai.has("rest") and not v.ai.has("lift") and v.pos.distance_to(P(q))<22 and s.vehs_wait(v,q)==0:
 			if s.board(q,v):
 				v.ai.lift=p; v.ai.lt=s.time; log_.ride+=1; for w in groups: w.m.erase(v)
 			break
 func _support()->void:
 	for v in s.vehs:
-		if v.team!=t or v.dead: continue
+		if v.seat!=n or v.dead: continue
 		if v.ai.has("lift"):
 			var full:bool=v.cargo.size()>0 and v.cargo.all(func(q): return q.alive().is_empty())
 			if full and v.order=="hold" and v.pos.distance_to(v.ai.lift)>12 and not v.ai.has("go"): v.ai.go=1; s.order_move([v],v.ai.lift)
@@ -237,43 +238,43 @@ func _engineers(en:Array)->void:
 	for q in en:
 		if q.jobs.size()>0 or s.time<q.ai.get("next",0.0): continue
 		q.ai.next=s.time+9; var pl:=[]; var cnt:={}
-		for i in s.works.items: if i.team==t: cnt[i.k]=cnt.get(i.k,0)+1
+		for i in s.works.items: if i.seat==n: cnt[i.k]=cnt.get(i.k,0)+1
 		var fr=null; var bs:=1e9
 		for f in s.town.flags: if f.own==t and enemy(f.p,30)<3: var d:float=f.p.distance_to(P(q)); if d<bs: bs=d; fr=f
-		if cnt.get("depot",0)<1+int(lv>1) and s.pts[t]>190: pl=_try("depot",home+Vector3(-22,0,0),24)
-		elif fr and cnt.get("rally",0)<1 and s.pts[t]>170: pl=_try("rally",fr.p.lerp(home,.35),18)
+		if cnt.get("depot",0)<1+int(lv>1) and s.pts[n]>190: pl=_try("depot",home+Vector3(-22,0,0),24)
+		elif fr and cnt.get("rally",0)<1 and s.pts[n]>170: pl=_try("rally",fr.p.lerp(home,.35),18)
 		elif fr:
 			var d:Vector3=((-home-fr.p)*Vector3(1,0,1)).normalized(); var sd:=Vector3(d.z,0,-d.x); var o:Vector3=fr.p+d*13; var tr:=0
 			for i in s.works.items: tr+=int(i.team==t and i.k=="trench" and i.p.distance_to(fr.p)<24)
-			if tr<4 and s.pts[t]>40:
-				pl=s.works.place(t,"trench",o-sd*7,o+sd*7); if pl.is_empty(): pl=s.works.place(t,"bags",o-sd*5.4-d*3,o+sd*5.4-d*3)
-			elif cnt.get("nest",0)<lv+1 and s.pts[t]>130: pl=_try("nest",fr.p+d*8+sd*randf_range(-8,8),10,d)
-			elif lv>1 and cnt.get("wire",0)<9 and s.pts[t]>90: pl=s.works.place(t,"wire",o+d*7-sd*7,o+d*7+sd*7)
-			elif lv>1 and cnt.get("mine",0)<8 and s.pts[t]>120: pl=s.works.place(t,"mine",fr.p+d*17-sd*4,fr.p+d*17+sd*4)
-			elif cnt.get("medic",0)<1 and s.pts[t]>240: pl=_try("medic",fr.p.lerp(home,.5),18)
-			elif cnt.get("repair",0)<1 and s.pts[t]>280: pl=_try("repair",home+Vector3(18,0,0),24)
-		if pl.size()>0: log_.build+=1; s.build_order([q],t,pl)
+			if tr<4 and s.pts[n]>40:
+				pl=s.works.place(n,"trench",o-sd*7,o+sd*7); if pl.is_empty(): pl=s.works.place(n,"bags",o-sd*5.4-d*3,o+sd*5.4-d*3)
+			elif cnt.get("nest",0)<lv+1 and s.pts[n]>130: pl=_try("nest",fr.p+d*8+sd*randf_range(-8,8),10,d)
+			elif lv>1 and cnt.get("wire",0)<9 and s.pts[n]>90: pl=s.works.place(n,"wire",o+d*7-sd*7,o+d*7+sd*7)
+			elif lv>1 and cnt.get("mine",0)<8 and s.pts[n]>120: pl=s.works.place(n,"mine",fr.p+d*17-sd*4,fr.p+d*17+sd*4)
+			elif cnt.get("medic",0)<1 and s.pts[n]>240: pl=_try("medic",fr.p.lerp(home,.5),18)
+			elif cnt.get("repair",0)<1 and s.pts[n]>280: pl=_try("repair",home+Vector3(18,0,0),24)
+		if pl.size()>0: log_.build+=1; s.build_order([q],n,pl)
 func _try(k:String,p:Vector3,r:float,d:=Vector3.ZERO)->Array:
 	for i in 14:
-		var q:=p+Vector3(randf_range(-r,r),0,randf_range(-r,r))*(i/14.0); var o:=s.works.place(t,k,q,q+d*3); if o.size()>0: return o
+		var q:=p+Vector3(randf_range(-r,r),0,randf_range(-r,r))*(i/14.0); var o:=s.works.place(n,k,q,q+d*3); if o.size()>0: return o
 	return []
 # ---------- mua quan theo tinh hinh
 func _buy(sq:Array,vs:Array)->void:
-	buyt=s.time+[7.0,3.5,2.5,2.0][lv]; if post=="hold" and s.pop(t)>int(s.limit*.6): return
-	if s.pts[t]<200 and sq.any(func(q): return q.ai.has("rest")): return # danh diem bu quan truoc
-	var n:={}
-	for q in sq: n[q.kind]=n.get(q.kind,0)+1
-	for v in s.vehs: if v.team==t and not v.dead and not v.auto: n[v.kind]=n.get(v.kind,0)+1
+	buyt=s.time+[7.0,3.5,2.5,2.0][lv]; if post=="hold" and s.pop(n)>int(s.limit*.6): return
+	if s.pts[n]<200 and sq.any(func(q): return q.ai.has("rest")): return # danh diem bu quan truoc
+	var K:={}
+	for q in sq: K[q.kind]=K.get(q.kind,0)+1
+	for v in s.vehs: if v.seat==n and not v.dead and not v.auto: K[v.kind]=K.get(v.kind,0)+1
 	var arm:=0; var sf:=0
 	for k in mem: if k<0: arm+=int(mem[k][2]>4); sf+=int(mem[k][2]<=4)
 	if want=="":
-		var L:=[["rifle",4.0-n.get("rifle",0)*.7],["mg",2.0-n.get("mg",0)*.8],["at",1.2+arm*1.6-n.get("at",0)*1.1],["apc",1.6-n.get("apc",0)*1.3],["tank",1.9-n.get("tank",0)*1.0]]
-		if lv>0: L.append(["eng",2.6-n.get("eng",0)*2.6]); L.append(["drone",1.3-n.get("drone",0)*1.6])
-		if lv>0: L.append(["fpv",arm*1.3+sf*.4-n.get("fpv",0)*1.5])
-		if lv>1: L.append(["sph",1.6-n.get("sph",0)*1.7])
+		var L:=[["rifle",4.0-K.get("rifle",0)*.7],["mg",2.0-K.get("mg",0)*.8],["at",1.2+arm*1.6-K.get("at",0)*1.1],["apc",1.6-K.get("apc",0)*1.3],["tank",1.9-K.get("tank",0)*1.0]]
+		if lv>0: L.append(["eng",2.6-K.get("eng",0)*2.6]); L.append(["drone",1.3-K.get("drone",0)*1.6])
+		if lv>0: L.append(["fpv",arm*1.3+sf*.4-K.get("fpv",0)*1.5])
+		if lv>1: L.append(["sph",1.6-K.get("sph",0)*1.7])
 		if cm!="": var B:Dictionary=Tuong.T[stl].buy; for q in L: q[1]+=B.get(q[0],0.0)
 		var best:=-1e9
 		for q in L: var x:float=q[1]+randf()*1.6; if x>best: best=x; want=q[0]
-		if (sq.size()+n.get("eng",0))<3 and want in ["tank","sph","drone"]: want="rifle"
-	if s.buy(t,want)!=null: want=""
-	elif s.pop(t)>=s.limit-3: want=""
+		if (sq.size()+K.get("eng",0))<3 and want in ["tank","sph","drone"]: want="rifle"
+	if s.buy(n,want)!=null: want=""
+	elif s.pop(n)>=s.limit-3: want=""

@@ -1,5 +1,5 @@
 class_name Hud extends Control
-const BG:=Color(.055,.065,.075,.80); const BD:=Color(.42,.45,.46,.55); const TX:=Color(.88,.88,.84); const DIM:=Color(.60,.62,.61); const US:=Color(.36,.60,1); const EN:=Color(1,.38,.30); const ACC:=Color(.95,.72,.30)
+const BG:=Color(.055,.065,.075,.80); const BD:=Color(.42,.45,.46,.55); const TX:=Color(.88,.88,.84); const DIM:=Color(.60,.62,.61); const US:=Color(.36,.60,1); const EN:=Color(1,.38,.30); const ALLY:=Color(.30,.86,.72); const EN2:=Color(1,.62,.22); const ACC:=Color(.95,.72,.30)
 var g; var f:Font; var btn:=[]; var bf:FontVariation; var tip:=""; var miniR:=Rect2(); var pans:=[]; var eds:={}; var clip:={}; var bk:=Sach.new(); const LS:=[["rifle","mg","at","eng"],["apc","truck","tank","sph","drone","fpv"],["trench","bags","wire","teeth","mine","nest","bunker"],["rally","depot","medic","repair"]]; var ghosts:=[]; var st:HudStory; var gkey:=""
 func _ready()->void:
 	set_anchors_preset(PRESET_FULL_RECT); f=ThemeDB.fallback_font; bf=FontVariation.new(); bf.base_font=f; bf.variation_embolden=.7; bf.spacing_glyph=1; mouse_filter=MOUSE_FILTER_IGNORE; st=HudStory.new(); st.setup(self); bk.h=self; bk.g=g; bk.st=st
@@ -68,10 +68,10 @@ func _draw()->void:
 	# --- ve va co
 	var tu=g.war.tut if s.over<0 else null
 	if tu==null or not tu.hide("ve"):
-		panel(Rect2(W/2-190,8,380,46)); t(Vector2(W/2-178,28),"TA",US,12,true); t(Vector2(W/2+116,28),"ĐỊCH",EN,12,true,2,62); t(Vector2(W/2-178,47),"%d"%ceil(s.tickets[me]),TX,17,true); t(Vector2(W/2+116,47),"%d"%ceil(s.tickets[1-me]),TX,17,true,2,62)
-		bar(Rect2(W/2-132,38,92,5),s.tickets[me]/250,US); bar(Rect2(W/2+40,38,92,5),s.tickets[1-me]/250,EN)
+		var fw:=24.0*(s.town.flags.size()-3)/2; panel(Rect2(W/2-190-fw,8,380+fw*2,46)); t(Vector2(W/2-178-fw,28),"TA",US,12,true); t(Vector2(W/2+116+fw,28),"ĐỊCH",EN,12,true,2,62); t(Vector2(W/2-178-fw,47),"%d"%ceil(s.tickets[me]),TX,17,true); t(Vector2(W/2+116+fw,47),"%d"%ceil(s.tickets[1-me]),TX,17,true,2,62)
+		bar(Rect2(W/2-132-fw,38,92,5),s.tickets[me]/s.tmax,US); bar(Rect2(W/2+40+fw,38,92,5),s.tickets[1-me]/s.tmax,EN); if g.war.co: _mate(s,W,fw)
 		for i in s.town.flags.size():
-			var fl=s.town.flags[i]; var c:=Color(.7,.7,.7) if fl.own<0 else CT[fl.own] as Color; var p:=Vector2(W/2+(i-1)*24,30); draw_circle(p,9,Color(.05,.05,.06)); draw_arc(p,9,0,TAU,24,c,2,true); if fl.own<0 and absf(fl.prog)>.03: draw_arc(p,9,-PI/2,-PI/2+TAU*absf(fl.prog),24,CT[0] if fl.prog>0 else CT[1],3,true)
+			var fl=s.town.flags[i]; var c:=Color(.7,.7,.7) if fl.own<0 else CT[fl.own] as Color; var p:=Vector2(W/2+(i-(s.town.flags.size()-1)*.5)*24,30); draw_circle(p,9,Color(.05,.05,.06)); draw_arc(p,9,0,TAU,24,c,2,true); if fl.own<0 and absf(fl.prog)>.03: draw_arc(p,9,-PI/2,-PI/2+TAU*absf(fl.prog),24,CT[0] if fl.prog>0 else CT[1],3,true)
 			t(p+Vector2(-9,5),fl.name,c,12,true,1,18)
 	# --- the bai tieu doi
 	var y:=8.0; var n:=0
@@ -90,13 +90,14 @@ func _draw()->void:
 	miniR=Rect2(W-ms-8,8,ms,ms); panel(miniR); var k:=ms/192.0; var O:=miniR.position+Vector2.ONE*ms/2
 	for b in s.town.blds: var rr:Rect2=b.rect(); draw_rect(Rect2(O+rr.position*k,rr.size*k),Color(.52,.52,.50,.9) if not b.collapsed else Color(.28,.22,.19))
 	st.land(miniR,Biome.P,Color(.75,.75,.75,.25))
-	for it in s.works.items: if it.done and (it.team==me or it.k!="mine"): draw_rect(Rect2(O+Vector2(it.p.x,it.p.z)*k-Vector2.ONE*(1.0 if Works.K[it.k].l>0 else 2.6),Vector2.ONE*(2.0 if Works.K[it.k].l>0 else 5.2)),Color(CT[it.team],.75),Works.K[it.k].l>0)
+	for it in s.works.items: if it.done and (it.team==me or it.k!="mine"): draw_rect(Rect2(O+Vector2(it.p.x,it.p.z)*k-Vector2.ONE*(1.0 if Works.K[it.k].l>0 else 2.6),Vector2.ONE*(2.0 if Works.K[it.k].l>0 else 5.2)),Color(hue(it),.75),Works.K[it.k].l>0)
 	for fl in s.town.flags: var c:=Color(.8,.8,.8) if fl.own<0 else CT[fl.own] as Color; draw_circle(O+Vector2(fl.p.x,fl.p.z)*k,5,Color(0,0,0,.6)); t(O+Vector2(fl.p.x,fl.p.z)*k+Vector2(-6,4),fl.name,c,11,true,1,12)
-	for u in s.units: if u.st==Unit.ALIVE and (u.team==me or u.seen>0): draw_rect(Rect2(O+Vector2(u.pos.x,u.pos.z)*k-Vector2.ONE,Vector2(2.4,2.4)),CT[u.team])
-	for v in s.vehs: if not v.dead and (v.team==me or v.seen>0): draw_rect(Rect2(O+Vector2(v.pos.x,v.pos.z)*k-Vector2(2.5,2.5),Vector2(5,5)),CT[v.team])
+	for u in s.units: if u.st==Unit.ALIVE and (u.team==me or u.seen>0): draw_rect(Rect2(O+Vector2(u.pos.x,u.pos.z)*k-Vector2.ONE,Vector2(2.4,2.4)),hue(u.sq))
+	for v in s.vehs: if not v.dead and (v.team==me or v.seen>0): draw_rect(Rect2(O+Vector2(v.pos.x,v.pos.z)*k-Vector2(2.5,2.5),Vector2(5,5)),hue(v))
 	for q in g.war.aims(): var mp:Vector2=O+Vector2(q[0].x,q[0].z)*k; var fz:=fmod(s.time*1.1,1); draw_arc(mp,6+6*fz,0,TAU,22,Color(EN if q[1] else Color(.45,.85,1),1-fz),2,true); draw_arc(mp,5,0,TAU,18,EN if q[1] else Color(.45,.85,1),1.6,true)
 	if g.war.tw: for q in g.war.tw.marks(): var mp:Vector2=O+Vector2(q[0].x,q[0].z)*k; draw_arc(mp,maxf(4,q[1]*k),0,TAU,20,q[2],1.8,true)
-	for z in s.ais: for b in z.bars: draw_arc(O+Vector2(b[0].x,b[0].z)*k,10*k+2*fmod(s.time*2,1),0,TAU,20,Color(1,.25,.15),2,true)
+	for p in s.pings: if s.time-p[1]<7: var mp:Vector2=O+Vector2(p[0].x,p[0].z)*k; for i in 2: draw_arc(mp,4+12*fmod(s.time*1.2+i*.5,1),0,TAU,20,Color(US if p[2]==s.seat else ALLY,1-fmod(s.time*1.2+i*.5,1)),2,true)
+	for b in bars(s): draw_arc(O+Vector2(b[0].x,b[0].z)*k,10*k+2*fmod(s.time*2,1),0,TAU,20,Color(1,.25,.15),2,true)
 	for id in s.marks: # phao dich da lo: vong do nhap nhay
 		var mk=s.marks[id]; var a:=clampf(1.2-(s.time-mk[1])/60.0,.35,1.0); var mp:Vector2=(O+Vector2(mk[0].x,mk[0].z)*k).clamp(miniR.position+Vector2(6,6),miniR.end-Vector2(6,6)); draw_arc(mp,5+3.5*fmod(s.time*1.3,1),0,TAU,20,Color(1,.25,.15,a),2,true); draw_circle(mp,2.6,Color(1,.25,.15,a))
 	var vp:=PackedVector2Array(); for c in [Vector2(0,0),Vector2(W,0),Vector2(W,H),Vector2(0,H),Vector2(0,0)]: var q:Vector3=g.rig.ground_at(c); vp.append((O+Vector2(q.x,q.z)*k).clamp(miniR.position,miniR.end))
@@ -104,10 +105,10 @@ func _draw()->void:
 	# --- bang mua va xay: 4 the
 	if g.touch: g.th.column(W,ms,tu); g.th.buy(W,ms)
 	elif ms>0 and (tu==null or not tu.hide("mua")):
-		var x:=W-ms-8; y=ms+16; var L:Array=LS[g.tab]; panel(Rect2(x,y,ms,54+L.size()*28)); t(Vector2(x+10,y+17),"%d điểm"%int(s.pts[me]),ACC,14,true); t(Vector2(x+104,y+17),"quân %d/%d"%[s.pop(me),s.limit],DIM,12,false,2,88)
+		var x:=W-ms-8; y=ms+16; var L:Array=LS[g.tab]; panel(Rect2(x,y,ms,54+L.size()*28)); t(Vector2(x+10,y+17),"%d điểm"%int(s.pts[s.seat]),ACC,14,true); t(Vector2(x+104,y+17),"quân %d/%d"%[s.pop(s.seat),s.limit],DIM,12,false,2,88)
 		for q in 4: var r:=Rect2(x+6+q*47.5,y+23,46,21); button(r,"tab:%d"%q,g.tab==q); t(r.position+Vector2(0,14),["Quân","Xe","Công sự","Căn cứ"][q],TX if g.tab==q else DIM,10,false,1,46)
 		for i in L.size():
-			var kk:String=L[i]; var B:=Works.K.has(kk); var c:int=Works.K[kk].c if B else s.KIND[kk][2]; var en:bool=s.pts[me]>=c and (B or s.pop(me)<s.limit); var r:=Rect2(x+8,y+48+i*28,184,25); var h:=button(r,("b:" if B else "buy:")+kk,g.mode=="b:"+kk,en); icon(kk,r.position+Vector2(17,12),TX if en else Color(.4,.4,.4)); t(r.position+Vector2(34,17),Works.K[kk].n if B else s.KIND[kk][0],TX if en else Color(.45,.45,.45),12); t(r.position+Vector2(132,17),str(c),ACC if en else Color(.45,.4,.3),12,true,2,46)
+			var kk:String=L[i]; var B:=Works.K.has(kk); var c:int=Works.K[kk].c if B else s.KIND[kk][2]; var en:bool=s.pts[s.seat]>=c and (B or s.pop(s.seat)<s.limit); var r:=Rect2(x+8,y+48+i*28,184,25); var h:=button(r,("b:" if B else "buy:")+kk,g.mode=="b:"+kk,en); icon(kk,r.position+Vector2(17,12),TX if en else Color(.4,.4,.4)); t(r.position+Vector2(34,17),Works.K[kk].n if B else s.KIND[kk][0],TX if en else Color(.45,.45,.45),12); t(r.position+Vector2(132,17),str(c),ACC if en else Color(.45,.4,.3),12,true,2,46)
 			if h: var tx:String=Works.K[kk].d if B else {rifle="6 người, có quân y và lính cứu thương",mg="2 súng máy, áp chế mạnh",at="2 RPG, diệt xe",eng="Đào hào và xây nhanh gấp đôi",apc="Pháo tự động, chở 8 người",truck="Cấp đạn, sửa xe, chở 10 người",tank="Phá nhà và diệt xe",sph="Bắn cầu vồng, cần người quan sát",drone="Bay cao, soi địch cho pháo",fpv="Lao vào mục tiêu rồi nổ"}[kk]; var tw:=f.get_string_size(tx,0,-1,13).x+16; draw_rect(Rect2(x-tw-6,r.position.y+2,tw,20),BG); t(Vector2(x-tw+2,r.position.y+16),tx,TX,13)
 	_goals(s,W); _twist(W,H)
 	# --- nhat ky
@@ -130,7 +131,7 @@ func _draw()->void:
 	elif g.mode!="" and not g.mode.begins_with("tw:"): t(g.mouse+Vector2(16,-6),"Chọn mục tiêu bắn" if g.mode=="fire" else "Chọn nơi tiến công",ACC,12,true)
 	elif g.hover_b and g.sel.size()>0: t(g.mouse+Vector2(16,-6),"Vào nhà · tầng %d/%d  (%s/%s đổi tầng)"%[g.floor_+1,g.hover_b.fl,Cfg.key("up"),Cfg.key("down")],TX,12,true)
 	if g.war.net:
-		var ns:String=g.war.net.status(); if ns!="": panel(Rect2(W/2-270,64,540,30)); t(Vector2(W/2-270,84),ns,ACC,14,true,1,540)
+		var ns:String=g.war.net.status(); if ns!="": var ny:=88.0 if g.war.co else 64.0; panel(Rect2(W/2-270,ny,540,30)); t(Vector2(W/2-270,ny+20),ns,ACC,14,true,1,540)
 		var pg:int=g.war.net.ping(); if pg>=0: t(Vector2(W-150,H-26),"ping %d ms"%pg,Color(.1,.1,.12,.8) if pg<150 else Color(.8,.1,.05),11,false,2,142)
 	if Cfg.v.fps: t(Vector2(W-150,H-10),"%d FPS · %.1fx"%[Engine.get_frames_per_second(),Engine.time_scale],Color(.1,.1,.12,.8),11,false,2,142)
 	if tu and g.state=="play": st.tutor(W,H,tu)
@@ -145,6 +146,13 @@ func _draw()->void:
 		if nt==null: A.push_front(["again","Đánh lại"])
 		elif nt.linked and not nt.left: A.push_front(["net:re",("Đấu lại" if nt.host else ("Đã rủ đấu lại" if nt.want else "Rủ đấu lại"))]); if nt.want and nt.host: t(Vector2(0,H/2+82),"%s muốn đấu lại"%nt.pname,ACC,15,true,1,W)
 		var x2:=W/2-A.size()*85; for q in A: button(Rect2(x2,H/2+24,160,36),q[0]); t(Vector2(x2,H/2+47),q[1],TX,14,true,1,160); x2+=170
+func hue(q)->Color: # mau theo ghe: minh, dong doi, hai chi huy dich
+	var s:Sim=g.sim; return US if q.seat==s.seat else (ALLY if q.team==s.me else (EN2 if q.seat==3 else EN))
+func _mate(s:Sim,W:float,fw:float)->void: # dai dong doi: ten, so doi, diem, nut gui diem
+	var o:=s.seat^2; var n:=0; for q in s.squads: n+=int(q.seat==o and not q.living().is_empty())
+	for v in s.vehs: n+=int(v.seat==o and not v.dead and not v.auto and v.kind!="hmg")
+	var r:=Rect2(W/2-190-fw,57,380+fw*2,26); panel(r); draw_circle(r.position+Vector2(13,13),5,ALLY); t(r.position+Vector2(25,18),g.war.mate().left(16),ALLY,13,true); t(r.position+Vector2(r.size.x-268,18),"%d đơn vị · %d điểm"%[n,int(s.pts[o])],TX,12,false,2,150)
+	var b:=Rect2(r.end.x-110,r.position.y+3,106,20); button(b,"gift",false,s.pts[s.seat]>=50); t(b.position+Vector2(0,14),"Gửi 50 điểm",TX if s.pts[s.seat]>=50 else DIM,11,true,1,106)
 func _twist(W:float,H:float)->void: # nut rieng cua nhiem vu, nam tren thanh lenh
 	var w=g.war.tw; if w==null or g.state!="play" or g.sim.over>=0: return
 	var L:Array=w.btns(); if L.is_empty(): return
@@ -164,6 +172,10 @@ func _goals(s:Sim,W:float)->void: # muc tieu nhiem vu, buoc huan luyen
 		for i in L.size(): var c:=ACC if w.done[i] else TX; draw_rect(Rect2(W/2-tw/2+12,y+11+i*19,9,9),c,w.done[i],1.4 if not w.done[i] else -1.0); t(Vector2(W/2-tw/2+30,y+20+i*19),L[i],c,12)
 		if st!="": t(Vector2(W/2-tw/2,y+20+L.size()*19),st,ACC,13,true,1,tw)
 		if nt!="": t(Vector2(W/2-tw/2,y+20+L.size()*19+(20 if st!="" else 0)),nt,Color(.55,.85,1),12,true,1,tw)
+func bars(s:Sim)->Array: # vong phao sap roi, ca hai may deu thay
+	if s.puppet: return s.nbars
+	var o:=[]; for a in s.ais: o.append_array(a.bars)
+	return o
 func _world(s:Sim)->void:
 	var me:int=s.me; _place(s)
 	for q in g.sel:
@@ -185,14 +197,15 @@ func _world(s:Sim)->void:
 			draw_colored_polygon(PackedVector2Array([e+dv*13,e-dv*7+n*9,e-dv*7-n*9]),c); t(e-dv*22+Vector2(-50,5),"pháo địch",c,11,true,1,100)
 	if g.war.tw: for q in g.war.tw.marks():
 		ring(q[0],q[1],q[2],2.2); if q[3]!="": t(scr(q[0]+Vector3(0,3.4,0))+Vector2(-70,0),q[3],q[2],12,true,1,140)
-	for z in s.ais: for b in z.bars: ring(b[0],10,Color(1,.25,.16),2.6); t(scr(b[0]+Vector3(0,3,0))+Vector2(-70,0),"đạn pháo sau %d"%ceil(b[1]-s.time) if b[1]>s.time else "đang pháo",Color(1,.4,.3),13,true,1,140)
+	for p in s.pings: if s.time-p[1]<7: var pc:=US if p[2]==s.seat else ALLY; ring(p[0],1.2+3*fmod(s.time*1.2,1),Color(pc,1-fmod(s.time*1.2,1)),3); var pp:=scr(p[0]+Vector3(0,4.5+.5*sin(s.time*6),0)); draw_colored_polygon(PackedVector2Array([pp,pp+Vector2(-11,-18),pp+Vector2(11,-18)]),pc)
+	for b in bars(s): ring(b[0],10,Color(1,.25,.16),2.6); t(scr(b[0]+Vector3(0,3,0))+Vector2(-70,0),"đạn pháo sau %d"%ceil(b[1]-s.time) if b[1]>s.time else "đang pháo",Color(1,.4,.3),13,true,1,140)
 	for u in s.units:
 		if u.st==Unit.DOWN and (u.team==me or u.seen>0):
 			var p:=scr(u.pos+Vector3(0,1.2,0)); draw_circle(p,7,Color(0,0,0,.65)); draw_arc(p,7,-PI/2,-PI/2+TAU*clampf(u.bleed/60,0,1),20,Color(1,.6,.15),2,true); draw_line(p-Vector2(3,0),p+Vector2(3,0),Color(1,.3,.25),2); draw_line(p-Vector2(0,3),p+Vector2(0,3),Color(1,.3,.25),2)
 	for q in s.squads+s.vehs:
 		if q is Squad and q.alive().is_empty() or q is Vehicle and (q.dead or (q.team!=me and q.seen<=0) or (q.kind=="hmg" and q.crewed and q.hp>=q.mhp)): continue
 		if q is Squad and q.team!=me and not q.m.any(func(u): return u.st==Unit.ALIVE and u.seen>0): continue
-		var c:=US if q.team==me else EN; var p:=scr((q.center() if q is Squad else q.pos)+Vector3(0,4.2 if q is Squad else (5.0 if not q.air and q.kind!="hmg" else 2.0),0)); var on:bool=g.sel.has(q); draw_rect(Rect2(p-Vector2(14,9),Vector2(28,18)),Color(.05,.06,.07,.82)); draw_rect(Rect2(p-Vector2(14,9),Vector2(28,18)),Color.WHITE if on else c,false,2 if on else 1); icon(q.kind,p,c,.9); if q.sk>0: st.chev(p+Vector2(0,-13),q.sk,Color(1,.84,.42),.9)
+		var c:=hue(q); var p:=scr((q.center() if q is Squad else q.pos)+Vector3(0,4.2 if q is Squad else (5.0 if not q.air and q.kind!="hmg" else 2.0),0)); var on:bool=g.sel.has(q); draw_rect(Rect2(p-Vector2(14,9),Vector2(28,18)),Color(.05,.06,.07,.82)); draw_rect(Rect2(p-Vector2(14,9),Vector2(28,18)),Color.WHITE if on else c,false,2 if on else 1); icon(q.kind,p,c,.9); if q.sk>0: st.chev(p+Vector2(0,-13),q.sk,Color(1,.84,.42),.9)
 		if q is Squad and q.team==me and q.alive().size()*2<=q.alive().filter(func(u): return u.mags<=1 and u.w!=3 or u.w==3 and u.rock<=0).size()*2+0 and q.kind!="eng": t(p+Vector2(-40,-13),"hết đạn",Color(1,.6,.3),10,true,1,80)
 		if q is Vehicle and q.kind=="hmg" and q.team==me and not q.crewed: t(p+Vector2(-60,-13),"cần lính giữ",Color(1,.7,.35),10,true,1,120)
 		if q is Vehicle and q.cargo.size()>0 and q.team==me: t(p+Vector2(-40,-13),"%d người"%q.aboard(),Color(.6,.8,1),10,true,1,80)
@@ -208,7 +221,7 @@ func _place(s:Sim)->void: # xem truoc cho dat, thanh tien do xay
 		ghosts.clear()
 		if want!="":
 			var k:String=g.mode.substr(2); var c:=0.0
-			for q in L: c+=Works.K[k].c; var ok:bool=s.works.ok(s.me,k,q[0],q[1]) and c<=s.pts[s.me]; var n:=MeshInstance3D.new(); n.mesh=s.works.preview(k); n.material_override=s.works.ghost if ok else s.works.bad; n.position=q[0]; n.rotation.y=q[1]; n.cast_shadow=0; s.works.add_child(n); ghosts.append(n)
+			for q in L: c+=Works.K[k].c; var ok:bool=s.works.ok(s.me,k,q[0],q[1]) and c<=s.pts[s.seat]; var n:=MeshInstance3D.new(); n.mesh=s.works.preview(k); n.material_override=s.works.ghost if ok else s.works.bad; n.position=q[0]; n.rotation.y=q[1]; n.cast_shadow=0; s.works.add_child(n); ghosts.append(n)
 	if L.size()>0: t(g.mouse+Vector2(16,12),"%d điểm"%(L.size()*Works.K[g.mode.substr(2)].c),TX,11)
 	for i in s.works.items:
 		if i.team!=s.me and not i.done: continue
@@ -270,7 +283,7 @@ func _menu(W:float,H:float)->void:
 func m(p:Vector2,s:String,c:=TX,z:=12,b:=false,al:=0,w:=-1.0)->void: st.t(p,s,z+3,c,b,al,w)
 func _main(W:float,H:float)->void: # menu chinh, cung kieu voi cot truyen
 	var c:=st.cur(); var C:Dictionary=Story.CH[c/5]; st.quad(Rect2(0,0,W*.72,H),Color(.02,.03,.04,.95),Color(.02,.03,.04,0),Color(.02,.03,.04,0),Color(.02,.03,.04,.95)); st.fall(Biome.cur,Rect2(0,0,W,H),40,.6)
-	st.t(Vector2(72,74),st.ls("TIỂU ĐOÀN SÓI"),16,C.ac); st.t(Vector2(68,164),"VIỄN ĐÔNG BĂNG",76); draw_rect(Rect2(72,180,90,4),C.ac)
+	st.t(Vector2(72,74),st.ls("TIỂU ĐOÀN SÓI"),16,C.ac); st.t(Vector2(68,164),"SALIENT",76); draw_rect(Rect2(72,180,90,4),C.ac)
 	st.btn(Rect2(72,214,400,72),"pg:camp","",C.ac,20,true,true); st.t(Vector2(96,247),"CỐT TRUYỆN",26,Color(.05,.05,.06)); st.t(Vector2(96,270),"Chương %s · %s · %d/%d phần"%[C.r,C.n,Cfg.v.camp,Story.M.size()],14,Color(.08,.08,.09,.85),false)
 	var y:=304.0; var L:=[["go:tut","Huấn luyện"+("" if Cfg.v.tut else "  (nên chơi trước)")],["pg:skir","Đánh nhanh"],["pg:net","Chơi mạng"],["pg:load","Tải trận"],["pg:set","Cài đặt"],["pg:help","Sách hướng dẫn"],["quit","Thoát"]]
 	if Net.web(): L.pop_back()

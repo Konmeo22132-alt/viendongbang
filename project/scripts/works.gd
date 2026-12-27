@@ -47,11 +47,11 @@ func ok(team:int,k:String,p:Vector3,yaw:float)->bool:
 func place(team:int,k:String,a:Vector3,b:Vector3)->Array:
 	var o:=[]
 	for q in pieces(k,a,b):
-		if sim.pts[team]<K[k].c or not ok(team,k,q[0],q[1]): continue
+		if sim.pts[team]<K[k].c or not ok(team&1,k,q[0],q[1]): continue # team o day la ghe
 		sim.pts[team]-=K[k].c; o.append(add(team,k,q[0],q[1]))
 	return o
-func add(team:int,k:String,p:Vector3,yaw:float,done:=false,id:=-1)->Dictionary:
-	var i:={wk=true,k=k,p=p,yaw=yaw,team=team,prog=0.0,hp=K[k].hp,mhp=K[k].hp,done=false,node=null,body=RID(),id=id if id>0 else nid,v=null,t=8.0,gone=false}; nid=maxi(nid,i.id)+1; items.append(i)
+func add(seat:int,k:String,p:Vector3,yaw:float,done:=false,id:=-1)->Dictionary:
+	var team:=seat&1; var i:={wk=true,k=k,p=p,yaw=yaw,team=team,seat=seat,prog=0.0,hp=K[k].hp,mhp=K[k].hp,done=false,node=null,body=RID(),id=id if id>0 else nid,v=null,t=8.0,gone=false}; nid=maxi(nid,i.id)+1; items.append(i)
 	if done: i.prog=1.0; finish(i)
 	else: var n:=MeshInstance3D.new(); n.mesh=preview(k); n.material_override=ghost; n.cast_shadow=0; n.position=p; n.rotation.y=yaw; add_child(n); i.node=n; n.visible=team==sim.me
 	return i
@@ -85,9 +85,9 @@ func finish(i:Dictionary)->void:
 			m=MB.msh(i.k); if i.k=="bunker": i.body=town.solid(i.p+Vector3(0,1,0),Vector3(4.6,2,4.2),i.yaw,i); town.block(i.p,4.4,4.0,i.yaw,3.0)
 			else:
 				for a in range(-150,151,20): town.set_h(i.p+b*Vector3(sin(deg_to_rad(a)),0,cos(deg_to_rad(a)))*2.05,.9)
-			if not sim.puppet: i.v=sim.spawn(i.team,"hmg",i.p+Vector3(0,.55 if i.k=="bunker" else 0.0,0)); i.v.yaw=i.yaw; i.v.tyaw=i.yaw; i.v.nest=i; i.v.mhp=950.0 if i.k=="bunker" else 240.0; i.v.hp=i.v.mhp
+			if not sim.puppet: i.v=sim.spawn(i.seat,"hmg",i.p+Vector3(0,.55 if i.k=="bunker" else 0.0,0)); i.v.yaw=i.yaw; i.v.tyaw=i.yaw; i.v.nest=i; i.v.mhp=950.0 if i.k=="bunker" else 240.0; i.v.hp=i.v.mhp
 		_: m=MB.msh(i.k); i.body=town.solid(i.p+Vector3(0,1.4,0),Vector3(s.x-.8,2.8,s.y-1.0) if i.k!="repair" else Vector3(.3,.3,.3),i.yaw,i); if i.k!="repair": town.block(i.p,s.x-1.0,s.y-1.2,i.yaw,3.0)
-	n.mesh=m; if K[i.k].l<=0: n.material_override=MB.variant({team_col=Sim.COL[i.team],snow_amt=.55}); if sim.time>.5: sim.say("%s đã xong"%K[i.k].n,i.p,Color(.7,.9,.7),i.team)
+	n.mesh=m; if K[i.k].l<=0: n.material_override=MB.variant({team_col=Sim.CS[i.seat],snow_amt=.55}); if sim.time>.5: sim.say("%s đã xong"%K[i.k].n,i.p,Color(.7,.9,.7),10+i.seat)
 	add_child(n); town.nav_dirty=true
 func clear(p:Vector3,r:float)->void:
 	for q in town.props: if q.hp>0 and q.k!="car" and q.p.distance_to(p)<r+1.0: q.hp=0; q.n.queue_free(); PhysicsServer3D.free_rid(q.b); town.bodies.erase(q.b); town.block(q.p,2.7 if q.k=="fence" else 2.4,0.0 if q.k=="fence" else 2.0,q.yaw,0.0)
@@ -137,10 +137,10 @@ func tick(d:float)->void:
 		if hq or i.k=="repair": sim.repair(i.p,i.team,17.0 if hq else 12.0,d*(9 if hq else 20))
 		if hq or i.k=="rally": sim.replenish(i.p,i.team,d)
 		if hq or i.k=="depot": i.t-=d; if i.t<=0: i.t=38.0; sim.convoy(i)
-func spawn_at(team:int)->Vector3: # bo binh toi ham tien phuong gan diem nong nhat
+func spawn_at(seat:int)->Vector3: # bo binh toi ham tien phuong gan diem nong nhat
 	var b=null; var bs:=1e9
-	for i in items: if i.k=="rally" and i.done and i.team==team:
-		var hot:=false; for u in sim.units: if u.team!=team and u.st==Unit.ALIVE and u.pos.distance_squared_to(i.p)<400: hot=true; break
+	for i in items: if i.k=="rally" and i.done and i.seat==seat:
+		var hot:=false; for u in sim.units: if u.team!=seat&1 and u.st==Unit.ALIVE and u.pos.distance_squared_to(i.p)<400: hot=true; break
 		if not hot and i.p.length()<bs: bs=i.p.length(); b=i
 	return b.p+Vector3(0,0,4.5).rotated(Vector3.UP,b.yaw) if b else Vector3.INF
 func _process(_d:float)->void:

@@ -1,4 +1,4 @@
-# dong_goi_web.sh: tao ban web trong server/web va goi dist/VienDongBang-may-chu.zip de dua len VPS
+# dong_goi_web.sh: tao ban web trong server/web va goi dist/Salient-may-chu.zip de dua len VPS
 # Can tools/godot/web_nothreads_release.zip (lay tu bo export templates chinh thuc cua Godot 4.8)
 D="$(cd "$(dirname "$0")/.." && pwd)"; W="$(cygpath -m "$D")"; G="$D/tools/godot/Godot_v4.8-stable_win64"; Z="$D/tools/godot/web_nothreads_release.zip"; O="$D/server/web"
 [ -f "$Z" ] || { echo "Thieu $Z"; exit 1; }
@@ -23,7 +23,7 @@ const z=require("zlib"),fs=require("fs"),f=process.argv[1],b=fs.readFileSync(f);
 [ -n "$NHANH" ] && { echo 'ban nhanh, khong tao goi may chu'; exit 0; }
 python -I - "$W" <<'P'
 import sys,zipfile,os
-w=sys.argv[1]; z=zipfile.ZipFile(w+'/dist/VienDongBang-may-chu.zip','w',zipfile.ZIP_STORED)
-for f in ['may_chu.js','thu.js','cai_dat.sh','HUONG-DAN-VPS.md']+['web/'+x for x in sorted(os.listdir(w+'/server/web'))]: z.write(w+'/server/'+f,'viendongbang/'+f)
-z.close(); print('goi may chu %.1f MB'%(os.path.getsize(w+'/dist/VienDongBang-may-chu.zip')/1e6))
+w=sys.argv[1]; z=zipfile.ZipFile(w+'/dist/Salient-may-chu.zip','w',zipfile.ZIP_STORED)
+for f in ['may_chu.js','thu.js','cai_dat.sh','HUONG-DAN-VPS.md']+['web/'+x for x in sorted(os.listdir(w+'/server/web'))]: z.write(w+'/server/'+f,'salient/'+f)
+z.close(); print('goi may chu %.1f MB'%(os.path.getsize(w+'/dist/Salient-may-chu.zip')/1e6))
 P

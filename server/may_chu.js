@@ -1,5 +1,5 @@
 'use strict';
-// May chu cho Vien Dong Bang: phat ban web va chuyen tiep tran dau qua WebSocket, chung MOT cong TCP.
+// May chu cho Salient: phat ban web va chuyen tiep tran dau qua WebSocket, chung MOT cong TCP.
 // Khong can cai them gi ngoai Node.js 18 tro len. Chay: node may_chu.js   (doi cong: CONG=20123 node may_chu.js)
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PORT = +(process.env.CONG || process.env.PORT || 8080), HOST = process.env.DIA_CHI || '0.0.0.0', WEB = path.join(__dirname, 'web');

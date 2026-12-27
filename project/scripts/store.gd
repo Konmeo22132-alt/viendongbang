@@ -50,7 +50,7 @@ static func unpack(g,o:Dictionary)->void:
 		if a.home>=0: v.home=s.works.by_id(a.home)
 		if a.dead: v.dead=true; var m:=MB.variant({burn=1.0,snow_amt=0.0}); v.hull.material_override=m; v.tur.material_override=m; v.hull.position=v.pos; v.hull.rotation.y=v.yaw; v.snd.stop(); T.block(v.pos,2.4,5.4,v.yaw,1.4)
 	for a in o.q:
-		var q:=Squad.new(); q.id=a.id; q.team=a.team; q.kind=a.kind; q.name=a.name; q.dest=a.dest; q.order=a.order; q.hold_fire=a.hf; q.face=a.face; s.squads.append(q); qm[a.id]=q; for i in a.jobs: var w=s.works.by_id(i); if w: q.jobs.append(w)
+		var q:=Squad.new(); q.id=a.id; q.team=a.team; q.seat=a.team; q.kind=a.kind; q.name=a.name; q.dest=a.dest; q.order=a.order; q.hold_fire=a.hf; q.face=a.face; s.squads.append(q); qm[a.id]=q; for i in a.jobs: var w=s.works.by_id(i); if w: q.jobs.append(w)
 		if a.guard!="": q.ai.guard=a.guard
 		if a.has("vt"): q.rid=a.vt[0]; q.xp=a.vt[1]; q.x0=a.vt[2]; q.kl=a.vt[3]; q.sk=a.vt[4]
 	for a in o.u:
@@ -68,7 +68,7 @@ static func raze(T:Town,p:Dictionary)->void:
 	if p.k=="car": p.n.material_override=MB.variant({burn=1.0}); return
 	p.n.queue_free(); PhysicsServer3D.free_rid(p.b); T.bodies.erase(p.b); T.block(p.p,2.7 if p.k=="fence" else 2.4,0.0 if p.k=="fence" else 2.0,p.yaw,0.0)
 static func save(g,slot:String)->bool:
-	if g.war.net or g.state=="menu" or g.sim.over>=0: return false
+	if g.war.net or g.sim.pts.size()>2 or g.state=="menu" or g.sim.over>=0: return false
 	var f:=FileAccess.open(path(slot),FileAccess.WRITE); if f==null: return false
 	f.store_var({title=g.war.title(),when=Time.get_datetime_string_from_system(false,true).substr(0,16)}); f.store_var({v=2,cf=g.war.cf,war=g.war.pack(),st=pack(g)}); f.close(); return true
 static func read(slot:String):

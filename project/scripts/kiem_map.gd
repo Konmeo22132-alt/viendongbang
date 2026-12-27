@@ -3,13 +3,14 @@ extends Node3D
 func _ready()->void:
 	MB.setup(); SoldierMesh.load_all()
 	for i in str_to_var("["+OS.get_environment("IDS")+"]"):
-		Biome.cur=Biome.ORDER[i/5]; Biome.mi=i; Biome.P=Maps.L[i]; var D:Dictionary=Biome.P; var root:=Node3D.new(); add_child(root)
+		Biome.cur=Biome.rg(i); Biome.mi=i; Biome.P=Maps.L[i]; var D:Dictionary=Biome.P; var root:=Node3D.new(); add_child(root)
 		var g:=Ground.new(); root.add_child(g); var t:=Town.new(); t.ground=g; root.add_child(t); var t0:=Time.get_ticks_msec(); t.build(); var ms:=Time.get_ticks_msec()-t0; var bad:=[]
 		for w in D.get("wall",[]): t.block(Vector3((w[0]+w[2])*.5,0,(w[1]+w[3])*.5),absf(w[2]-w[0])+.5,absf(w[3]-w[1])+.5,0,3.0)
 		for w in D.get("works",[]): t.block(Vector3(w[1],0,w[2]),6,5,0,3.0)
-		for k in 2: t.block(Biome.base(k),8.6,8.6,0,3.0)
+		for k in Biome.seats(): t.block(Biome.base(k),8.6,8.6,0,3.0)
 		t.vnav(); var A:=Biome.gate(0); var Z:=Biome.gate(1); var pts:=[["g1",Z]]
 		for q in D.f: pts.append(["co",Vector3(q[0],0,q[1])])
+		for o in D.get("qs",[]): for q in o: pts.append(["ghe "+q[0],Vector3(q[1],0,q[2])])
 		for q in D.me: pts.append(["ta "+q[0],Vector3(q[1],0,q[2])])
 		for q in D.en: pts.append(["dich "+q[0],Vector3(q[1],0,q[2])])
 		for q in D.get("works",[]): pts.append(["ct "+q[0],Vector3(q[1],0,q[2])])
@@ -36,6 +37,7 @@ func _ready()->void:
 		for q in D.en: dot.call(q[1],q[2],Color(1,.2,.15),5)
 		for q in D.get("works",[]): dot.call(q[1],q[2],Color(1,.5,.1),9)
 		for q in D.f: dot.call(q[0],q[1],Color(1,1,.2),7)
+		for o in D.get("qs",[]).size(): for q in D.qs[o]: dot.call(q[1],q[2],[Color(.2,.5,1),Color(1,.2,.15),Color(.1,.8,.6),Color(1,.5,.1)][o],5)
 		dot.call(A.x,A.z,Color(.4,.7,1),9); dot.call(Biome.base(0).x,Biome.base(0).z,Color(.1,.3,1),13); dot.call(Z.x,Z.z,Color(1,.5,.5),9); dot.call(Biome.base(1).x,Biome.base(1).z,Color(.8,0,0),13)
-		im.save_png(OS.get_environment("SHOTD")+"/map%02d.png"%i); print("%d %s nha %d cay %d vat %d da %d | %d ms | %s"%[i,Story.M[i].n,t.blds.size(),t.trees.size(),t.props.size(),t.get_children().filter(func(n): return n is MeshInstance3D and n.material_override==t.rmat).size(),ms," ; ".join(bad) if bad.size() else "ON"]); root.queue_free(); await get_tree().process_frame
+		im.save_png(OS.get_environment("SHOTD")+"/map%02d.png"%i); print("%d %s nha %d cay %d vat %d da %d | %d ms | %s"%[i,Story.M[i].n if i<25 else "Bon cua o",t.blds.size(),t.trees.size(),t.props.size(),t.get_children().filter(func(n): return n is MeshInstance3D and n.material_override==t.rmat).size(),ms," ; ".join(bad) if bad.size() else "ON"]); root.queue_free(); await get_tree().process_frame
 	get_tree().quit()

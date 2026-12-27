@@ -63,7 +63,7 @@ func _build()->void:
 			pm.box(q+Vector3(0,3.6,0),Vector3(.2,7.2,.2),Color(.33,.24,.17,0),1); pm.box(q+Vector3(0,6.7,0),(Vector3(.12,.12,1.7) if is_equal_approx(q.z,zp) else Vector3(1.7,.12,.12)),Color(.33,.24,.17,1),1); set_h(q,3.0); solid(q+Vector3(0,2,0),Vector3(.25,4,.25),0,null)
 	var fs:Array=B.flags if not std else Biome.TUYET.flags
 	for f in fs:
-		flags.append({p=f,own=-1,prog=0.0,name="ABC"[flags.size()],node=null}); pm.box(f+Vector3(0,3.5,0),Vector3(.1,7,.1),Color(.75,.75,.75,0),7); pm.box(f+Vector3(0,.15,0),Vector3(1,.3,1),Color(.6,.6,.6,1),7); var fm:=MeshInstance3D.new(); var fb:=MB.new(); fb.box(Vector3(1.05,0,0),Vector3(2,1.25,.05),Color(1,0,1,0),7); fm.mesh=fb.mesh(); fm.material_override=MB.variant({team_col=Color(.75,.75,.75),snow_amt=0.0}); fm.position=f+Vector3(0,6.2,0); add_child(fm); flags[-1].node=fm; block(f,.5,.5,0,3.0)
+		flags.append({p=f,own=-1,prog=0.0,name="ABCDE"[flags.size()],node=null}); pm.box(f+Vector3(0,3.5,0),Vector3(.1,7,.1),Color(.75,.75,.75,0),7); pm.box(f+Vector3(0,.15,0),Vector3(1,.3,1),Color(.6,.6,.6,1),7); var fm:=MeshInstance3D.new(); var fb:=MB.new(); fb.box(Vector3(1.05,0,0),Vector3(2,1.25,.05),Color(1,0,1,0),7); fm.mesh=fb.mesh(); fm.material_override=MB.variant({team_col=Color(.75,.75,.75),snow_amt=0.0}); fm.position=f+Vector3(0,6.2,0); add_child(fm); flags[-1].node=fm; block(f,.5,.5,0,3.0)
 	var bs:Array=B.bags if not std else [[8,-10,0],[17,-9,PI/2],[10,-19,0],[53,20,PI/2],[62,19.5,0],[55,28.5,0],[-77,8.5,0],[-67,7.5,PI/2],[-76,2,0]]
 	for g in bs: bags(Vector3(g[0],0,g[1]),g[2],pm)
 	var pi_:=MeshInstance3D.new(); pi_.mesh=pm.mesh(); add_child(pi_)
@@ -202,7 +202,7 @@ func room(r:Rect2,g:float)->bool:
 	var k:=r.grow(g); if k.position.x<-94 or k.position.y<-94 or k.end.x>94 or k.end.y>94: return false
 	for b in blds: if b.rect().grow(3.0).intersects(k): return false
 	for f in Biome.P.f: if k.grow(5).has_point(Vector2(f[0],f[1])): return false
-	for t in 2:
+	for t in Biome.seats():
 		if k.grow(9).has_point(Vector2(Biome.base(t).x,Biome.base(t).z)) or k.grow(7).has_point(Vector2(Biome.gate(t).x,Biome.gate(t).z)): return false
 	for w in Biome.P.get("works",[]): if k.grow(4).has_point(Vector2(w[1],w[2])): return false
 	for q in Biome.P.get("wall",[]): if k.grow(1.5).intersects(Rect2(Vector2(q[0],q[1]),Vector2(q[2]-q[0],q[3]-q[1])).abs().grow(.6)): return false
@@ -251,7 +251,7 @@ func _map()->void:
 		var c:=[Color(.56,.24,.18),Color(.22,.34,.44),Color(.52,.46,.30),Color(.30,.38,.28)][rng.randi()%4] as Color; var ya:=PI/2*(rng.randi()%2); var two:=rng.randf()<.35; for k in 1+int(two): pm.box(e+Vector3(0,1.3+k*2.62,0),Vector3(6.1,2.6,2.45),c.darkened(rng.randf()*.25)*Color(1,1,1,0)+Color(0,0,0,.6),2,63,Basis(Vector3.UP,ya+(.12 if k else 0.0)))
 		solid(e+Vector3(0,2.6 if two else 1.3,0),Vector3(6.1,5.2 if two else 2.6,2.45),ya,null); block(e,5.8,2.2,ya,3.0)
 	for f in D.f:
-		var p:=Vector3(f[0],0,f[1]); flags.append({p=p,own=-1,prog=0.0,name="ABC"[flags.size()],node=null}); pm.box(p+Vector3(0,3.5,0),Vector3(.1,7,.1),Color(.75,.75,.75,0),7); pm.box(p+Vector3(0,.15,0),Vector3(1,.3,1),Color(.6,.6,.6,1),7); var fm:=MeshInstance3D.new(); var fb:=MB.new(); fb.box(Vector3(1.05,0,0),Vector3(2,1.25,.05),Color(1,0,1,0),7); fm.mesh=fb.mesh(); fm.material_override=MB.variant({team_col=Color(.75,.75,.75),snow_amt=0.0}); fm.position=p+Vector3(0,6.2,0); add_child(fm); flags[-1].node=fm
+		var p:=Vector3(f[0],0,f[1]); flags.append({p=p,own=-1,prog=0.0,name="ABCDE"[flags.size()],node=null}); pm.box(p+Vector3(0,3.5,0),Vector3(.1,7,.1),Color(.75,.75,.75,0),7); pm.box(p+Vector3(0,.15,0),Vector3(1,.3,1),Color(.6,.6,.6,1),7); var fm:=MeshInstance3D.new(); var fb:=MB.new(); fb.box(Vector3(1.05,0,0),Vector3(2,1.25,.05),Color(1,0,1,0),7); fm.mesh=fb.mesh(); fm.material_override=MB.variant({team_col=Color(.75,.75,.75),snow_amt=0.0}); fm.position=p+Vector3(0,6.2,0); add_child(fm); flags[-1].node=fm
 		for k in 3: var a:=k*TAU/3+rng.randf()*1.2; var e:=p+Vector3(cos(a),0,sin(a))*rng.randf_range(5.5,8); if _open(e,1.8): bags(e,-a+PI/2,pm)
 	var pi_:=MeshInstance3D.new(); pi_.mesh=pm.mesh(); add_child(pi_)
 	var mx:Array=B.get("mix",[0,1,2,3,4,5,5,6,7,4]); var rm:Array=B.get("rim",[0,1,2,3,4,5,6,7])
@@ -263,8 +263,9 @@ func _map()->void:
 	Do.m("cay"); grove(); Do.m("rungve"); vnav()
 func _open(p:Vector3,r:float)->bool: # cho trong, khong duong, khong nuoc
 	if absf(p.x)>92 or absf(p.z)>92: return false
-	for t in 2: if p.distance_to(Biome.base(t))<r+8 or p.distance_to(Biome.gate(t))<r+5: return false
+	for t in Biome.seats(): if p.distance_to(Biome.base(t))<r+8 or p.distance_to(Biome.gate(t))<r+5: return false
 	for q in Biome.P.get("me",[])+Biome.P.get("en",[])+Biome.P.get("works",[]): if Vector2(q[1]-p.x,q[2]-p.z).length()<r+2.6: return false
+	for o in Biome.P.get("qs",[]): for q in o: if Vector2(q[1]-p.x,q[2]-p.z).length()<r+2.6: return false
 	for k in 9: var q:=p+(Vector3(cos(k*TAU/8),0,sin(k*TAU/8))*r if k<8 else Vector3.ZERO); if not free_at(q) or ground.mask.get_pixel(clampi(int((q.x+96)*5.33),0,1023),clampi(int((q.z+96)*5.33),0,1023)).r>.25 or not wf.is_empty() and wd(q)>-1.5: return false
 	for b in blds: if b.rect().grow(r).has_point(Vector2(p.x,p.z)): return false
 	return true
@@ -273,7 +274,7 @@ func _tree(p:Vector3,mx:Array,g:float)->void:
 	var mk:=ground.mask.get_pixel(int((p.x+96)*5.33),int((p.z+96)*5.33)); if mk.r>.05 or mk.g>.1 and rng.randf()<.93: return
 	for b in blds: if b.rect().grow(g).has_point(Vector2(p.x,p.z)): return
 	for f in Biome.P.f: if Vector2(f[0]-p.x,f[1]-p.z).length()<9: return
-	for t in 2: if p.distance_to(Biome.base(t))<9 or p.distance_to(Biome.gate(t))<6: return
+	for t in Biome.seats(): if p.distance_to(Biome.base(t))<9 or p.distance_to(Biome.gate(t))<6: return
 	for w in Biome.P.get("wall",[]): if Rect2(Vector2(w[0],w[1]),Vector2(w[2]-w[0],w[3]-w[1])).abs().grow(2).has_point(Vector2(p.x,p.z)): return
 	tree(p,mx[rng.randi()%mx.size()])
 func grove()->void: # cay 3D: gop theo loai va theo o 48 m de phan ngoai man hinh khong phai ve

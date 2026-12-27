@@ -267,7 +267,7 @@ func _guns(P:Array,E:Array)->void:
 	for v in s.vehs: if v.kind=="sph" and v.team==1 and not v.dead:
 		var a:=P.filter(func(u): return u.pos.distance_squared_to(v.pos)<100).size(); var b:=E.filter(func(u): return u.pos.distance_squared_to(v.pos)<120).size()
 		if a<2 or b>=a: continue
-		v.team=0; v.gp=null; v.salvo=0; v.dive=null; v.ammo=24; v.hp=maxf(v.hp,v.mhp*.7); v.ai={}; v.hold_fire=false; v.path=PackedVector3Array(); v.pi=0; v.order="hold"; s.marks.erase(v.id); var mt:=MB.variant({team_col=Sim.COL[0],snow_amt=.45}); v.hull.material_override=mt; v.tur.material_override=mt
+		v.team=0; v.seat=0; v.gp=null; v.salvo=0; v.dive=null; v.ammo=24; v.hp=maxf(v.hp,v.mhp*.7); v.ai={}; v.hold_fire=false; v.path=PackedVector3Array(); v.pi=0; v.order="hold"; s.marks.erase(v.id); var mt:=MB.variant({team_col=Sim.COL[0],snow_amt=.45}); v.hull.material_override=mt; v.tur.material_override=mt
 		s.say("Đã chiếm khẩu %s! Chọn nó, bấm Bắn vào rồi chỉ mục tiêu."%v.name,v.pos,Color(.6,.95,.6)); g.fx.ui("radio",0)
 		if not x.has("ctr"): x.ctr=1; for k in ["tank","apc"]: var q=s.spawn(1,k,Biome.gate(1)); s.order_move([q],v.pos,true); q.ai.hunt=1
 		if x.ctr==1: x.ctr=2; s.say("Tăng địch đang quay lại đòi pháo",Biome.gate(1),Color(1,.6,.35))

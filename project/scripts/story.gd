@@ -3,7 +3,7 @@ class_name Story
 # win: hold:<diem>:<giay> | defend:<diem>:<giay> | kill:sph | trucks:<n> | hq | boss | raze:<loai>:<n> | convoy:<diem hoac x,z>:<so xe>
 const WHO:={vy=["Vy","trinh sát",Color(.45,.78,.95)],lam=["Đại tá Lâm","sở chỉ huy",Color(.95,.78,.42)],bach=["Bách","công binh",Color(.62,.86,.50)],kor=["Korvin","tần số lạ",Color(1,.36,.28)]}
 const CH:=[
-{n="Viễn Đông Băng",r="I",ac=Color(.62,.84,1),sub="Vùng băng tuyết",line="Trạm phát đầu tiên im tiếng giữa mùa đông.",
+{n="Miền Băng",r="I",ac=Color(.62,.84,1),sub="Vùng băng tuyết",line="Trạm phát đầu tiên im tiếng giữa mùa đông.",
  lead="Quân đoàn Tro vượt biên giới trong đêm tuyết và chiếm trạm phát số một. Tiểu đoàn Sói là đơn vị duy nhất còn đủ gần để đánh lại.",out="Trạm số một phát sóng trở lại. Tín hiệu đầu tiên nhận được là tiếng cầu cứu từ vùng rừng phía tây."},
 {n="Rừng Thu",r="II",ac=Color(1,.66,.24),sub="Làng gỗ và rừng lá vàng",line="Mưa không ngớt. Bùn nuốt cả xe lẫn người.",
  lead="Trạm số hai nằm sau những khu rừng đang đổ lá. Địch đã đến trước ba ngày, và dân trong làng vẫn chưa kịp rời đi.",out="Dân làng về nhà. Trong kho địch bỏ lại, Bách tìm thấy bản đồ của cả năm trạm Vành đai."},

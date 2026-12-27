@@ -5,11 +5,11 @@ VPS NAT chạy được cả trang web lẫn phần chơi mạng. Máy chủ ch�
 ## Cần có
 
 - VPS chạy Debian hoặc Ubuntu, Node.js 18 trở lên (`node -v` để xem).
-- Tệp `VienDongBang-may-chu.zip`.
+- Tệp `Salient-may-chu.zip`.
 
 ## Cài
 
-1. Chép tệp zip lên VPS, giải nén, vào thư mục `viendongbang`.
+1. Chép tệp zip lên VPS, giải nén, vào thư mục `salient`.
 2. Chọn cổng rồi chạy `sudo sh cai_dat.sh 20123`. Số cuối là cổng bên trong VPS.
 3. Kiểm tra ngay trên VPS: `curl http://127.0.0.1:20123/tinh-trang`.
 
@@ -35,5 +35,5 @@ Chơi mạng > ô **Máy chủ web** > nhập cùng địa chỉ mà bạn bè m
 ## Theo dõi
 
 - `/tinh-trang` cho biết số phòng, số người nối và RAM đang dùng.
-- `journalctl -u viendongbang -n 50` xem nhật ký.
+- `journalctl -u salient -n 50` xem nhật ký.
 - Băng thông: mỗi trận khoảng 13 KB/giây chiều lên và chừng đó chiều xuống ở máy chủ. Mỗi người mới tải game một lần, xem dung lượng khi đóng gói.

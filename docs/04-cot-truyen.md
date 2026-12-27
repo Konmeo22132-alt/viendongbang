@@ -5,7 +5,7 @@ Giọng bộ đàm: **Vy** (trinh sát, bình tĩnh), **Đại tá Lâm** (sở 
 
 | Chương | Vùng | Thời tiết | Luật chơi nổi bật |
 |---|---|---|---|
-| I. Viễn Đông Băng | thị trấn tuyết | tuyết, bão tuyết | học chiếm điểm, đào hào, săn pháo, phục kích |
+| I. Miền Băng | thị trấn tuyết | tuyết, bão tuyết | học chiếm điểm, đào hào, săn pháo, phục kích |
 | II. Rừng Thu | làng gỗ, rừng lá vàng, bùn | mưa, sương | hộ tống, giữ làng, phá kho |
 | III. Biển Cát | phố đất nung mái bằng | nắng gắt, bão cát | nhà dày, tầm bắn xa, thiết giáp |
 | IV. Châu Thổ | ruộng nước, rặng dừa | mưa lớn, bình minh | di chuyển trên bờ đê, chống tăng, giữ hai đầu |

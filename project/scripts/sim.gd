@@ -1,10 +1,10 @@
 class_name Sim extends Node3D
-static var COL:=[Color(.16,.36,.85),Color(.80,.14,.10)]
+static var COL:=[Color(.16,.36,.85),Color(.80,.14,.10)]; static var CS:=COL # COL mau phe, CS mau tung ghe
 const TR:=[Color(1,.75,.35)*1.6,Color(.45,1,.5)*1.5]
 const NAMES:=["Sói","Ưng","Báo","Gấu","Cáo","Hổ","Quạ","Diều","Lửng","Cú"]
 const KIND:={rifle=["Bộ binh",[1,1,1,1,2,4],140],mg=["Hỏa lực",[2,2,1,1],130],at=["Chống tăng",[3,3,1],130],eng=["Công binh",[1,1,1,1],110],truck=["Xe tiếp tế",[],90],apc=["Thiết giáp",[],220],tank=["Xe tăng",[],380],sph=["Pháo tự hành",[],340],drone=["Drone trinh sát",[],70],fpv=["Drone cảm tử",[],60],hmg=["Ụ súng máy",[],0]}
 const VK:={tank=[1000.0,7.5,1.15,Vector3(3.3,2.2,6.4),30,"Tăng"],apc=[480.0,10.0,1.4,Vector3(2.7,2.3,6.8),400,"BTR"],sph=[420.0,6.5,1.1,Vector3(3.2,2.4,6.2),24,"Pháo"],truck=[170.0,10.5,1.6,Vector3(2.3,2.6,6.2),0,"Xe tải"],hmg=[240.0,0.0,0.0,Vector3(.9,1.3,.9),9999,"Ụ"],drone=[30.0,13.0,3.0,Vector3(.8,.4,.8),0,"Mắt"],fpv=[18.0,20.0,3.0,Vector3(.6,.3,.6),1,"Ong"]}
-var tw=null; var town:Town; var fx:FX; var ground:Ground; var rig:Rig; var units:Array[Unit]=[]; var squads:Array[Squad]=[]; var vehs:Array[Vehicle]=[]; var mm:MultiMesh; var time:=0.0; var tick:=0.0; var cur:=0; var tickets:=[250.0,250.0]; var pts:=[320.0,320.0]; var over:=-1; var msgs:=[]; var ai_t:=2.0; var wrecks:=[]; var both_ai:=false; var stat:={shots=0,hits=0,downs=0,dead=0,healed=0,heli=0}; var spc:PhysicsDirectSpaceState3D; var rq:=PhysicsRayQueryParameters3D.new(); var taken:={}; var shells:=[]; var dmgt:=0.0; var works:Works; var me:=0; var puppet:=false; var netq:=[]; var rec:=false; var skill:=[1.0,1.0]; var inc:=[1.0,1.0]; var bleed:=1.0; var limit:=46; var rules:={}; var ais:=[]; var lost:=[0,0]
+var tw=null; var town:Town; var fx:FX; var ground:Ground; var rig:Rig; var units:Array[Unit]=[]; var squads:Array[Squad]=[]; var vehs:Array[Vehicle]=[]; var mm:MultiMesh; var time:=0.0; var tick:=0.0; var cur:=0; var tickets:=[250.0,250.0]; var pts:=[320.0,320.0]; var over:=-1; var msgs:=[]; var ai_t:=2.0; var wrecks:=[]; var both_ai:=false; var stat:={shots=0,hits=0,downs=0,dead=0,healed=0,heli=0}; var spc:PhysicsDirectSpaceState3D; var rq:=PhysicsRayQueryParameters3D.new(); var taken:={}; var shells:=[]; var dmgt:=0.0; var works:Works; var me:=0; var seat:=0; var tmax:=250.0; var nbars:=[]; var pings:=[]; var puppet:=false; var netq:=[]; var rec:=false; var skill:=[1.0,1.0]; var inc:=[1.0,1.0]; var bleed:=1.0; var limit:=46; var rules:={}; var ais:=[]; var lost:=[0,0]
 func _ready()->void:
 	mm=MultiMesh.new(); mm.transform_format=1; mm.use_colors=true; mm.use_custom_data=true; mm.mesh=SoldierMesh.mesh; mm.instance_count=260; mm.visible_instance_count=0; mm.custom_aabb=AABB(Vector3(-110,-5,-110),Vector3(220,60,220))
 	var x:=MultiMeshInstance3D.new(); x.multimesh=mm; add_child(x); spc=get_world_3d().direct_space_state; rq.collision_mask=1
@@ -13,20 +13,22 @@ var quiet:=false
 func say(s:String,p=null,c:=Color(.9,.9,.88),team:=-1)->void:
 	if quiet: return
 	if rec: netq.append(["m",s,p,c,team])
-	if team>=0 and team!=me: return
+	if team>=10 and team-10!=seat or team>=0 and team<10 and team!=me: return # 10+n: chi noi voi ghe n
+	if msgs.size()>0 and msgs[-1][1]==s and time-msgs[-1][0]<4: msgs[-1][0]=time; return # khong lap dong giong nhau
 	msgs.append([time,s,p,c]); if msgs.size()>7: msgs.pop_front()
-func spawn(team:int,kind:String,p:Vector3,name:="")->Object:
+func spawn(seat_:int,kind:String,p:Vector3,name:="")->Object:
+	var team:=seat_&1
 	if vet and team==0 and name=="" and (kind in Doi.INF or kind in Doi.VEH): name=Doi.name(kind,squads.map(func(q): return q.name)+vehs.map(func(v): return v.name))
 	if VK.has(kind):
-		var c:Array=VK[kind]; var v:=Vehicle.new(); v.team=team; v.kind=kind; v.pos=p; v.id=vid; vid+=1; v.yaw=Biome.face(team); v.tyaw=v.yaw; v.name=name if name!="" else "%s %d"%[c[5],v.id+1]; v.mhp=c[0]; v.hp=v.mhp; v.dest=p; v.next=randf(); v.ammo=c[4]; v.air=kind=="drone" or kind=="fpv"; v.bat=170.0 if kind=="drone" else 80.0; v.alt=19.0 if kind=="drone" else 9.0; if v.air: v.pos.y=v.alt
+		var c:Array=VK[kind]; var v:=Vehicle.new(); v.team=team; v.seat=seat_; v.kind=kind; v.pos=p; v.id=vid; vid+=1; v.yaw=Biome.face(seat_); v.tyaw=v.yaw; v.name=name if name!="" else "%s %d"%[c[5],v.id+1]; v.mhp=c[0]; v.hp=v.mhp; v.dest=p; v.next=randf(); v.ammo=c[4]; v.air=kind=="drone" or kind=="fpv"; v.bat=170.0 if kind=="drone" else 80.0; v.alt=19.0 if kind=="drone" else 9.0; if v.air: v.pos.y=v.alt
 		_vnode(v); vehs.append(v); return v
-	var q:=Squad.new(); q.team=team; q.kind=kind; q.id=squads.size(); q.name=name if name!="" else "%s %d"%[NAMES[q.id%10],q.id+1]; q.dest=p; q.born=time; squads.append(q)
+	var q:=Squad.new(); q.team=team; q.seat=seat_; q.kind=kind; q.id=squads.size(); q.name=name if name!="" else "%s %d"%[NAMES[q.id%10],q.id+1]; q.dest=p; q.born=time; squads.append(q)
 	for i in KIND[kind][1].size():
-		var u:=Unit.new(); u.sq=q; u.team=team; u.w=KIND[kind][1][i]; u.id=uid; uid+=1; u.pos=town.pos(town.near_free(town.cell(p+Vector3((i%3)*1.7-1.7,0,(i/3)*1.8)))); u.yaw=Biome.face(team); u.tyaw=u.yaw; u.ammo=_mag(u.w); u.mags=_mags(u.w); u.play("idle"); u.next=randf()*.3; units.append(u); q.m.append(u)
+		var u:=Unit.new(); u.sq=q; u.team=team; u.w=KIND[kind][1][i]; u.id=uid; uid+=1; u.pos=town.pos(town.near_free(town.cell(p+Vector3((i%3)*1.7-1.7,0,(i/3)*1.8)))); u.yaw=Biome.face(seat_); u.tyaw=u.yaw; u.ammo=_mag(u.w); u.mags=_mags(u.w); u.play("idle"); u.next=randf()*.3; units.append(u); q.m.append(u)
 	return q
 var vid:=0
 func _vnode(v:Vehicle)->void:
-	var k:=v.kind; var mt:=MB.variant({team_col=COL[v.team],snow_amt=.45 if not v.air else 0.0}); v.hull=MeshInstance3D.new(); v.hull.mesh=MB.msh("truck" if k=="truck" else k+"_hull"); v.hull.material_override=mt; v.tur=MeshInstance3D.new(); v.hull.add_child(v.tur); add_child(v.hull); v.hull.position=v.pos
+	var k:=v.kind; var mt:=MB.variant({team_col=CS[v.seat],snow_amt=.45 if not v.air else 0.0}); v.hull=MeshInstance3D.new(); v.hull.mesh=MB.msh("truck" if k=="truck" else k+"_hull"); v.hull.material_override=mt; v.tur=MeshInstance3D.new(); v.hull.add_child(v.tur); add_child(v.hull); v.hull.position=v.pos
 	if k in ["tank","apc","sph","hmg"]: v.tur.mesh=MB.msh(k+"_turret"); v.tur.material_override=mt; v.tur.position={tank=Vector3(0,1.32,.15),apc=Vector3(0,1.84,.55),sph=Vector3(0,1.42,-.7),hmg=Vector3(0,.78,0)}[k]
 	var z:Vector3=VK[k][3]; v.body=town.solid(v.pos+Vector3(0,z.y*.5,0),z,v.yaw,v)
 	v.snd=AudioStreamPlayer.new(); v.snd.bus="SFX"; add_child(v.snd)
@@ -35,14 +37,14 @@ func _mag(w:int)->int: return [0,30,100,1,30][w]
 func _mags(w:int)->int: return [0,9,5,0,7][w]
 func pop(t:int)->int:
 	var n:=0
-	for u in units: n+=int(u.team==t and (u.st==Unit.ALIVE or u.st==Unit.RIDE))
-	for v in vehs: n+=(1 if v.air else 4)*int(v.team==t and not v.dead and not v.auto and v.kind!="hmg")
+	for u in units: n+=int(u.sq.seat==t and (u.st==Unit.ALIVE or u.st==Unit.RIDE))
+	for v in vehs: n+=(1 if v.air else 4)*int(v.seat==t and not v.dead and not v.auto and v.kind!="hmg")
 	return n
 func buy(t:int,k:String):
 	var c:int=KIND[k][2]; if pts[t]<c or pop(t)>=limit or c<=0: return null
 	pts[t]-=c; var F:=Biome.fwd(t); var p:=Biome.gate(t)+Vector3(F.z,0,F.x)*randf_range(-3,3); var f:Vector3=works.spawn_at(t) if works and not VK.has(k) else Vector3.INF; var fwd:=f!=Vector3.INF
 	if fwd: p=f
-	var s=spawn(t,k,p); s.goal=null; say("%s %s đã tới"%[KIND[k][0],s.name],p,Color(.9,.9,.88),t); if t==me: fx.ui("radio")
+	var s=spawn(t,k,p); s.goal=null; say("%s %s đã tới"%[KIND[k][0],s.name],p,Color(.9,.9,.88),10+t); if t==seat: fx.ui("radio")
 	order_move([s],p+F*3 if fwd else Biome.gate(t)+F*19); return s
 # ---------- nhin & ban
 func ray(a:Vector3,b:Vector3,ex:Array[RID]=[])->Dictionary: rq.from=a; rq.to=b; rq.exclude=ex; return spc.intersect_ray(rq)
@@ -114,7 +116,7 @@ func hurt(u:Unit,d:float,from:Vector3,by)->void:
 	ground.blood(u.pos+Vector3(randf()-.5,0,randf()-.5)*.6,randf_range(.5,.9)); fx.puff(u.chest(),.55,Color(.42,.05,.04,.8),.45,Vector3(0,.3,0),.3)
 	if d<140 and randf()<.55:
 		u.st=Unit.DOWN; u.bleed=randf_range(35,75); u.play("wounded"); u.why="Bị thương, cần cứu"; stat.downs+=1
-		say("%s: có người bị thương!"%u.sq.name,u.pos,Color(1,.75,.4),u.team)
+		say("%s: có người bị thương!"%u.sq.name,u.pos,Color(1,.75,.4),10+u.sq.seat)
 	else: die(u,"blown" if d>140 else ("die_back" if randf()<.5 else "die_front"))
 func drop(u:Unit)->void:
 	free_slot(u); u.path.clear(); u.act=0; if u.carried: u.carried.help=null; u.carried=null
@@ -124,7 +126,7 @@ func lose(t:int,n:float)->void: tickets[t]=maxf(0,tickets[t]-n)
 func die(u:Unit,c:String)->void:
 	u.st=Unit.DEAD; u.why="Tử trận"; stat.dead+=1; lose(u.team,1); lost[u.team]+=1; if c!="": u.play(c)
 	else: u.play("die_back"); u.t=9
-	if u.sq.living().is_empty(): say("Mất liên lạc với %s"%u.sq.name,u.pos,Color(1,.4,.3),u.team)
+	if u.sq.living().is_empty(): say("Mất liên lạc với %s"%u.sq.name,u.pos,Color(1,.4,.3),10+u.sq.seat)
 func hurt_v(v:Vehicle,d:float,_from:Vector3,by)->void:
 	if v.dead or puppet: return
 	if tw: d=tw.vhit(v,d,_from,by)
@@ -140,7 +142,7 @@ func _boom(v:Vehicle)->void:
 	if v.soft() and v.kind!="truck":
 		fx.explosion(v.pos,3.6 if v.air else 5.0,not v.air); fx.sound("grenade",v.pos); fx.debris(v.pos,Vector3.ZERO,14,Color(.2,.2,.19),.2); v.snd.stop(); v.hull.queue_free(); PhysicsServer3D.free_rid(v.body); town.bodies.erase(v.body)
 		if v.nest and not v.nest.gone and not puppet: v.nest.v=null; works.destroy(v.nest)
-		if v.team==me: say("Mất %s"%v.name,v.pos,Color(1,.6,.4),v.team)
+		if v.team==me: say("Mất %s"%v.name,v.pos,Color(1,.6,.4),10+v.seat)
 		return
 	fx.explosion(v.pos,13 if v.kind!="truck" else 9); fx.sound("boom0",v.pos,4); ground.crater(v.pos,2.6,.6); ground.scorch(v.pos,5); var m:=MB.variant({burn=1.0,snow_amt=0.0}); v.hull.material_override=m; v.tur.material_override=m; v.snd.stop(); fx.fires.append([v.pos+Vector3(0,1.6,0),0.0,.24,4.2])
 	for i in 5: get_tree().create_timer(.5+i*randf_range(.5,.9),false).timeout.connect(func(): fx.ball(v.pos+Vector3(randf_range(-1,1),2.2,randf_range(-1,1)),randf_range(2.2,3.6),1.6,0,randf_range(-1,1)); fx.spark(v.pos+Vector3(0,2,0),12,7); fx.sound("grenade",v.pos,-6)); splash(v.pos+Vector3(0,.6,0),5,90,null)
@@ -148,7 +150,7 @@ func _boom(v:Vehicle)->void:
 	if v.kind in ["tank","sph","apc"]: fx.jet(v.pos+Vector3(0,1.5,0),1.7 if v.kind!="apc" else .9,1.0 if v.kind!="apc" else .7)
 	if v.kind=="tank": 
 		var tw:=create_tween(); var p0:=v.tur.position; var r0:=v.tur.rotation; tw.tween_method(func(k:float): v.tur.position=p0+Vector3(1.9*k,7*k*(1-k)-.35*k,-1.2*k); v.tur.rotation=r0+Vector3(.9*sin(k*PI)+.16*k,k*2.2,.35*k),0.0,1.0,1.25)
-	town.block(v.pos,2.4,5.4,v.yaw,1.4); town.nav_dirty=true; say("Mất %s!"%v.name,v.pos,Color(1,.4,.3),v.team); say("Đã diệt %s địch"%v.name,v.pos,Color(.6,.9,.6),1-v.team)
+	town.block(v.pos,2.4,5.4,v.yaw,1.4); town.nav_dirty=true; say("Mất %s!"%v.name,v.pos,Color(1,.4,.3),10+v.seat); say("Đã diệt %s địch"%v.name,v.pos,Color(.6,.9,.6),1-v.team)
 func splash(p:Vector3,r:float,dmg:float,by)->void:
 	if puppet: return
 	for u in units:
@@ -438,6 +440,7 @@ func upv(v:Vehicle,d:float)->void:
 	if v.kind=="tank" and v.mcd<=0 and valid(v.tgt) and v.tgt is Unit and not g2:
 		v.mb-=1; v.mcd=.09 if v.mb>0 else 1.3; if v.mb<=0: v.mb=8
 		shoot(v,m-(m-v.eye()).normalized()*3,v.tgt,30,.20); fx.sound("mg1",m,-9)
+var flagt:=0.0
 func flags_(d:float)->void:
 	var own:=[0,0]
 	for f in town.flags:
@@ -447,7 +450,7 @@ func flags_(d:float)->void:
 			var g:=1.0 if t==0 else -1.0; f.prog=clampf(f.prog+g*d*(.05+.012*mini(n[t],8)),-1,1)
 			if absf(f.prog)>=1 and f.own!=t: f.own=t; f.node.material_override=MB.variant({team_col=COL[t],snow_amt=0.0}); say("Ta chiếm điểm %s"%f.name,f.p,Color(.55,.75,1),t); say("Địch chiếm điểm %s"%f.name,f.p,Color(1,.45,.35),1-t); fx.ui("radio"); net_ev(["fo",town.flags.find(f),t]); taken_by(f,t)
 			elif f.own>=0 and f.own!=t and f.prog*g>0: f.own=-1; net_ev(["fo",town.flags.find(f),-1]); f.node.material_override=MB.variant({team_col=Color(.75,.75,.75),snow_amt=0.0})
-		f.node.rotation.y=.6+sin(time*2.1+f.p.x)*.16; if f.own>=0: own[f.own]+=1
+		if f.own>=0: own[f.own]+=1
 	economy(d,own)
 var fast:=DisplayServer.get_name()=="headless" and OS.get_environment("AUTO")!="net"; var prof:=[0,0,0,0]
 func _process(d:float)->void:
@@ -494,7 +497,9 @@ func step(d:float)->void:
 			if bv and s[2]!="arty": hurt_v(bv,{shell=560,rpg=390,fpv=430,ac=26,gren=20,none=15}[s[2]]*randf_range(.75,1.25)*(1.0 if bv.kind=="tank" else 1.3)*(.35 if s[2] in ["ac","none"] and bv.kind=="tank" else 1.0)*(1.3 if s[2]=="rpg" and ranked(s[3],"at",3) else 1.0),s[1],s[3])
 		else: k+=1
 	if over<0:
-		flags_(d)
+		flagt+=d # dem quan quanh co 5 lan moi giay la du
+		for f in town.flags: f.node.rotation.y=.6+sin(time*2.1+f.p.x)*.16
+		if flagt>=.2: flags_(flagt); flagt=0.0
 		prof[2]+=Time.get_ticks_usec()-t0; prof[3]+=1
 		for t in 2: if tickets[t]<=0: over=1-t; fx.ui("radio",0)
 	if not fast: _draw_units(d)
@@ -514,7 +519,7 @@ func _draw_units(dt:=.016)->void:
 		if u.team!=me and u.st==Unit.ALIVE and u.seen<=0 and not both_ai and time>.5: continue
 		if n>=260: break
 		var b=u.bld; if b and b.reveal<u.fl: continue
-		mm.set_instance_transform(n,Transform3D(u.sway(dt).scaled(Vector3.ONE*1.1),u.pos+Vector3(0,u.dip,0))); mm.set_instance_color(n,COL[u.team]); mm.set_instance_custom_data(n,Color(u.ca,u.cb,u.blend(),u.w if u.acta!="dig" or u.act<=0 else 5)); n+=1
+		mm.set_instance_transform(n,Transform3D(u.sway(dt).scaled(Vector3.ONE*1.1),u.pos+Vector3(0,u.dip,0))); mm.set_instance_color(n,CS[u.sq.seat]); mm.set_instance_custom_data(n,Color(u.ca,u.cb,u.blend(),u.w if u.acta!="dig" or u.act<=0 else 5)); n+=1
 	mm.visible_instance_count=n
 	_marks()
 	for v in vehs: if is_instance_valid(v.hull): v.hull.visible=v.team==me or v.dead or v.seen>0 or both_ai or v.nest!=null
@@ -522,10 +527,12 @@ func _draw_units(dt:=.016)->void:
 # ---------- kinh te: ben dang thua duoc bu mot phan de tran dau khong troi ve mot phia
 var aided:=[0,0] # so lan da nhan vien binh khan cap
 func economy(d:float,own:Array)->void:
+	for n in pts.size(): # moi ghe mot vi diem rieng
+		var t:=n&1; var gap:float=(tickets[1-t]-tickets[t])/maxf(60,tickets[0]+tickets[1]); var big:=pop(n)/float(limit); pts[n]=minf(1500,pts[n]+d*(1.9+.35*own[t]*(.6 if pts.size()>2 else 1.0))*(1+clampf(gap*1.8,-.2,.9))*(1.55-1.15*big)*inc[n])
 	for t in 2:
-		var gap:float=(tickets[1-t]-tickets[t])/maxf(60,tickets[0]+tickets[1]); var big:=pop(t)/float(limit)
-		pts[t]=minf(1500,pts[t]+d*(1.9+.35*own[t])*(1+clampf(gap*1.8,-.2,.9))*(1.55-1.15*big)*inc[t])
-		if aided[t]<3 and bleed>0 and tickets[t]<tickets[1-t]*[.80,.60,.40][aided[t]] and time>150: aided[t]+=1; pts[t]+=280*minf(1.2,inc[t]); say("Viện binh khẩn cấp: thêm điểm tiếp viện",null,Color(.6,.9,.6),t)
+		var a0:int=aided[t]
+		if aided[t]<3 and bleed>0 and tickets[t]<tickets[1-t]*[.80,.60,.40][aided[t]] and time>150: aided[t]+=1; for n in range(t,pts.size(),2): pts[n]+=280*minf(1.2,inc[n])
+		if aided[t]!=a0: say("Viện binh khẩn cấp: thêm điểm tiếp viện",null,Color(.6,.9,.6),t)
 		tickets[1-t]=maxf(0,tickets[1-t]-d*bleed*[0,.07,.12,.16][clampi(own[t]-own[1-t],0,3)])
 # ---------- cho linh
 func board(s:Squad,v:Vehicle)->bool:
@@ -557,10 +564,10 @@ func eject(v:Vehicle,burn:=false)->void:
 # ---------- cong binh
 func build_order(sel:Array,team:int,its:Array)->bool:
 	if its.is_empty(): return false
-	var c:=sel.filter(func(q): return q is Squad and q.team==team and not q.alive().is_empty())
+	var c:=sel.filter(func(q): return q is Squad and q.seat==team and not q.alive().is_empty())
 	if c.is_empty():
 		var bs:=1e9; var bq=null
-		for q in squads: if q.team==team and not q.alive().is_empty() and q.ride==null: var x:float=q.center().distance_to(its[0].p)*(.35 if q.kind=="eng" else 1.0)+(60.0 if q.jobs.size()>0 else 0.0); if x<bs: bs=x; bq=q
+		for q in squads: if q.seat==team and not q.alive().is_empty() and q.ride==null: var x:float=q.center().distance_to(its[0].p)*(.35 if q.kind=="eng" else 1.0)+(60.0 if q.jobs.size()>0 else 0.0); if x<bs: bs=x; bq=q
 		if bq: c=[bq]
 	for q in c:
 		var fresh:bool=q.jobs.is_empty(); for i in its: if not q.jobs.has(i): q.jobs.append(i)
@@ -598,11 +605,11 @@ func repair(p:Vector3,team:int,r:float,hp:float)->void:
 func replenish(p:Vector3,team:int,d:float)->void: # bu quan cho doi bi hao
 	for q in squads:
 		if q.team!=team or q.ride or q.alive().is_empty() or q.center().distance_squared_to(p)>300: continue
-		var dead=q.m.filter(func(u): return u.st==Unit.DEAD); if dead.is_empty() or pts[team]<18 or pop(team)>=limit: continue
+		var dead=q.m.filter(func(u): return u.st==Unit.DEAD); if dead.is_empty() or pts[q.seat]<18 or pop(q.seat)>=limit: continue
 		q.born-=d; if fposmod(q.born,5.0)>=d: continue
-		var o:Unit=dead[0]; q.m.erase(o); pts[team]-=18; var u:=_man(q,o.w,p+Biome.fwd(team)*5); assign_one(u); return
+		var o:Unit=dead[0]; q.m.erase(o); pts[q.seat]-=18; var u:=_man(q,o.w,p+Biome.fwd(q.seat)*5); assign_one(u); return
 func _man(q:Squad,w:int,p:Vector3)->Unit:
-	var u:=Unit.new(); u.sq=q; u.team=q.team; u.w=w; u.id=uid; uid+=1; u.pos=town.pos(town.near_free(town.cell(p))); u.yaw=Biome.face(q.team); u.tyaw=u.yaw; u.ammo=_mag(w); u.mags=_mags(w); u.play("idle"); u.next=time+randf()*.3; units.append(u); q.m.append(u); return u
+	var u:=Unit.new(); u.sq=q; u.team=q.team; u.w=w; u.id=uid; uid+=1; u.pos=town.pos(town.near_free(town.cell(p))); u.yaw=Biome.face(q.seat); u.tyaw=u.yaw; u.ammo=_mag(w); u.mags=_mags(w); u.play("idle"); u.next=time+randf()*.3; units.append(u); q.m.append(u); return u
 var uid:=0
 var vet:=false # chi cot truyen: doi cua ta tich kinh nghiem
 func gain(o,x:float,kill:=false)->void:
@@ -615,16 +622,16 @@ func taken_by(f:Dictionary,t:int)->void:
 	if vet and t==0: for q in squads: if q.team==0 and not q.alive().is_empty() and q.center().distance_squared_to(f.p)<200: gain(q,10)
 func ranked(u,k:String,l:int)->bool: return u is Unit and u.sq.sk>=l and u.sq.kind==k
 func convoy(i:Dictionary)->void: # xe tai cho diem tu ria ban do
-	var v:Vehicle=spawn(i.team,"truck",Biome.gate(i.team)); v.auto=true; v.home=i; v.path=town.vpath(v.pos,i.p+Vector3(6,0,0)); v.pi=0; v.order="move"; v.name="Đoàn xe"; v.why="Chở tiếp tế"
+	var v:Vehicle=spawn(i.seat,"truck",Biome.gate(i.seat)); v.auto=true; v.home=i; v.path=town.vpath(v.pos,i.p+Vector3(6,0,0)); v.pi=0; v.order="move"; v.name="Đoàn xe"; v.why="Chở tiếp tế"
 func _truck(v:Vehicle,d:float)->void:
 	v.bat-=0; if not v.auto:
 		if v.sp<.3: resupply(v.pos,v.team,12.0,d,true); repair(v.pos,v.team,10.0,d*8); v.why="Đang cấp đạn, sửa xe quanh đây"
 		else: v.why="Đang chạy"
 		return
 	if v.home and (v.home.gone or v.pos.distance_to(v.home.p)<14 or v.pi>=v.path.size()):
-		if not v.home.gone and v.pos.distance_to(v.home.p)<26: pts[v.team]+=48*inc[v.team]; if v.team==me: fx.ui("click",-14)
-		v.home=null; v.path=town.vpath(v.pos,Biome.gate(v.team)); v.pi=0; v.seen=v.seen
-	elif v.home==null and (v.pi>=v.path.size() or v.pos.distance_to(Biome.gate(v.team))<5): remove_v(v)
+		if not v.home.gone and v.pos.distance_to(v.home.p)<26: pts[v.seat]+=48*inc[v.seat]; if v.seat==seat: fx.ui("click",-14)
+		v.home=null; v.path=town.vpath(v.pos,Biome.gate(v.seat)); v.pi=0; v.seen=v.seen
+	elif v.home==null and (v.pi>=v.path.size() or v.pos.distance_to(Biome.gate(v.seat))<5): remove_v(v)
 func remove_v(v:Vehicle)->void:
 	v.dead=true; net_ev(["vr",v.id]); v.snd.queue_free(); v.hull.queue_free(); PhysicsServer3D.free_rid(v.body); town.bodies.erase(v.body); vehs.erase(v)
 # ---------- phao cau vong
@@ -656,7 +663,7 @@ func _arty(v:Vehicle,d:float)->void:
 	lo_t[v.id]=time
 	fx.sound("cannon",m,6); fx.muzzle(m,md,5.6,false); fx.tracer(m,m+md*90,Color(1,.7,.35)*1.6,true,0,130)
 	falls.append([time+tm-.32,q]); shells.append([time+tm,q,"arty",v,null])
-	if v.gp and v.salvo>=6: v.gp=null; v.salvo=0; say("%s bắn xong loạt"%v.name,v.pos,Color(.9,.9,.88),v.team)
+	if v.gp and v.salvo>=6: v.gp=null; v.salvo=0; say("%s bắn xong loạt"%v.name,v.pos,Color(.9,.9,.88),10+v.seat)
 var raze:={}; var raze_t:=0.0; var rz:={}
 func razing()->void: # danh cong trinh dich: xe ban, chong tang ban RPG, bo binh ap sat dat thuoc no
 	for q in raze.keys():
@@ -691,7 +698,7 @@ func razing()->void: # danh cong trinh dich: xe ban, chong tang ban RPG, bo binh
 var falls:=[]; var marks:={}; var lo_t:={}
 # ---------- drone
 func _air(v:Vehicle,d:float)->void:
-	v.bat-=d; v.seen-=d; if v.bat<=0: v.hp=0; say("%s hết pin"%v.name,v.pos,Color(1,.7,.4),v.team); return
+	v.bat-=d; v.seen-=d; if v.bat<=0: v.hp=0; say("%s hết pin"%v.name,v.pos,Color(1,.7,.4),10+v.seat); return
 	var g:Vector3=v.pos; var top:float=VK[v.kind][1]
 	if v.dive!=null:
 		if not valid(v.dive): v.dive=null

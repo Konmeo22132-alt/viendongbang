@@ -100,10 +100,10 @@ func column(W:float,ms:float,tu)->void:
 	for q in L: key(Rect2(x,y,78,54),q[0],q[1],q[2],true,13); y+=59
 func buy(W:float,ms:float)->void:
 	if not open: return
-	var h:Hud=g.hud; var s:Sim=g.sim; var w:=324.0; var x:=W-94-w; var y:=ms+18; var L:Array=Hud.LS[g.tab]; var me:int=s.me; h.panel(Rect2(x,y,w,86+ceilf(L.size()*.5)*62)); h.st.t(Vector2(x+10,y+20),"%d điểm"%int(s.pts[me]),16,Hud.ACC); h.st.t(Vector2(x+150,y+20),"quân %d/%d"%[s.pop(me),s.limit],14,Hud.DIM,false,2,164)
+	var h:Hud=g.hud; var s:Sim=g.sim; var w:=324.0; var x:=W-94-w; var y:=ms+18; var L:Array=Hud.LS[g.tab]; var me:int=s.me; h.panel(Rect2(x,y,w,86+ceilf(L.size()*.5)*62)); h.st.t(Vector2(x+10,y+20),"%d điểm"%int(s.pts[s.seat]),16,Hud.ACC); h.st.t(Vector2(x+150,y+20),"quân %d/%d"%[s.pop(s.seat),s.limit],14,Hud.DIM,false,2,164)
 	for i in 4: key(Rect2(x+6+i*79,y+28,75,46),"tab:%d"%i,["Quân","Xe","Công sự","Căn cứ"][i],g.tab==i)
 	for i in L.size():
-		var k:String=L[i]; var B:=Works.K.has(k); var c:int=Works.K[k].c if B else s.KIND[k][2]; var en:bool=s.pts[me]>=c and (B or s.pop(me)<s.limit); var r:=Rect2(x+6+(i%2)*158,y+80+(i/2)*62,154,57); key(r,("b:" if B else "buy:")+k,"",g.mode=="b:"+k,en)
+		var k:String=L[i]; var B:=Works.K.has(k); var c:int=Works.K[k].c if B else s.KIND[k][2]; var en:bool=s.pts[s.seat]>=c and (B or s.pop(s.seat)<s.limit); var r:=Rect2(x+6+(i%2)*158,y+80+(i/2)*62,154,57); key(r,("b:" if B else "buy:")+k,"",g.mode=="b:"+k,en)
 		h.icon(k,r.position+Vector2(20,28),Color.WHITE if en else Color(.4,.4,.4),1.2); h.st.t(r.position+Vector2(40,25),Works.K[k].n if B else s.KIND[k][0],14,Hud.TX if en else Color(.45,.45,.45)); h.st.t(r.position+Vector2(40,45),"%d điểm"%c,14,Hud.ACC if en else Color(.45,.4,.3))
 func bar(W:float,H:float)->void:
 	if g.sel.is_empty(): return

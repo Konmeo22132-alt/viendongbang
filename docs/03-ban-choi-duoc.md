@@ -1,4 +1,4 @@
-# Viễn Đông Băng: tình trạng bản chơi được (cập nhật 26/12/2026)
+# Salient: tình trạng bản chơi được (cập nhật 26/12/2026)
 
 Chạy: nhấp đúp `Choi game.bat`. Người mới nên vào **Huấn luyện** trước.
 
@@ -18,8 +18,12 @@ Chạy: nhấp đúp `Choi game.bat`. Người mới nên vào **Huấn luyện*
 ## Chơi mạng
 Máy chủ tính toàn bộ trận, máy khách gửi lệnh (`net.gd`, cổng UDP 24555). Cùng LAN thì nhập địa chỉ hiện ở máy chủ. Windows sẽ hỏi quyền tường lửa ở lần tạo phòng đầu tiên. Hai máy phải cùng phiên bản game. Không có mã hóa hay máy chủ trung gian.
 
+- **Hai người chống hai máy** (`Net.coop`, map `hai0`..`hai3` theo độ khó): bản đồ riêng Bốn Cửa Ô (`Maps.HAI`), 5 cờ, mỗi bên 400 quân lực, mỗi ghế tối đa 30 quân.
+  - **Ghế** (`seat`): 0 chủ phòng, 1 và 3 hai máy địch, 2 khách. Số chẵn là phe ta. `pts`, `inc`, `pop`, `buy`, `gate`, `base` nhận ghế; cờ, quân lực, tầm nhìn tính theo phe (`team = seat & 1`).
+  - Khách rớt mạng thì trận chạy tiếp, `War.buddy` cho máy giữ quân ghế 2; khách vào lại thì trả quân.
+  - Lệnh thêm: `ping` (phím Z), `gift` (gửi 50 điểm). Một người vẫn chơi được bằng nút "Đồng đội là máy". Không lưu trận giữa chừng.
 - **VPN kiểu LAN**: trang Chơi mạng liệt kê địa chỉ kèm tên mạng (Radmin VPN, Tailscale, ZeroTier, Hamachi, LAN), có nút Chép. Ô địa chỉ nhận cả `ip:cổng`. Phòng tự hiện nếu mạng cho quảng bá (UDP 24556); Tailscale thì phải nhập địa chỉ.
-- **Rớt mạng**: im lặng 8 giây thì hai bên cắt, chủ phòng tạm dừng tối đa 120 giây, khách tự gọi lại trong 90 giây rồi dựng lại toàn bộ trận từ đầu.
+- **Rớt mạng (1 chọi 1)**: im lặng 8 giây thì hai bên cắt, chủ phòng tạm dừng tối đa 120 giây, khách tự gọi lại trong 90 giây rồi dựng lại toàn bộ trận từ đầu.
 - **Gói tin**: trạng thái và tin cậy đều chia dưới khoảng 1000 byte; ENet vẫn có lúc gộp tới gần 1392 byte.
 
 ## Mã nguồn (`project/scripts`)
@@ -39,12 +43,12 @@ main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) �
 | `KH=1 NG="60 40 3 10 11" tools/mang.sh` | như trên, giả lập trễ 60 ms, rung 40 ms, mất 3% gói, đứt 11 giây |
 | `SV=ws://127.0.0.1:18090 tools/mang.sh` | như trên, đi qua máy chủ web |
 | `node server/thu.js` | kiểm máy chủ web |
-| `tools/dong_goi_web.sh` | dựng `server/web` và `dist/VienDongBang-may-chu.zip`; `NHANH=1` để thử nhanh |
+| `tools/dong_goi_web.sh` | dựng `server/web` và `dist/Salient-may-chu.zip`; `NHANH=1` để thử nhanh |
 | `node tools/web_thu.js URL "kế hoạch"` | bấm thử bản web trong Edge ẩn, giả điện thoại nằm ngang; `M=pc` giả máy tính, `GL=1` đo lệnh WebGL |
 | `tools/web_app.sh "kế hoạch"` | bản app mở phòng, trình duyệt vào bằng link mời |
 | `tools/play.sh hd ""`, `cu ""` | tự chơi huấn luyện, thử cảm ứng (`TOUCH=1`) |
 | `tools/sach.sh "nhin chon"` | quay lại hình động cho sách hướng dẫn |
-| `tools/dong_goi.sh` | đóng gói `dist/VienDongBang.zip` (một file .exe và hướng dẫn) |
+| `tools/dong_goi.sh` | đóng gói `dist/Salient.zip` (một file .exe và hướng dẫn) |
 
 `tools/testproj` chứa liên kết (junction) tới thư mục thật trong `project`: đừng xóa đệ quy.
 

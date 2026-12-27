@@ -52,7 +52,7 @@ func cover(b:Dictionary)->void: # man cho, song qua luc doi canh
 func uncover()->void:
 	if veil: veil.queue_free(); veil=null
 	if Net.web(): JavaScriptBridge.eval("window.vdbCho&&vdbCho('')",true)
-func roster()->Array: return sim.squads.filter(func(s): return s.team==sim.me and not s.living().is_empty())+sim.vehs.filter(func(v): return v.team==sim.me and not v.dead and not v.auto and v.kind!="hmg")
+func roster()->Array: return sim.squads.filter(func(s): return s.seat==sim.seat and not s.living().is_empty())+sim.vehs.filter(func(v): return v.seat==sim.seat and not v.dead and not v.auto and v.kind!="hmg")
 func held()->bool: return sel.size()>0 and sel[0].hold_fire
 func describe()->String:
 	if sel.size()>1: return "Đã chọn %d đội"%sel.size()
@@ -98,7 +98,7 @@ func pick_w(s:Vector2): # cong trinh dich duoi chuot
 	return null
 func pick_v(s:Vector2): # xe cho linh cua ta
 	var b=null; var bd:=34.0
-	for v in sim.vehs: if v.team==sim.me and not v.dead and not v.auto and v.kind in ["apc","truck"]: var d:=hud.scr(v.pos+Vector3(0,1,0)).distance_to(s); if d<bd: bd=d; b=v
+	for v in sim.vehs: if v.seat==sim.seat and not v.dead and not v.auto and v.kind in ["apc","truck"]: var d:=hud.scr(v.pos+Vector3(0,1,0)).distance_to(s); if d<bd: bd=d; b=v
 	return b
 func order(p:Vector2,face:=Vector3.ZERO)->void:
 	var e=pick_e(p); fx.ui("click",-6); var tv=pick_v(p) if face==Vector3.ZERO and mode=="" else null
@@ -113,7 +113,7 @@ func order(p:Vector2,face:=Vector3.ZERO)->void:
 func ids(a:Array)->Array: return a.map(func(q): return [q is Squad,q.id])
 func cmd(c:Array)->bool: # moi lenh cua nguoi choi di qua day, de choi mang gui di duoc
 	if war.net and war.net.client(): war.net.send(c); return true
-	return war.run(sim.me,c)
+	return war.run(sim.seat,c)
 func act(id:String,r:=Rect2())->void:
 	fx.ui("click",-6); var a:=id.split(":"); if auto=="truyen": print("  bam ",id," tai ",mouse)
 	match a[0]:
@@ -125,7 +125,7 @@ func act(id:String,r:=Rect2())->void:
 		"dv": hud.st.pick_vet(int(a[1]))
 		"da": hud.st.pick_open(hud.st.mi)
 		"mp": mapk=a[1]
-		"go": go({camp={mode="mission",id=int(a[2]) if a.size()>2 else 0},tut={mode="tutorial"},sk={mode="skirmish",diff=diff,map=mapk},load={mode="load",slot=a[2] if a.size()>2 else ""}}[a[1]])
+		"go": go({camp={mode="mission",id=int(a[2]) if a.size()>2 else 0},tut={mode="tutorial"},sk={mode="skirmish",diff=diff,map=mapk},hai={mode="hai",map="hai%d"%Net.lvl},load={mode="load",slot=a[2] if a.size()>2 else ""}}[a[1]])
 		"pg": page=a[1]; info=""
 		"bk": hud.bk.go(int(a[1]))
 		"tutskip": if war.tut: war.tut.skip()
@@ -166,6 +166,11 @@ func act(id:String,r:=Rect2())->void:
 		"tc": th.act(a[1])
 		"ed": hud.type(a[1])
 		"mpn": mapk=a[1]; if Net.live: Net.live.pick(a[1])
+		"nm","nd":
+			if a[0]=="nm": Net.coop=a[1]=="1"
+			else: Net.lvl=int(a[1])
+			if Net.live and Net.live.host: Net.live.pick(Net.mkey(mapk))
+		"gift": if not cmd(["gift"]): sim.say("Cần ít nhất 50 điểm để gửi",null,Color(1,.6,.4))
 		"tw":
 			if war.tw==null or sim.over>=0: return
 			if Twist.AB[a[1]][1]: mode="" if mode==id else id
@@ -230,6 +235,7 @@ func _input(e:InputEvent)->void:
 			"slow": if not war.net: Engine.time_scale=.35 if Engine.time_scale>.9 else 1.0
 			"trench": mode="" if mode=="b:trench" else "b:trench"
 			"build": tab=(tab+1)%4
+			"ping": if war.co: cmd(["ping",(world_at(mouse) if not hud.miniR.has_point(mouse) else mini_at())*Vector3(1,0,1)])
 			"save": act("save:nhanh")
 			"load": if Store.has("nhanh") and not war.net: act("go:load:nhanh")
 			"": if kc>=KEY_0 and kc<=KEY_9: var k:int=kc-KEY_0; act("sq:%d"%(k if k>0 else 10))
@@ -283,7 +289,8 @@ func mode_click()->void: # bam vao chien truong khi dang o mot che do lenh
 		else: cmd(["fire",ids(sel),world_at(mouse)])
 		mode=""; fx.ui("click",-6)
 	else: order(mouse)
-func mini_go()->void: var q:=(mouse-hud.miniR.position)/hud.miniR.size*192-Vector2(96,96); rig.tf=Vector3(q.x,0,q.y)
+func mini_at()->Vector3: var q:=(mouse-hud.miniR.position)/hud.miniR.size*192-Vector2(96,96); return Vector3(q.x,0,q.y)
+func mini_go()->void: rig.tf=mini_at()
 func select(add:bool)->void:
 	var hit:=[]; var box:=d0.distance_to(mouse)>8; var r:=Rect2(d0,mouse-d0).abs(); var bd:=30.0
 	for q in roster():
@@ -417,6 +424,7 @@ func _nett()->void: # hai ban chay tren cung may, chi nghe 127.0.0.1
 			print("khach vao phong cho: ",Net.live.pname); Net.live.pick(mapk); await _w(.3); Net.live.begin_()
 		return
 	var n=war.net; var W:=func(t:float): while is_inside_tree() and sim.time<t and sim.over<0: await get_tree().process_frame
+	if war.co: await _netco(h,n,W); return
 	await W.call(3.0)
 	if not h:
 		print("khach: quan ",roster().size()," me ",sim.me); while roster().size()<7: await _w(.2)
@@ -439,6 +447,39 @@ func _nett()->void: # hai ban chay tren cung may, chi nghe 127.0.0.1
 		await W.call(999.0)
 		if not is_inside_tree(): return
 		await _w(.3); print("khach thay ket thuc: over=",sim.over," me ",sim.me); await _snap("n3")
+	get_tree().quit()
+func _sum()->String: # tom tat de so hai may
+	var f:=func(n): return "%d/%d/%d"%[sim.pop(n),sim.squads.filter(func(q): return q.seat==n and not q.living().is_empty()).size(),sim.vehs.filter(func(v): return v.seat==n and not v.dead).size()]
+	return "t%.0f ghe %s diem %s ve %s co %s ct %d ke chet %d"%[sim.time,range(4).map(f),sim.pts.map(func(x): return int(x)),sim.tickets.map(func(x): return int(x)),town.flags.map(func(q): return q.own),works.items.size(),sim.units.filter(func(u): return u.st==Unit.DEAD).size()]
+func _netco(h:bool,n,W:Callable)->void: # hai nguoi chong hai may
+	await W.call(3.0); var R:=func(s:String): print("CHU   " if h else "KHACH ",s," | ",_sum())
+	if h: war.ai(0,1); print("may dich ",sim.ais.map(func(a): return [a.n,a.cm,a.lv]))
+	else:
+		while roster().size()<4: await _w(.2)
+		if not is_inside_tree(): return
+		var q=roster()[0]; var c0:Vector3=q.center(); var p0:float=sim.pts[0]; var n0:=roster().size(); print("ghe ",sim.seat," quan ",roster().map(func(x): return x.name))
+		cmd(["move",ids([q]),Vector3(56,0,30),false,-1,Vector3.ZERO]); cmd(["buy","rifle"]); cmd(["build","trench",Vector3(48,0,56),Vector3(56,0,56),ids(roster().filter(func(x): return x is Squad and x.kind=="eng"))]); cmd(["ping",Vector3(0,0,0)])
+		var al=sim.squads.filter(func(x): return x.seat==0)[0]; cmd(["move",[[true,al.id]],Vector3(-80,0,60),false,-1,Vector3.ZERO]); await _w(3.0)
+		print("lenh: di duoc ",c0.distance_to(q.center())>3," mua duoc ",roster().size()>n0," hao ",works.items.filter(func(i): return i.k=="trench" and i.seat==2).size()," danh dau ",sim.pings.size()," khong dieu duoc quan ban ",al.dest.distance_to(Vector3(-80,0,60))>5)
+		p0=sim.pts[0]; var p2:float=sim.pts[2]; cmd(["gift"]); await _w(1.0); print("gui diem: ",int(p2)," -> ",int(sim.pts[2])," ban ",int(p0)," -> ",int(sim.pts[0]))
+		for i in 60: cmd(["buy","rifle"])
+		await _w(1.0); print("mua lien tuc: quan ",sim.pop(2)," gioi han ",sim.limit)
+	await W.call(24.0); R.call("truoc"); rig.tf=Vector3(54,0,34) if not h else Vector3(-54,0,34); await _w(1.0)
+	if DisplayServer.get_name()!="headless": await _snap("h1" if h else "k1")
+	if not h and stage==0: stage=1; print("khach tu ngat mang"); n._left(n.other); n.peer.close(); n.ct=float(OS.get_environment("VANG")) if OS.has_environment("VANG") else 14.0; return
+	if h:
+		var was:=false; var t0:=sim.time
+		while is_inside_tree() and sim.over<0 and sim.time<t0+45:
+			if not was and sim.ais.any(func(a): return a.n==2): was=true; print("may giu quan thay luc ",int(sim.time)," | ",war.net.status())
+			if was and not sim.ais.any(func(a): return a.n==2): print("ban quay lai luc ",int(sim.time)); break
+			await get_tree().process_frame
+		await _w(6.0); R.call("sau"); await _w(1.0); sim.tickets[1]=0; await _w(3.0)
+	else:
+		await _w(6.0); R.call("sau")
+		if DisplayServer.get_name()!="headless": await _snap("k2")
+		while is_inside_tree() and sim.over<0: await _w(.1)
+		if not is_inside_tree(): return
+		await _w(.3); print("khach thay ket thuc over=",sim.over," thang ",sim.over==sim.me); if DisplayServer.get_name()!="headless": await _snap("k3")
 	get_tree().quit()
 func _inp()->void: # menu
 	await _w(.6); await _snap("m0")

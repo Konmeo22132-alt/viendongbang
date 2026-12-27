@@ -14,12 +14,12 @@ def ff(*a): subprocess.run(['ffmpeg','-y','-v','error',*a],check=True)
 def ten(p,d,t0=1.2): # chu ten game: loe sang roi nguoi dan, gian chu cham
     import numpy as np
     from PIL import Image,ImageDraw,ImageFont,ImageFilter
-    W,H=1920,420; S='VIỄN ĐÔNG BĂNG'; F=ImageFont.truetype('C:/Windows/Fonts/bahnschrift.ttf',150); F.set_variation_by_axes([600,88]); n=int((d-t0)*60)
+    W,H=1920,420; S='SALIENT'; F=ImageFont.truetype('C:/Windows/Fonts/bahnschrift.ttf',150); F.set_variation_by_axes([600,88]); n=int((d-t0)*60)
     w=[F.getlength(c) for c in S]; big=Image.new('L',(W*2,H*2)); G=ImageFont.truetype('C:/Windows/Fonts/bahnschrift.ttf',300); G.set_variation_by_axes([600,88])
     pr=subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgba','-s',f'{W}x{H}','-r','60','-i','-','-c:v','png',p],stdin=subprocess.PIPE)
     rng=np.random.default_rng(3); gx=np.linspace(0,1,W)[None,:]; mask=None
     for i in range(n):
-        t=i/60; tr=20+5.5*t
+        t=i/60; tr=56+5.5*t
         if i%2==0 or mask is None:
             m=Image.new('L',(W*2,H*2)); D=ImageDraw.Draw(m); x=W-(sum(w)+tr*(len(S)-1)); 
             for c,k in zip(S,w): D.text((x,H-190),c,font=G,fill=255); x+=2*(k+tr)
@@ -51,4 +51,4 @@ def dung(out):
     ff('-i',R+'hinh.mp4','-i',R+'tron.wav','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-strict','-2','-b:a','256k','-movflags','+faststart',R+'../'+out); print('tong',t)
 if __name__=='__main__':
     if sys.argv[1]=='map': print(cf(sys.argv[2]))
-    else: dung(sys.argv[2] if len(sys.argv)>2 else 'Vien-Dong-Bang-trailer-dien-anh.mp4')
+    else: dung(sys.argv[2] if len(sys.argv)>2 else 'Salient-trailer.mp4')

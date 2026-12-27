@@ -370,21 +370,34 @@ func tut_done(W:float,H:float)->void:
 func maps_row(p:Vector2,w0:float,sel_:String,en:bool)->void:
 	var cw:=(w0-32)/5.0
 	for i in 5: var k:String=Biome.ORDER[i]; var r:=Rect2(p+Vector2(i*(cw+8),0),Vector2(cw,58)); var on:=sel_==k; cover(k,r,Color.WHITE if on else Color(.42,.42,.42)); h.draw_rect(r,YL if on else Color(1,1,1,.2),false,3 if on else 1); t(Vector2(r.position.x,r.end.y+18),Biome.NAME[k],13,WH if on else GR,on,1,cw); if en: h.btn.append([r,"mpn:"+k,true])
+func mode_row(p:Vector2,w0:float,m:String,en:bool)->void: # chon kieu choi, roi ban do hoac do kho
+	var co:=m.begins_with("hai"); var L:=[["nm:1","2 NGƯỜI CHỐNG 2 MÁY",co],["nm:0","1 CHỌI 1",not co]]; var bw:=(w0-10)/2
+	for i in 2:
+		var r:=Rect2(p+Vector2(i*(bw+10),0),Vector2(bw,40)); rr(r,Color(YL,.95) if L[i][2] else Color(.09,.10,.11),6,Color(1,1,1,.2),1); t(r.position+Vector2(0,26),L[i][1],16,Color(.06,.06,.07) if L[i][2] else (WH if en else GR),true,1,bw)
+		if en and not L[i][2]: h.btn.append([r,L[i][0],true])
+	if not co: maps_row(p+Vector2(0,50),w0,m,en); return
+	var q:=Rect2(p+Vector2(0,50),Vector2(w0*.34,76)); cover("hai",q,Color.WHITE); h.draw_rect(q,YL,false,3); quad(Rect2(q.position.x,q.end.y-30,q.size.x,30),Color(0,0,0,0),Color(0,0,0,0),Color(0,0,0,.85),Color(0,0,0,.85)); t(Vector2(q.position.x+10,q.end.y-9),"Bốn Cửa Ô",15)
+	var x:=q.end.x+14; var dw:=(p.x+w0-x-18)/4; t(Vector2(x,q.position.y+14),"Hai máy địch đánh ở mức",14,GR,false); var lv:=int(m.substr(3))
+	for i in 4: var r:=Rect2(x+i*(dw+6),q.position.y+26,dw,50); rr(r,Color(YL,.22) if i==lv else Color(.09,.10,.11),6,YL if i==lv else Color(1,1,1,.2),2 if i==lv else 1); t(r.position+Vector2(0,31),War.DIFF[i],15 if W_()>1200 else 13,WH if i==lv or en else GR,i==lv,1,dw); if en: h.btn.append([r,"nd:%d"%i,true])
+func W_()->float: return h.size.x
 func card_(r:Rect2,s:String)->void: rr(r,Color(.055,.065,.075,.93),10,Color(1,1,1,.14),1); t(r.position+Vector2(22,38),s,24)
 func net_page(W:float,H:float)->void:
 	h.draw_rect(Rect2(0,0,W,H),Color(.02,.03,.04,.80)); t(Vector2(60,70),"Chơi mạng",44); var L=Net.live; var x0:=60.0; var cw:=(W-144)/2.0; var x1:=x0+cw+24; var y:=98.0; var ch_:=H-98-150
 	for e in h.eds.values(): if L!=null: e.visible=false
 	if L==null:
 		Net.look(); t(Vector2(W-470,66),"Tên của bạn",16,GR,false,2,130); h.field("name",Rect2(W-326,40,266,40)); var U:=Net.wsurl(Cfg.v.sv)
-		card_(Rect2(x0,y,cw,ch_),"Tạo phòng"); t(Vector2(x0+22,y+64),"Chọn bản đồ, rồi gửi mã cho bạn bè.",15,GR,false); maps_row(Vector2(x0+22,y+80),cw-44,g.mapk,true)
+		card_(Rect2(x0,y,cw,ch_),"Tạo phòng"); t(Vector2(x0+22,y+64),("Chọn kiểu chơi. Hai máy cùng mạng thì bấm nút LAN." if not Net.web() else "Chọn kiểu chơi, tạo phòng, rồi gửi mã cho bạn bè."),15,GR,false); mode_row(Vector2(x0+22,y+78),cw-44,Net.mkey(g.mapk),true); y+=46
 		btn(Rect2(x0+22,y+176,cw-44,60),"net:hostw","TẠO PHÒNG TRÊN MÁY CHỦ WEB" if W>1200 else "TẠO PHÒNG QUA WEB",YL,20,U!="",true); t(Vector2(x0+22,y+258),"Bạn bè vào được bằng máy tính, trình duyệt hoặc điện thoại." if U!="" else "Cần địa chỉ máy chủ web ở dòng cuối trang.",14,GR,false)
 		var pr:=Rect2(x0+22,y+272,28,28); rr(pr,YL if Cfg.v.pub else Color(.1,.11,.12),5,Color(1,1,1,.5),1); if Cfg.v.pub: h.draw_polyline(PackedVector2Array([pr.position+Vector2(6,15),pr.position+Vector2(12,21),pr.position+Vector2(22,8)]),Color(.05,.05,.06),3,true)
 		h.btn.append([Rect2(pr.position,Vector2(330,28)),"net:pub",true]); t(pr.position+Vector2(38,20),"Hiện phòng trong danh sách chung",15,WH,false)
-		if not Net.web(): btn(Rect2(x0+22,y+318,cw-44,46),"net:host","Tạo phòng qua LAN hoặc VPN",WH,17); t(Vector2(x0+22,y+386),"Cùng Wi-Fi, hoặc cùng Radmin VPN, Tailscale, ZeroTier, Hamachi.",14,GR,false)
+		var hw:=(cw-54)*(.62 if Net.coop else 1.0)+(0.0 if Net.coop else 10.0)
+		if not Net.web(): btn(Rect2(x0+22,y+312,hw,48),"net:host","TẠO PHÒNG CÙNG MẠNG (LAN)",YL if U=="" else WH,17,true,U==""); t(Vector2(x0+22,y+382),"Cùng Wi-Fi, cùng dây mạng, hoặc cùng VPN như Radmin, Tailscale.",14,GR,false)
+		if Net.coop: btn(Rect2(x0+cw-22-(cw-54)*.38,y+312,(cw-54)*.38,48) if not Net.web() else Rect2(x0+22,y+312,cw-44,48),"go:hai","Đồng đội là máy",WH,16)
+		y-=46
 		card_(Rect2(x1,y,cw,ch_),"Vào phòng"); h.field("ip",Rect2(x1+22,y+58,cw-44-152,48)); btn(Rect2(x1+cw-22-142,y+58,142,48),"net:join","Vào phòng",YL,18,true,true)
 		t(Vector2(x1+22,y+140),"Phòng đang chờ",18,YL); var yy:=y+154; var R:=[]
-		for q in Net.wrooms: R.append(["net:to:"+str(q.c),str(q.n).left(20),Biome.NAME.get(q.get("m",""),""),"Web",int(q.get("v",0))==Net.VER])
-		for ip in Net.rooms: R.append(["net:to:"+ip,ip,"","LAN",Net.rooms[ip][1]==Net.VER])
+		for q in Net.wrooms: R.append(["net:to:"+str(q.c),str(q.n).left(20),Net.mname(str(q.get("m",""))),"Web",int(q.get("v",0))==Net.VER])
+		for ip in Net.rooms: R.append(["net:to:"+ip,("Phòng của "+Net.rooms[ip][3]) if Net.rooms[ip][3]!="" else ip,Net.mname(Net.rooms[ip][2]),"LAN",Net.rooms[ip][1]==Net.VER])
 		if R.is_empty(): para(Vector2(x1+22,yy+22),"Chưa thấy phòng nào. Bạn có thể tạo phòng, hoặc nhập mã 5 ký tự mà bạn bè gửi.",cw-44,15)
 		for q in R.slice(0,int((ch_-164)/54)): var r:=Rect2(x1+22,yy,cw-44,48); btn(r,q[0],"",WH,16,q[4]); t(r.position+Vector2(20,30),q[1],18,WH if q[4] else GR); t(r.position+Vector2(0,30),(q[2]+"   "+q[3]) if q[4] else "khác phiên bản",15,GR,false,2,r.size.x-20); yy+=54
 		var by:=H-140; var c:=Color(.45,.85,.5) if Net.lobP>=0 else (Color(1,.75,.3) if U!="" else Color(.5,.5,.5)); h.draw_circle(Vector2(x0+8,by+20),6,c); t(Vector2(x0+24,by+26),"Máy chủ web",16)
@@ -397,15 +410,16 @@ func net_page(W:float,H:float)->void:
 			t(Vector2(0,y+84),"Mã phòng",18,GR,false,1,W); t(Vector2(0,y+170),ls(L.code) if L.code!="" else "...",84,YL,true,1,W); if L.code!="": t(Vector2(0,y+206),Net.link(L.code),17,GR,false,1,W)
 			btn(Rect2(W/2-260,y+230,250,54),"net:link","Chép đường dẫn",YL,19,L.code!="",true); btn(Rect2(W/2+10,y+230,250,54),"net:code","Chép mã",WH,19,L.code!=""); t(Vector2(0,y+316),"Gửi đường dẫn cho bạn bè. Mở bằng điện thoại hay máy tính đều vào thẳng phòng.",15,GR,false,1,W)
 		elif L.host:
-			var A:=Net.addrs(); t(Vector2(x0+22,y+70),"Gửi cho bạn bè một địa chỉ dưới đây. Nếu Windows hỏi về tường lửa, hãy cho phép cả hai loại mạng." if A.size()>0 else "Không thấy mạng nào. Hãy bật Wi-Fi hoặc VPN.",15,GR,false); var yy:=y+90
+			var A:=Net.addrs(); t(Vector2(x0+22,y+70),"Máy kia cùng mạng chỉ cần mở Chơi mạng là thấy phòng này. Không thấy thì nhập địa chỉ dưới đây. Windows hỏi tường lửa thì cho phép cả hai loại mạng." if A.size()>0 else "Không thấy mạng nào. Hãy bật Wi-Fi hoặc VPN.",15,GR,false); var yy:=y+90
 			for q in A.slice(0,5): rr(Rect2(x0+22,yy,520,46),Color(.09,.10,.11),6,Color(1,1,1,.15),1); t(Vector2(x0+38,yy+31),q[0],20); t(Vector2(x0+250,yy+30),q[1],15,GR,false); btn(Rect2(x0+556,yy,110,46),"net:cp:"+q[0],"Chép",WH,16); yy+=54
-		maps_row(Vector2(W/2-300,y+ch_-92),600,L.map,true) if L.host else t(Vector2(0,y+ch_*.5),L.note,20,WH,true,1,W)
+		if L.host: mode_row(Vector2(W/2-360,y+ch_-140),720,L.map,true)
+		else: t(Vector2(0,y+ch_*.5),L.note,20,WH,true,1,W)
 	else: # da du hai nguoi
-		card_(Rect2(x0,y,W-120,ch_),"Đủ hai người"); var P:=[[Cfg.v.name,"Bạn",Hud.US],[L.pname,"Đối thủ",Hud.EN]]
+		card_(Rect2(x0,y,W-120,ch_),"Đủ hai người"); var P:=[[Cfg.v.name,"Bạn",Hud.US],[L.pname,"Đồng đội" if L.co() else "Đối thủ",Hud.ALLY if L.co() else Hud.EN]]
 		for i in 2: var r:=Rect2(W/2-440+i*460,y+64,420,104); rr(r,Color(P[i][2],.16),10,Color(P[i][2],.8),2); t(r.position+Vector2(24,46),P[i][0],28); t(r.position+Vector2(24,78),P[i][1]+(" · chủ phòng" if L.host==(i==0) else ""),16,GR,false)
-		t(Vector2(0,y+126),"VS",26,YL,true,1,W); maps_row(Vector2(W/2-360,y+206),720,L.map,L.host)
-		if L.host: btn(Rect2(W/2-190,y+310,380,64),"net:go","BẮT ĐẦU",YL,24,true,true)
-		else: t(Vector2(0,y+346),"Chờ chủ phòng bấm bắt đầu",20,YL,true,1,W)
+		t(Vector2(0,y+126),"+" if L.co() else "VS",26,YL,true,1,W); mode_row(Vector2(W/2-360,y+184),720,L.map,L.host)
+		if L.host: btn(Rect2(W/2-190,y+334,380,64),"net:go","BẮT ĐẦU",YL,24,true,true)
+		else: t(Vector2(0,y+366),"Chờ chủ phòng bấm bắt đầu",20,YL,true,1,W)
 	var ms_:String=Net.note if L==null else ""; if g.info!="": ms_=g.info
 	t(Vector2(x0+220 if L!=null else x0+196,H-46),ms_.replace("\n"," "),16,YL,false)
 	if L!=null: btn(Rect2(x0,H-76,200,48),"net:stop","Rời phòng",WH,17)

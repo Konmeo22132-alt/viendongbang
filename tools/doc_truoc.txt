@@ -1,15 +1,26 @@
-VIỄN ĐÔNG BĂNG
+SALIENT
 
 CÁCH MỞ
-- Giải nén cả thư mục rồi mở VienDongBang.exe. Không cần cài đặt.
+- Giải nén cả thư mục rồi mở Salient.exe. Không cần cài đặt.
 - Windows có thể báo "Windows protected your PC" vì file chưa có chữ ký số.
   Bấm More info > Run anyway nếu bạn tin người gửi.
 - Máy yếu: vào Cài đặt, giảm bóng đổ, hiệu ứng và độ phân giải 3D.
 - Lần đầu nên chơi mục Huấn luyện. Sách hướng dẫn trong game có hình động
   cho từng thao tác.
 
+HAI NGƯỜI CHỐNG HAI MÁY, CÙNG WI-FI HOẶC CÙNG DÂY MẠNG
+1. Cả hai máy dùng cùng một bản game này.
+2. Người thứ nhất: Chơi mạng > 2 NGƯỜI CHỐNG 2 MÁY > chọn độ khó >
+   TẠO PHÒNG CÙNG MẠNG (LAN). Windows hỏi tường lửa thì đánh dấu cả hai ô
+   Private và Public rồi bấm Allow access.
+3. Người thứ hai: mở Chơi mạng, đợi vài giây, bấm vào phòng hiện ra.
+   Không thấy phòng thì nhập địa chỉ "mạng LAN" hiện trên máy người thứ nhất.
+4. Người thứ nhất bấm BẮT ĐẦU.
+Mỗi người có quân và điểm riêng. Bấm Z để chỉ chỗ cho bạn, nút trên cùng để
+gửi 50 điểm. Bạn rớt mạng thì máy giữ quân thay tới khi bạn vào lại.
+
 CHƠI VỚI BẠN DÙNG TRÌNH DUYỆT HOẶC ĐIỆN THOẠI
-Cần một người dựng máy chủ web (xem gói VienDongBang-may-chu.zip).
+Cần một người dựng máy chủ web (xem gói Salient-may-chu.zip).
 1. Chơi mạng > ô Máy chủ web > nhập địa chỉ mà bạn bè mở trên trình duyệt.
 2. Bấm TẠO PHÒNG TRÊN MÁY CHỦ WEB rồi gửi mã 5 ký tự, hoặc nhập mã của bạn mình.
 Cách này không cần VPN và không cần mở tường lửa.
@@ -22,11 +33,11 @@ CHƠI HAI NGƯỜI QUA MẠNG VPN HOẶC CÙNG WI-FI
 2. Chủ phòng: Chơi mạng > Tạo phòng. Nếu Windows hỏi về tường lửa,
    đánh dấu cho phép cả mạng riêng (Private) và mạng công cộng (Public).
 3. Bấm Chép cạnh địa chỉ có tên VPN đang dùng, gửi cho người kia.
-4. Người kia: Chơi mạng, chọn phòng trong danh sách "Phòng tìm thấy",
+4. Người kia: Chơi mạng, chọn phòng trong danh sách "Phòng đang chờ",
    hoặc dán địa chỉ rồi bấm Vào phòng.
 Tailscale không tự hiện phòng, phải nhập địa chỉ (dạng 100.x.x.x).
 
-NẾU RỚT MẠNG
+NẾU RỚT MẠNG (CHẾ ĐỘ 1 CHỌI 1)
 Trận tạm dừng tối đa 2 phút, máy khách tự nối lại. Nếu game của khách bị văng,
 mở lại và bấm Vào phòng trong 2 phút là vào tiếp trận cũ.
 Tự thoát game hoặc về menu thì coi như bỏ trận.
@@ -35,7 +46,7 @@ KHÔNG VÀO ĐƯỢC PHÒNG
 - Hai máy phải dùng cùng một bản game.
 - Kiểm tra VPN ở cả hai máy đang bật và thấy nhau.
 - Trên máy chủ phòng: Windows Security > Firewall & network protection >
-  Allow an app through firewall, cho phép VienDongBang ở cả hai cột.
+  Allow an app through firewall, cho phép Salient ở cả hai cột.
 - Game dùng cổng UDP 24555, và 24556 để tìm phòng.
 
 GIẤY PHÉP

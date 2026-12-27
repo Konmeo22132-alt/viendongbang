@@ -5,7 +5,7 @@ const START:=[[["rifle",20,72],["rifle",34,70],["mg",14,64],["at",38,62],["eng",
 const SKY:={day=[Color(1,.90,.76),.91,Color(.66,.72,.88),.56,Color(1,1,1)],dawn=[Color(1,.82,.66),.88,Color(.68,.71,.87),.57,Color(1,.98,.97)],dusk=[Color(1,.74,.50),.84,Color(.62,.63,.80),.54,Color(1,.97,.93)],night=[Color(.70,.78,1),.44,Color(.50,.56,.76),.52,Color(.88,.92,1)],storm=[Color(.86,.90,1),.55,Color(.70,.76,.90),.72,Color(.93,.96,1)],
 	rain=[Color(.90,.93,.96),.58,Color(.66,.72,.78),.66,Color(.95,.98,1)],mist=[Color(1,.93,.82),.60,Color(.76,.78,.78),.74,Color(1,1,.97)],heat=[Color(1,.93,.78),1.02,Color(.72,.72,.78),.50,Color(1.02,1,.95)],sand=[Color(1,.74,.44),.66,Color(.86,.68,.48),.66,Color(1.03,.93,.80)],
 	storm2=[Color(.78,.88,.92),.52,Color(.60,.70,.76),.82,Color(.90,.98,.99)],ash=[Color(1,.78,.62),.62,Color(.60,.58,.64),.66,Color(1,.95,.92)],ember=[Color(1,.56,.34),.80,Color(.62,.52,.58),.72,Color(1.05,.92,.86)]}
-var g; var s:Sim; var cf:={}; var M:={}; var net=null; var t0:=0.0; var hold:=0.0; var bad:=0.0; var step:=0; var chk:=0.0; var done:=[]; var wave:=0.0; var kills:=0; var tut:Tutor; var saved:=false; var ti:=0; var line:=[]; var stars:=0; var lost_:=0; var tw:Twist=null; var bro:=[]; var rep:={}; var foe:="" # bro: doi mang vao tran, rep: tong ket doi, foe: chi huy dich
+var g; var s:Sim; var cf:={}; var M:={}; var net=null; var t0:=0.0; var hold:=0.0; var bad:=0.0; var step:=0; var chk:=0.0; var done:=[]; var wave:=0.0; var kills:=0; var tut:Tutor; var saved:=false; var ti:=0; var line:=[]; var stars:=0; var lost_:=0; var tw:Twist=null; var bro:=[]; var rep:={}; var foe:=""; var foe2:=""; var co:=false # bro: doi mang vao tran, rep: tong ket doi, foe: chi huy dich
 func start(c:Dictionary)->void:
 	s=g.sim; cf=c; var d:=-1; var data=null
 	if c.get("mode","")=="load":
@@ -13,8 +13,10 @@ func start(c:Dictionary)->void:
 		else: cf=data.cf; c=cf
 	if g.auto=="ft" and OS.get_environment("PLAN")!="luu" and not OS.has_environment("CF"): c.mode="tutorial"
 	var md:String=c.get("mode","menu"); d=c.get("diff",1); sky("day")
-	var cl:bool=md=="net" and Net.live and not Net.live.host; s.me=int(cl); Sim.COL=[Color(.80,.14,.10),Color(.16,.36,.85)] if cl else [Color(.16,.36,.85),Color(.80,.14,.10)]
-	for h in 2:
+	var cl:bool=md=="net" and Net.live and not Net.live.host; s.me=int(cl); Sim.COL=[Color(.80,.14,.10),Color(.16,.36,.85)] if cl else [Color(.16,.36,.85),Color(.80,.14,.10)]; Sim.CS=Sim.COL; s.seat=s.me; co=Biome.coop(c)
+	if co: # hai nguoi chung phe 0: ghe 0 va ghe 2. Quan minh luon xanh duong, quan ban luon xanh ngoc
+		var a:=Color(.16,.36,.85); var b:=Color(.06,.60,.50); s.me=0; s.seat=2 if cl else 0; Sim.COL=[a,Color(.80,.14,.10)]; Sim.CS=[b if cl else a,Color(.80,.14,.10),a if cl else b,Color(.90,.44,.06)]
+	for h in Biome.seats():
 		g.works.clear(Biome.base(h),6); if data==null: g.works.add(h,"hq",Biome.base(h),Biome.face(h),true)
 	match md:
 		"mission":
@@ -29,6 +31,7 @@ func start(c:Dictionary)->void:
 		"tutorial":
 			s.bleed=0; s.pts=[420.0,0.0]; s.inc=[1.0,0.0]; s.skill=[1.3,.3]; if data==null: put(0,[["rifle",20,72],["eng",32,74],["apc",27,66]])
 			tut=Tutor.new(); tut.w=self; tut.g=g
+		"net","hai" when co: _coop()
 		"net":
 			net=Net.live; s.pts=[320.0,320.0]
 			if net.host: put(0,home(0)); put(1,home(1))
@@ -51,20 +54,33 @@ func start(c:Dictionary)->void:
 	elif md=="mission":
 		var c0:=Vector3.ZERO; for q in g.roster(): c0+=(q.center() if q is Squad else q.pos)/g.roster().size()
 		look(c0)
-	else: look(Biome.gate(s.me)+Biome.fwd(s.me)*29)
+	else: look(Biome.gate(s.seat)+Biome.fwd(s.seat)*29)
 	if md=="mission" and M.win=="hq": for i in g.works.items: if i.k=="hq" and i.team==1: i.mhp=1500.0; i.hp=minf(i.hp,1500.0)
 	if md=="menu": g.rig.tf=Vector3(6,0,6); g.rig.focus=g.rig.tf; g.rig.tsize=64; g.rig.size=64
-	elif data==null: s.say({mission="Nhiệm vụ: "+M.get("n",""),tutorial="Huấn luyện bắt đầu"}.get(md,"Giữ A, B, C để rút cạn quân lực của địch"),null,Color(.95,.72,.30))
+	elif data==null: s.say({mission="Nhiệm vụ: "+M.get("n",""),tutorial="Huấn luyện bắt đầu"}.get(md,"Cùng đồng đội giữ nhiều cờ hơn địch để rút cạn quân lực của chúng" if co else "Giữ A, B, C để rút cạn quân lực của địch"),null,Color(.95,.72,.30))
 func home(t:int)->Array: # doi hinh mac dinh, dat theo cua vao cua ban do
 	if Biome.P.is_empty(): return START[t]
 	var F:=Biome.fwd(t); var R:=Vector3(-F.z,0,F.x); return START[t].map(func(q): var p:Vector3=Biome.gate(t)+F*(91-absf(q[2]))+R*(q[1]-27); return [q[0],p.x,p.z])
+func _coop()->void:
+	var d:=clampi(int(str(cf.map).substr(3)),0,3); s.pts=[300.0,300.0,300.0,300.0]; var e:float=[.62,.85,1.05,1.25][d]; var u:float=[1.25,1.0,1.0,1.0][d]; s.inc=[u,e,u,e]; s.skill=[1.0,[.5,.78,.95,1.08][d]]; s.limit=30; s.tmax=400.0; s.tickets=[400.0,400.0]
+	net=Net.live if cf.mode=="net" else null
+	if net==null or net.host:
+		for n in 4: put(n,Biome.P.qs[n])
+		var L:=Tuong.CH.duplicate(); L.shuffle(); foe=L[0]; foe2=L[1]; ai(1,d); ai(3,d)
+		if net==null: ai(2,1)
+		if g.auto=="ai": s.both_ai=true; ai(0,1)
+	if net: net.begin(self)
+func buddy(on:bool)->void: # may giu quan thay khi ban choi cung mat ket noi
+	for a in s.ais.duplicate(): if a.n==2: s.ais.erase(a)
+	if on: ai(2,1)
+func mate()->String: return net.pname if net and net.pname!="" else "Đồng đội"
 func wall(a:Vector3,b:Vector3)->void:
 	var L:=a.distance_to(b); var n:=int(round(L/3.0)); var y:=atan2(b.x-a.x,b.z-a.z)-PI/2
 	for i in n: g.works.add(1,"wall",a.lerp(b,(i+.5)/n),y,true)
 func look(p:Vector3)->void: g.rig.tf=p*Vector3(1,0,1); g.rig.focus=g.rig.tf
-func title()->String: return "Chương %s, phần %d: %s"%[Story.CH[Story.ch(cf.id)].r,int(cf.id)%5+1,M.n] if cf.get("mode","")=="mission" else ("Huấn luyện" if cf.get("mode","")=="tutorial" else "Đánh nhanh, %s"%DIFF[cf.get("diff",1)])
+func title()->String: return "Chương %s, phần %d: %s"%[Story.CH[Story.ch(cf.id)].r,int(cf.id)%5+1,M.n] if cf.get("mode","")=="mission" else ("Huấn luyện" if cf.get("mode","")=="tutorial" else ("Hai người chống hai máy" if co else "Đánh nhanh, %s"%DIFF[cf.get("diff",1)]))
 func ai(t:int,lv:int,post:="war")->void:
-	var a:=AI.new(); a.setup(g,t,lv,post); s.ais.append(a); if t==1 and foe!="": a.lead(foe)
+	var a:=AI.new(); a.setup(g,t,lv,post); s.ais.append(a); if t&1 and foe!="": a.lead(foe if t==1 else foe2)
 	if post=="hold": var zz:Array=M.get("zone",[30,0]); a.zone=Vector3(zz[0],0,zz[1]); a.post="static" if lv==0 else "hold"
 func _vary(L:Array)->Array: # moi lan choi lech di mot chut: vi tri va vai doi dich
 	if OS.has_environment("COD"): return L
@@ -104,26 +120,27 @@ func unpack(d:Dictionary)->void:
 func pick(t:int,a:Array)->Array:
 	var o:=[]
 	for e in a:
-		if e[0]: if e[1]>=0 and e[1]<s.squads.size() and s.squads[e[1]].team==t and not s.squads[e[1]].living().is_empty(): o.append(s.squads[e[1]])
-		if not e[0]: for v in s.vehs: if v.id==e[1] and v.team==t and not v.dead and not v.auto: o.append(v)
+		if e[0]: if e[1]>=0 and e[1]<s.squads.size() and s.squads[e[1]].seat==t and not s.squads[e[1]].living().is_empty(): o.append(s.squads[e[1]])
+		if not e[0]: for v in s.vehs: if v.id==e[1] and v.seat==t and not v.dead and not v.auto: o.append(v)
 	return o
-func run(t:int,c:Array)->bool:
+func run(t:int,c:Array)->bool: # t la ghe ra lenh
+	var T:=t&1
 	var L:Array=pick(t,c[1]) if c.size()>1 and c[1] is Array else []
 	if c[0]!="hold": for q in L: s.raze.erase(q)
 	if tw and t==0: tw.on_cmd(c)
 	match c[0]:
 		"raze":
-			var i=g.works.by_id(c[2]); if i==null or i.team==t or not i.done or i.gone: return false
+			var i=g.works.by_id(c[2]); if i==null or i.team==T or not i.done or i.gone: return false
 			for q in L:
 				if q is Vehicle and q.kind in ["truck","drone"]: s.order_move([q],i.p.lerp(q.pos,.3)); continue
 				s.raze[q]=i.id
 				if q is Vehicle: q.gp=null; q.salvo=0
-			s.say("Đánh %s địch"%Works.K[i.k].n.to_lower(),i.p,Color(1,.8,.5),t); s.raze_t=0
+			s.say("Đánh %s địch"%Works.K[i.k].n.to_lower(),i.p,Color(1,.8,.5),10+t); s.raze_t=0
 		"move": s.order_move(L,c[2],c[3],c[4],c[5])
 		"atk":
 			var e=null
-			if c[2]=="u": for u in s.units: if u.id==c[3] and u.team!=t: e=u
-			if c[2]=="v": for v in s.vehs: if v.id==c[3] and v.team!=t: e=v
+			if c[2]=="u": for u in s.units: if u.id==c[3] and u.team!=T: e=u
+			if c[2]=="v": for v in s.vehs: if v.id==c[3] and v.team!=T: e=v
 			if not s.valid(e): return false
 			for q in L:
 				if q is Vehicle and q.air:
@@ -148,25 +165,33 @@ func run(t:int,c:Array)->bool:
 			for q in L:
 				q.order="hold"
 				if q is Vehicle: q.path.clear(); q.pi=0; q.gp=null; q.dive=null
-				elif not q.alive().is_empty(): q.jobs.clear(); q.dest=q.center(); q.face=s.threat(t,q.dest); s.assign(q,q.alive()[0].fl)
+				elif not q.alive().is_empty(): q.jobs.clear(); q.dest=q.center(); q.face=s.threat(T,q.dest); s.assign(q,q.alive()[0].fl)
 		"hold": for q in L: q.hold_fire=c[2]
 		"retreat": s.order_move(L,Biome.gate(t)+Biome.fwd(t)*11); for q in L: q.order="retreat"
 		"fire":
 			for q in L: if q is Vehicle and q.kind!="truck":
 				if q.kind=="fpv":
-					var e=null; var bd:=6.0; for x in s.vehs+s.units: if x.team!=t and s.valid(x) and x.pos.distance_to(c[2])<bd: bd=x.pos.distance_to(c[2]); e=x
+					var e=null; var bd:=6.0; for x in s.vehs+s.units: if x.team!=T and s.valid(x) and x.pos.distance_to(c[2])<bd: bd=x.pos.distance_to(c[2]); e=x
 					if e: q.dive=e
 				elif not q.air: q.gp=c[2]; q.salvo=0
 		"buy": return s.buy(t,c[1])!=null
+		"ping": ping(c[1],t)
+		"gift":
+			if not co or T==1 or s.pts[t]<50: return false
+			s.pts[t]-=50; s.pts[t^2]+=50; s.say("Đồng đội gửi bạn 50 điểm",null,Color(.45,.9,.75),10+(t^2)); s.say("Đã gửi 50 điểm cho đồng đội",null,Color(.45,.9,.75),10+t)
 		"build":
 			if not Works.K.has(c[1]) or c[1]=="hq": return false
 			return s.build_order(pick(t,c[4]),t,g.works.place(t,c[1],c[2],c[3]))
 	return true
+func ping(p:Vector3,n:int)->void: # danh dau mot cho cho ca hai cung thay
+	if not co: return
+	s.net_ev(["pg",p,n]); s.pings=s.pings.filter(func(q): return q[2]!=n); s.pings.append([p,s.time,n]); g.fx.ui("radio",-4)
+	if n!=s.seat: s.msgs.append([s.time,"%s đánh dấu một chỗ trên bản đồ"%mate(),p,Color(.45,.9,.75)])
 # ---------- luat
 var lt:=-1.0; var said:=false
 func speak(k:String,t:String)->bool: # bo dam cua chi huy dich, khong de len loi dang noi
 	if line.size()>0 and Time.get_ticks_msec()-line[2]<(5.0+line[1].length()*.075)*1000: return false
-	line=[k,t,Time.get_ticks_msec()]; g.fx.ui("radio",-6); return true
+	line=[k,t,Time.get_ticks_msec()]; s.net_ev(["sp",k,t]); g.fx.ui("radio",-6); return true
 func _process(d:float)->void:
 	if g.state=="menu" or s.puppet: return
 	d=s.time-lt if lt>=0 else 0.0; lt=s.time # tinh theo gio cua tran

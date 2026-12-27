@@ -10,12 +10,17 @@ static func pick(c:Dictionary)->void: # chon vung theo tran sap dung
 		"skirmish","net": cur=c.get("map","bang")
 		"": cur=ORDER[clampi(Cfg.v.camp/5,0,4)]
 		_: cur="bang"
+	if coop(c): cur="bang"
 	if not D.has(cur): cur="bang"
 	mi=-1; match c.get("mode",""):
 		"mission": mi=int(c.id)
 		"skirmish","net": mi=Maps.SK.get(cur,-1)
 		"": mi=clampi(Cfg.v.camp,0,24) if cur!="bang" else -1
+	if coop(c): mi=Maps.HAI
 	P=layout(mi)
+static func coop(c:Dictionary)->bool: return str(c.get("map","")).begins_with("hai") and c.get("mode","") in ["net","hai"]
+static func seats()->int: return 4 if P.has("g2") else 2 # ghe: so chan la phe ta, so le la phe dich
+static func rg(i:int)->String: return "bang" if i==Maps.HAI else ORDER[i/5]
 static var mi:=-1; static var P:={} # so do dang dung; rong = thi tran tuyet goc
 const W0:={bang=Color(.10,.17,.23),thu=Color(.13,.15,.11),cat=Color(.07,.27,.28),lua=Color(.24,.24,.15),tro=Color(.09,.11,.12)}
 static func layout(i:int)->Dictionary: return Maps.L[i].duplicate(true) if i>=0 else {}

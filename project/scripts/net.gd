@@ -1,7 +1,13 @@
 class_name Net extends Node
 # Choi mang 2 nguoi. May chu tinh toan bo tran; may khach chi ve lai va gui lenh.
-const PORT:=24555; const VER:=6; const HZ:=12.0
-static var live=null; static var note:=""
+const PORT:=24555; const VER:=7; const HZ:=12.0
+static var live=null; static var note:=""; static var coop:=true; static var lvl:=1 # coop: hai nguoi chong hai may, map la "hai0".."hai3" theo do kho
+static func mkey(k:String)->String: return "hai%d"%lvl if coop else k
+static func okmap(m:String)->bool: return m in Biome.ORDER or m in ["hai0","hai1","hai2","hai3"]
+static func mname(m:String)->String: return "2 người chống 2 máy" if m.begins_with("hai") else str(Biome.NAME.get(m,""))
+var iam_name:=""
+func co()->bool: return map.begins_with("hai")
+func cs()->int: return 2 if co() else 1 # ghe cua may khach
 var host:=false; var peer=null; var rel:=false; var pname:=""; var inlob:=false; var map:="bang"; var code:=""; var rkey:=""; var url:=""; var want:=false; var w=null; var s:Sim; var ready_:=false; var st:=0.0; var sl:=0.0; var ku:={}; var kv:={}; var kw:={}; var um:={}; var vm:={}; var cn:=[]; var left:=false; var quota:=60.0; var bytes:=0; var other:=0; var got:=0; var seqn:=0; var lastq:=-1
 var hist:=[]; var first:={}; var wait:=0.0; var rt:=0.0; var ct:=0.0; var linked:=false; var quiet_t:=0.0; var buf:=PackedByteArray(); var srv:PacketPeerUDP; var ip_:=""; var po:=PORT; var closed:=false; var rejoin:=0; var hb:=0.0
 func log_(m:String)->void: if OS.get_environment("AUTO")=="net": print("%.0fs mang: "%(Time.get_ticks_msec()/1000.0),m)
@@ -28,7 +34,7 @@ static func addrs()->Array: # [[ip,nhan]], VPN dung truoc
 			if ":" in a: continue
 			var l:=label(a,i.friendly); if l!="": o.append([a,l])
 	o.sort_custom(func(a,b): return rank(a[1])<rank(b[1])); return o
-static func rank(l:String)->int: return 0 if l in ["Tailscale","Radmin VPN","ZeroTier","Hamachi"] else (1 if l=="mạng LAN" else 2)
+static func rank(l:String)->int: return 0 if l=="mạng LAN" else (1 if l in ["Tailscale","Radmin VPN","ZeroTier","Hamachi"] else 2)
 static func parse(s:String)->Array: # "ip", "ip:cong", chap nhan ten may
 	var x:=s.strip_edges(); var k:=PORT
 	if x.count(":")==1: var q:=x.split(":"); x=q[0].strip_edges(); if not q[1].strip_edges().is_valid_int(): return []
@@ -89,7 +95,7 @@ static func look()->void: # goi moi khung khi dang o trang choi mang
 		for ip in d: if scan.set_dest_address(ip,PORT+1)==OK: scan.put_packet("VDB?".to_utf8_buffer())
 	for i in 20:
 		if scan.get_available_packet_count()<=0: break
-		var b:=scan.get_packet(); if b.size()==5 and b.slice(0,4).get_string_from_ascii()=="VDB!": rooms[scan.get_packet_ip()]=[now,b[4]]
+		var b:=scan.get_packet(); if b.size()>=5 and b.slice(0,4).get_string_from_ascii()=="VDB!": var x:=b.slice(5).get_string_from_utf8().split("|"); rooms[scan.get_packet_ip()]=[now,b[4],x[0] if okmap(x[0]) else "",x[1].left(20) if x.size()>1 else ""]
 	for k in rooms.keys(): if now-rooms[k][0]>6: rooms.erase(k)
 static func unlook()->void:
 	unpeek()
@@ -99,11 +105,11 @@ func reply()->void:
 	if srv==null: return
 	for i in 20:
 		if srv.get_available_packet_count()<=0: return
-		var b:=srv.get_packet(); if b.get_string_from_ascii()=="VDB?" and other==0: srv.set_dest_address(srv.get_packet_ip(),srv.get_packet_port()); srv.put_packet("VDB!".to_utf8_buffer()+PackedByteArray([VER]))
+		var b:=srv.get_packet(); if b.get_string_from_ascii()=="VDB?" and other==0: srv.set_dest_address(srv.get_packet_ip(),srv.get_packet_port()); srv.put_packet("VDB!".to_utf8_buffer()+PackedByteArray([VER])+(map+"|"+str(Cfg.v.name)).to_utf8_buffer())
 static func act(g,k:String)->void: # host: mang LAN/VPN, hostw: may chu web, join: theo o nhap
 	if live: live.bye(); live.close()
 	if k=="stop": note=""; return
-	var n:=Net.new(); n.name="Net"; n.process_mode=Node.PROCESS_MODE_ALWAYS; n.map=g.mapk; g.get_tree().root.add_child(n); var a:String=Cfg.v.ip; var c:=find_code(a)
+	var n:=Net.new(); n.name="Net"; n.process_mode=Node.PROCESS_MODE_ALWAYS; n.map=mkey(g.mapk); g.get_tree().root.add_child(n); var a:String=Cfg.v.ip; var c:=find_code(a)
 	if k=="join" and c!="":
 		if "://" in a: Cfg.v.sv=a.split("?")[0]
 		n.rel=true; n.code=c
@@ -164,7 +170,7 @@ func _join(id:int)->void:
 	if s!=null: return
 	inlob=true; pname=n.left(20); set_map(m); note=""; rpc_id(1,"iam",Cfg.v.name)
 @rpc("any_peer","call_remote","reliable") func iam(n:String)->void: if host: pname=n.left(20); inlob=true; note=""
-@rpc("authority","call_remote","reliable") func set_map(m:String)->void: if m in Biome.ORDER: map=m
+@rpc("authority","call_remote","reliable") func set_map(m:String)->void: if okmap(m): map=m
 func pick(m:String)->void:
 	set_map(m); if host and other and s==null: rpc_id(other,"set_map",map)
 	if host and rel: peer.ctl({t="info",map=map,pub=Cfg.v.pub})
@@ -175,15 +181,24 @@ func begin_()->void: # chu phong bat dau hoac dau lai
 func _left(id:int)->void:
 	if closed or left or id!=other: return
 	log_("rot"); linked=false; other=0
-	if host:
+	if host and co() and s and is_instance_valid(s) and s.over<0: # ban roi: tran cu tiep, may giu quan thay, phong van mo cho ho quay lai
+		ready_=false; peer.refuse_new_connections=false; rejoin=maxi(1,rejoin); stand_in()
+	elif host:
 		ready_=false; inlob=false; pname=""; wait=WAIT; peer.refuse_new_connections=false; if s and s.over>=0: left=true
 	elif s==null or not is_instance_valid(s): ct=1.0
 	elif s.over>=0: left=true
 	else: rt=90.0; ct=.5
 @rpc("any_peer","call_remote","reliable") func gone()->void:
 	if closed or left: return
+	if co() and s and is_instance_valid(s) and s.over<0:
+		if host: stand_in()
+		else: fail("Chủ phòng đã rời, trận đấu kết thúc.")
+		return
 	left=true; linked=false
 	if s and is_instance_valid(s) and s.over<0: s.over=s.me; s.say("Đối phương đã rời trận",null,Color(1,.7,.4))
+func stand_in()->void:
+	if w==null or w.s.ais.any(func(a): return a.n==2): return
+	w.buddy(true); s.say("%s đã rời trận. Máy tạm giữ quân thay, phòng vẫn mở."%w.mate(),null,Color(1,.75,.4)); log_("may giu quan thay")
 func fail(m:String)->void: note=m; var g=get_tree().current_scene; var inm:bool=s!=null; close(); if inm: back=true; g.go({})
 func _go()->void: get_tree().current_scene.go({mode="net",map=map})
 @rpc("authority","call_remote","reliable") func hello(v:int,m:String)->void:
@@ -194,6 +209,7 @@ func ping()->int:
 	var q=peer.get_peer(other) if peer and linked and other else null; return int(q.get_statistic(3)) if q else -1
 func status()->String: # dong bao tren man hinh; rong khi moi thu on
 	if left or s==null or s.over>=0: return ""
+	if host and co() and rejoin>0: return "" if ready_ else ("Đồng đội đang vào lại trận..." if linked else "Đồng đội mất kết nối. Máy đang giữ quân thay.")
 	if host: return "" if ready_ else ("Đối phương đang vào trận..." if linked or wait<=0 else "Đối phương mất kết nối. Trận tạm dừng, chờ họ quay lại: %d giây"%ceil(wait))
 	if not linked: return "Mất kết nối. Đang tự nối lại: %d giây"%ceil(rt)
 	return "Mạng đang khựng, chờ dữ liệu từ máy chủ..." if quiet_t>2.5 else ""
@@ -209,12 +225,13 @@ func hash_()->int:
 	if not host: return
 	log_("ban do %s"%(h==hash_()))
 	if h!=hash_(): s.say("Bản đồ hai máy khác nhau, hãy cập nhật cùng phiên bản",null,Color(1,.4,.3)); return
+	if co(): w.buddy(false)
 	if rejoin>0: resend()
-	rejoin+=1; ready_=true; wait=0; quiet_t=0; log_("khach san sang lan %d"%rejoin); s.say("Người chơi kia đã vào trận",null,Color(.6,.9,.6))
+	rejoin+=1; ready_=true; wait=0; quiet_t=0; log_("khach san sang lan %d"%rejoin); s.say("Đồng đội đã vào trận" if co() else "Người chơi kia đã vào trận",null,Color(.6,.9,.6))
 func resend()->void: # khach vao lai: dung lai toan bo the gioi tu dau
 	ku.clear(); kv.clear(); kw=first.duplicate(); var o:=[]
 	for i in s.works.items: if i.done and not first.has(i.id): o.append(["wd",i.id])
-	s.netq=o+hist.duplicate(); st=0; sl=0
+	s.netq=o+hist.duplicate(); hist.clear(); st=0; sl=0
 func keep(e:Array)->void: # nhung thay doi vinh vien cua ban do
 	match e[0]:
 		"bp","bd","bf","pk","tf","fo","wx": hist.append(e)
@@ -233,9 +250,9 @@ func send(c:Array)->void: if peer and other: rpc_id(1,"order",c)
 @rpc("any_peer","call_remote","reliable") func order(c:Array)->void:
 	if not host or s==null or s.over>=0 or not legit(c): return
 	quota-=1; if quota<0: return
-	if not w.run(1,c): s.netq.append(["m","Không thực hiện được lệnh",null,Color(1,.6,.4),1])
+	if not w.run(cs(),c): s.netq.append(["m","Chưa đủ điểm hoặc đã đủ quân" if c[0]=="buy" else "Không thực hiện được lệnh",null,Color(1,.6,.4),10+cs()])
 static func legit(c:Array)->bool: # chi nhan dung dang lenh, dung kieu, so huu han
-	var F:={move="LPBIP",atk="LSI",raze="LI",board="LI",unload="L",stop="L",hold="LB",retreat="L",fire="LP",buy="S",build="SPPL"}
+	var F:={move="LPBIP",atk="LSI",raze="LI",board="LI",unload="L",stop="L",hold="LB",retreat="L",fire="LP",buy="S",build="SPPL",ping="P",gift=""}
 	if c.is_empty() or not c[0] is String or not F.has(c[0]): return false
 	var f:String=F[c[0]]; if c.size()!=f.length()+1: return false
 	for i in f.length():
@@ -274,20 +291,22 @@ func _process(d:float)->void:
 		if rt<=0: fail("Không kết nối được tới %s.\nKiểm tra: hai máy cùng bật VPN, địa chỉ đúng, chủ phòng đã bấm Tạo phòng\nvà đã cho phép game qua tường lửa Windows."%ip_ if s==null else "Mất kết nối với chủ phòng. Bấm Vào phòng để thử vào lại trận."); return
 		if ct<=0: dial()
 	if w==null or not is_instance_valid(s) or left: return
-	if host and not linked and wait>0 and s.over<0:
+	if host and not linked and wait>0 and s.over<0 and not co():
 		wait-=d; if wait<=0: left=true; s.over=s.me; s.say("Đối phương không quay lại",null,Color(1,.7,.4)); return
 	quota=minf(60,quota+d*30)
 	if not host: return
-	s.process_mode=Node.PROCESS_MODE_PAUSABLE if ready_ else Node.PROCESS_MODE_DISABLED
-	if not ready_ or not linked: return
+	s.process_mode=Node.PROCESS_MODE_PAUSABLE if ready_ or co() and rejoin>0 else Node.PROCESS_MODE_DISABLED
+	if not ready_ or not linked:
+		for e in s.netq: keep(e)
+		s.netq.clear(); return
 	var ev:=[]
 	for q in s.squads: for u in q.m:
-		if not ku.has(u.id): ku[u.id]=0; ev.append(["nu",u.id,q.id,q.team,q.kind,q.name,u.w,u.pos])
+		if not ku.has(u.id): ku[u.id]=0; ev.append(["nu",u.id,q.id,q.seat,q.kind,q.name,u.w,u.pos])
 		if u.st==Unit.DEAD and ku[u.id]==0: ku[u.id]=1; ev.append(["ud",u.id,u.clip,u.pos,u.yaw])
-	for i in s.works.items: if not kw.has(i.id): kw[i.id]=1; ev.append(["wa",i.id,i.team,i.k,i.p,i.yaw])
+	for i in s.works.items: if not kw.has(i.id): kw[i.id]=1; ev.append(["wa",i.id,i.seat,i.k,i.p,i.yaw])
 	for e in s.netq: keep(e)
 	ev.append_array(s.netq); s.netq.clear()
-	for v in s.vehs: if not kv.has(v.id): kv[v.id]=1; ev.append(["nv",v.id,v.team,v.kind,v.name,v.pos,v.nest.id if v.nest else -1,v.auto]); if v.dead: ev.append(["vk",v.id])
+	for v in s.vehs: if not kv.has(v.id): kv[v.id]=1; ev.append(["nv",v.id,v.seat,v.kind,v.name,v.pos,v.nest.id if v.nest else -1,v.auto]); if v.dead: ev.append(["vk",v.id])
 	if ev.size()>0: big("ev",var_to_bytes(ev))
 	st-=d; sl-=d
 	if st<=0:
@@ -306,9 +325,9 @@ func snap(L:Array,V:Array)->PackedByteArray:
 		b.put_u16(v.id); b.put_16(int(v.pos.x*200)); b.put_16(int(v.pos.y*200)); b.put_16(int(v.pos.z*200)); b.put_u16(int(fposmod(v.yaw,TAU)/TAU*65535)); b.put_u16(int(fposmod(v.tyaw,TAU)/TAU*65535)); b.put_u16(int(clampf(v.hp/v.mhp,0,1)*65535)); b.put_u8(int(clampf(v.rec,0,1)*255)); b.put_u8(int(minf(v.sp,25)*10)); b.put_u8(int(v.seen>0)|int(v.crewed)<<1|int(v.hold_fire)<<2)
 	return b.data_array
 func slow()->Dictionary: # tin cham, chi phan cua phe khach
-	var o:={t=s.time,k=s.tickets,p=s.pts,l=s.lost,s=s.stat,o=s.over,f=s.town.flags.map(func(f): return f.prog),q=[],v=[],w=[]}
-	for q in s.squads: if q.team==1 and not q.living().is_empty(): o.q.append([q.id,q.order,q.hold_fire,q.ride.id if q.ride else -1,q.alive().map(func(u): return [u.id,u.why,u.mags,u.rock,u.path[-1] if u.pi<u.path.size() else null])])
-	for v in s.vehs: if v.team==1 and not v.dead: o.v.append([v.id,v.why,v.ammo,v.order,v.gp,v.path[-1] if v.pi<v.path.size() else null,v.cargo.map(func(q): return q.id)])
+	var o:={t=s.time,k=s.tickets,p=s.pts,l=s.lost,s=s.stat,o=s.over,f=s.town.flags.map(func(f): return f.prog),q=[],v=[],w=[],b=[]}; for a in s.ais: o.b.append_array(a.bars)
+	for q in s.squads: if q.seat==cs() and not q.living().is_empty(): o.q.append([q.id,q.order,q.hold_fire,q.ride.id if q.ride else -1,q.alive().map(func(u): return [u.id,u.why,u.mags,u.rock,u.path[-1] if u.pi<u.path.size() else null])])
+	for v in s.vehs: if v.seat==cs() and not v.dead: o.v.append([v.id,v.why,v.ammo,v.order,v.gp,v.path[-1] if v.pi<v.path.size() else null,v.cargo.map(func(q): return q.id)])
 	for i in s.works.items: if not i.done or i.hp<i.mhp: o.w.append([i.id,i.prog,i.hp])
 	return o
 # ---------- phia khach
@@ -334,7 +353,7 @@ func ok_()->bool: return not host and w!=null and is_instance_valid(s)
 func info(b:PackedByteArray)->void:
 	if not ok_(): return
 	var o:Dictionary=bytes_to_var(b); s.tickets=o.k; s.pts=o.p; s.lost=o.l; s.stat=o.s; if o.o>=0 and s.over<0: s.fx.ui("radio",0)
-	s.over=o.o; for i in o.f.size(): s.town.flags[i].prog=o.f[i]
+	s.over=o.o; s.nbars=o.b; for i in o.f.size(): s.town.flags[i].prog=o.f[i]
 	for v in s.vehs: v.cargo=[]
 	for a in o.q:
 		if a[0]>=s.squads.size(): continue
@@ -350,6 +369,8 @@ func events(b:PackedByteArray)->void:
 func _ev(e:Array)->void:
 	var T:Town=s.town; var X:FX=s.fx
 	match e[0]:
+		"sp": w.line=[e[1],e[2],Time.get_ticks_msec()]; X.ui("radio",-6)
+		"pg": w.ping(e[1],e[2])
 		"m": s.quiet=false; s.say(e[1],e[2],e[3],e[4]); s.quiet=true
 		"tr": X.tracer(e[1],e[2],e[3],e[4],e[5],e[6])
 		"mz": X.muzzle(e[1],e[2],e[3],e[4])
@@ -358,7 +379,7 @@ func _ev(e:Array)->void:
 		"cr": var z:float={shell=2.6,ac=.8,rpg=1.7,gren=1.2,arty=3.0,mine=1.7,fpv=1.3}.get(e[2],1.0); s.ground.crater(e[1],z); s.ground.scorch(e[1],z*1.4)
 		"nu":
 			while s.squads.size()<=e[2]: var q:=Squad.new(); q.id=s.squads.size(); q.team=-1; s.squads.append(q)
-			var q:Squad=s.squads[e[2]]; q.team=e[3]; q.kind=e[4]; q.name=e[5]; var u:=Unit.new(); u.id=e[1]; u.sq=q; u.team=q.team; u.w=e[6]; u.pos=e[7]; u.yaw=PI if q.team==0 else 0.0; u.play("idle"); q.m.append(u); s.units.append(u); um[u.id]=u
+			var q:Squad=s.squads[e[2]]; q.seat=e[3]; q.team=e[3]&1; q.kind=e[4]; q.name=e[5]; var u:=Unit.new(); u.id=e[1]; u.sq=q; u.team=q.team; u.w=e[6]; u.pos=e[7]; u.yaw=PI if q.team==0 else 0.0; u.play("idle"); q.m.append(u); s.units.append(u); um[u.id]=u
 		"ud": var u=um.get(e[1]); if u: u.st=Unit.DEAD; u.pos=e[3]; u.yaw=e[4]; u.play(e[2]); s.ground.blood(u.pos,.7)
 		"nv":
 			var v:Vehicle=s.spawn(e[2],e[3],e[5],e[4]); v.id=e[1]; v.auto=e[7]; vm[v.id]=v; if e[6]>=0: v.nest=s.works.by_id(e[6]); if v.nest: v.nest.v=v; v.yaw=v.nest.yaw
