@@ -57,7 +57,7 @@ Bùn làm xe sa lầy, nắng làm bắn trượt, mất bản đồ nhỏ, ch�
 - Kinh nghiệm: hạ lính 6, hạ xe 5-30, chiếm điểm 10, cứu người 4, xây công sự, thắng trận 25. Đội mất nhiều người thì nhận ít hơn, tối thiểu một nửa.
 - Bốn cấp: Tân binh, Quen trận (60), Dày dạn (200), Tinh nhuệ (450). Mỗi cấp mở một kỹ năng, xem `Doi.SK`.
 - Đội mang theo mà mất sạch thì vào danh sách đã hy sinh.
-- Chọn đội ở trang giữa bản tác chiến và trận đánh. Chỗ trống nhận đội mới. Đánh nhanh và chơi mạng không dùng tiểu đoàn, để công bằng.
+- Chọn đội ở trang giữa bản tác chiến và trận đánh. Máy xếp sẵn. Muốn đổi thì bấm một chỗ bên trái, bên phải hiện đúng những đội vào được, bấm đội muốn dùng hoặc kéo thả. Đội đang ở chỗ khác thì hai chỗ đổi nhau. Chỗ trống nhận đội tân binh. Đánh nhanh và chơi mạng không dùng tiểu đoàn, để công bằng.
 
 ## Chỉ huy địch (`tuong.gd`, `ai.gd`)
 

@@ -203,7 +203,8 @@ func _input(e:InputEvent)->void:
 				return
 			drag=true; d0=mouse
 		elif not e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
-			if dragsl!="": dragsl=""; Cfg.apply(self); Cfg.save()
+			if hud.st.dg>0: hud.st.drop()
+			elif dragsl!="": dragsl=""; Cfg.apply(self); Cfg.save()
 			elif bpress:
 				bpress=false; var k:=mode.substr(2); fx.ui("click",-6)
 				if not cmd(["build",k,ba,rig.ground_at(mouse),ids(sel)]): sim.say("Không xây được: vướng, gần địch hoặc thiếu điểm",null,Color(1,.6,.4))
@@ -275,6 +276,14 @@ func _snap(n:String)->void: await RenderingServer.frame_post_draw; get_viewport(
 func _btn(id:String)->Vector2:
 	for b in hud.btn: if b[1]==id: return b[0].get_center()
 	return Vector2(-9,-9)
+func _dtest()->void: # trang chon doi: bam doi, bam tan binh, keo tha, doi cho
+	var T=hud.st; var S:Array=T.slots(); await _click(_btn("ds:%d"%S[1]),1); await _w(.1); var id:int=-1
+	for b in hud.btn: if b[1].begins_with("dv:") and int(b[1].substr(3))>0 and not T.lo.has(int(b[1].substr(3))): id=int(b[1].substr(3)); break
+	if id<0: for b in hud.btn: if b[1].begins_with("dv:") and int(b[1].substr(3))>0 and T.lo[S[1]]!=int(b[1].substr(3)): id=int(b[1].substr(3)); break
+	await _click(_btn("dv:%d"%id),1); await _w(.1); print("bam doi ",id," vao cho 2: ",T.lo[S[1]]==id," ",T.lo); await _snap("s5b")
+	await _click(_btn("dv:-1"),1); await _w(.1); print("bam tan binh: ",T.lo[S[1]]==-1)
+	var p:=_btn("dv:%d"%id); var q:=_btn("ds:%d"%S[0]); var e:=InputEventMouseButton.new(); e.button_index=1; e.pressed=true; e.position=p; e.global_position=p; await _mv(p); Input.parse_input_event(e); await _w(.1); await _mv(p.lerp(q,.6)); await _snap("s5c"); await _mv(q); e=e.duplicate(); e.pressed=false; e.position=q; e.global_position=q; Input.parse_input_event(e); await _w(.1); print("keo vao cho 1: ",T.lo[S[0]]==id," ",T.lo)
+	await _click(_btn("ds:%d"%S[1]),1); await _w(.1); await _click(_btn("dv:%d"%id),1); await _w(.1); print("doi cho 1 sang 2: ",T.lo[S[1]]==id and T.lo.count(id)==1," ",T.lo); await _click(_btn("da:auto"),1); await _w(.1); print("may xep lai: ",T.lo==Doi.auto(T.mi))
 func _w(x:float)->void: await get_tree().create_timer(x,true,false,true).timeout
 func _mv(p:Vector2)->void: var m:=InputEventMouseMotion.new(); m.position=p; m.global_position=p; Input.parse_input_event(m); await _w(.15)
 func _nett()->void: # hai ban chay tren cung may, chi nghe 127.0.0.1
@@ -336,7 +345,7 @@ func _truyen()->void: # thu giao dien cot truyen bang chuot ao
 		get_tree().paused=true; Cfg.v.camp=int(OS.get_environment("N")) if OS.has_environment("N") else 7; Cfg.v.star={0:3,1:2,2:3,3:1,4:2,5:3}; await _w(.5); await _snap("s0"); await _click(_btn("pg:camp"),1); await _w(1.2); await _snap("s1")
 		await _mv(_btn("ch:0")+Vector2(10,0)); await _w(1.2); await _snap("s2"); await _mv(_btn("ch:3")); await _w(1.2); await _snap("s3"); var pc:=page; await _click(_btn("ch:3"),1); print("chuong khoa bam khong vao: ",page==pc)
 		await _mv(Vector2(5,5)); await _w(1); await _click(_btn("ch:1"),1); await _w(2.2); await _snap("s4"); print("trang chuong: ",page," phan ",hud.st.mi); await _click(_btn("mi:5"),1); await _w(1.6); await _snap("s5"); print("chon phan: ",hud.st.mi)
-		stage=1; await _click(_btn("doi:5"),1); await _w(.8); await _snap("s5a"); print("trang doi: ",page," ",hud.st.lo); await _click(_btn("ds:0"),1); await _click(_btn("dv:4"),1); await _w(.3); await _snap("s5b"); print("doi cho: ",hud.st.lo); await _click(_btn("go:camp:5"),1); await _w(.2); await _snap("s6"); await _w(5); print("khong nap duoc")
+		stage=1; await _click(_btn("doi:5"),1); await _w(.8); await _snap("s5a"); print("trang doi: ",page," ",hud.st.lo); await _dtest(); await _click(_btn("go:camp:5"),1); await _w(.2); await _snap("s6"); await _w(5); print("khong nap duoc")
 	else:
 		print("vao tran: ",war.cf," vung ",Biome.cur," ",state); await _w(.25); await _snap("s7"); await _w(2.2); await _snap("s8"); await _w(2.6); await _snap("s9"); sim.lost=[4,21]; war.end(0); await _w(3.4); await _snap("s10")
 		await _click(_btn("mi:6"),1); await _w(1.5); await _snap("s11"); print("sang phan sau: ",page," ",hud.st.mi); page="main"; war.cf.id=9; hud.st.endT=-1; war.M=Story.M[9]; await _w(3); await _snap("s12"); sim.over=1; hud.st.endT=-1; await _w(2); await _snap("s13"); get_tree().quit()
@@ -374,7 +383,7 @@ func _cmd(c:String)->void:
 		"bar": var z=sim.ais[0]; z.bars.append([Vector3(float(a[1]),0,float(a[2])),sim.time+7]); z.act_("Pháo địch đang lấy phần tử: rời khỏi vòng đỏ!",Vector3(float(a[1]),0,float(a[2]))); war.speak(z.cm,Tuong.T[z.cm].say[0])
 		"full": # day tieu doan, mo trang chon doi
 			for i in 15: var kk:String=(Doi.INF+Doi.VEH)[i%6]; Doi._new(kk,[20,90,250,700][i%4],Doi.name(kk,[]),i)
-			Doi.data().r.resize(15); sim.over=1; page="doi"; hud.st.pick_open(int(a[1]))
+			Doi.data().r.resize(15); sim.over=1; page="doi"; hud.st.pick_open(int(a[1])); if a.size()>2: hud.st.sl=int(a[2])
 		"buy": print("mua ",a[1]," ",cmd(["buy",a[1]]))
 		"kill": for v in sim.vehs: if v.kind==a[1] and not v.dead: v.hp=0; break
 		"cam": rig.tf=Vector3(float(a[1]),0,float(a[2])); rig.focus=rig.tf; rig.tsize=float(a[3]); rig.size=rig.tsize
