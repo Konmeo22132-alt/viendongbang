@@ -279,7 +279,7 @@ func _yield(P:Array)->void:
 func _hunt()->void:
 	var B=null; for v in s.vehs: if v.name=="Bóng Tro" and not v.dead: B=v
 	if B==null: x.prey=[]; return
-	B.ai.hunt=1; if s.time<x.get("hn",40.0): return
+	B.ai.hunt=1; if s.time<x.get("hn",65.0): return
 	x.hn=s.time+7; var b=null; var bs:=0.0
 	for k in x.dm: x.dm[k]*=.93; var q=_who(k); if q!=null and x.dm[k]>bs: bs=x.dm[k]; b=k
 	if b==null: return

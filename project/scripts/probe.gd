@@ -101,8 +101,13 @@ func t_quan()->void:
 	print("   doi o ",r.center()," lenh ",r.order," can cu ",g.works.items.map(func(i): return [i.k,i.team,i.done,snappedf(i.t,.1)])," diem ",s.pts," nguoi ",s.pop(0),"/",s.limit)
 	t=await until(func(): return s.vehs.any(func(v): return v.auto and v.team==0),60); ck("doan xe tiep te",s.vehs.any(func(v): return v.auto and v.team==0),"%.0fs"%t)
 func t_luu()->void:
-	await until(func(): return false,45); ck("luu",Store.save(g,"thu")); var a:=sum(); print("truoc ",a); set_meta("a",a); Net.note=str(a); g.boot_probe=true; process_mode=PROCESS_MODE_DISABLED; g.go({mode="load",slot="thu"}); await Signal(self,"tree_exited"); await Signal(self,"tree_entered")
-func sum()->Array: return [s.units.size(),s.squads.size(),s.vehs.filter(func(v): return not v.dead).size(),g.works.items.size(),snappedf(s.tickets[0],.1),snappedf(s.pts[0],1),s.town.blds.map(func(b): return Array(b.top).reduce(func(x,y): return x+y,0)),s.town.props.filter(func(p): return p.hp<=0).size(),s.town.trees.filter(func(p): return p.fall>0).size()]
+	await until(func(): return false,45); s.squads[0].xp=333.0; s.squads[0].sk=2; ck("luu",Store.save(g,"thu")); var a:=sum()
+	if OS.has_environment("CU"): # gia lap ban luu cu, chua co kinh nghiem va chi huy
+		var o=Store.read("thu"); o.war.erase("bro"); for q in o.st.q: q.erase("vt")
+		for v in o.st.v: for k in ["rid","xp","x0","kl","sk"]: v.erase(k)
+		var F:=FileAccess.open(Store.path("thu"),FileAccess.WRITE); F.store_var({title="cu",when=""}); F.store_var(o); F.close(); a[0]=0
+	print("truoc ",a); set_meta("a",a); Net.note=str(a); g.boot_probe=true; process_mode=PROCESS_MODE_DISABLED; g.go({mode="load",slot="thu"}); await Signal(self,"tree_exited"); await Signal(self,"tree_entered")
+func sum()->Array: return [int(s.squads[0].xp)*10+s.squads[0].sk,s.units.size(),s.squads.size(),s.vehs.filter(func(v): return not v.dead).size(),g.works.items.size(),snappedf(s.tickets[0],.1),snappedf(s.pts[0],1),s.town.blds.map(func(b): return Array(b.top).reduce(func(x,y): return x+y,0)),s.town.props.filter(func(p): return p.hp<=0).size(),s.town.trees.filter(func(p): return p.fall>0).size()]
 
 func t_tw()->void: # thu dieu dac sac cua phan dang mo
 	var w=g.war; var W=w.tw; var T=s.town; s.pts[0]=900; s.tickets=[250.0,250.0]; var wait:=func(n): var e:float=s.time+n; await until(func(): return s.time>=e or s.over>=0,n+5)
@@ -160,7 +165,7 @@ func t_tw()->void: # thu dieu dac sac cua phan dang mo
 			await wait.call(1.2); ck("dau hang",q.alive().is_empty())
 		21: var B:int=g.works.items.filter(func(i): return i.k=="bunker").size(); print("  goi y ",W.marks().size()); var c:Vector3=W.marks()[0][0]; ck("danh sap",W.use("drop",c)); await wait.call(6); var b2:float=g.works.items.filter(func(i): return i.k=="bunker").size(); ck("lo cot bi de",b2<B,"%d->%d"%[B,b2])
 		22: var tr=w.marked(0)[0]; var p0:float=s.pts[0]; var q=s.squads.filter(func(k): return k.team==0 and k.id>=3)[0]; tele.call(q,tr.pos+Vector3(10,0,0)); await wait.call(1.2); ck("hai canh gap nhau",W.x.has("met") and s.pts[0]>=p0+140)
-		23: var B=w.marked(1).filter(func(v): return v.name=="Bóng Tro")[0]; var q=s.squads[1]; s.time=max(s.time,41); s.hurt_v(B,150,B.pos,q.m[0]); await wait.call(8); ck("dang san dung doi",W.x.prey==[1,q.id],W.note()); ck("dang di toi",B.path.size()>0)
+		23: var B=w.marked(1).filter(func(v): return v.name=="Bóng Tro")[0]; var q=s.squads[1]; s.time=max(s.time,66); s.hurt_v(B,150,B.pos,q.m[0]); await wait.call(8); ck("dang san dung doi",W.x.prey==[1,q.id],W.note()); ck("dang di toi",B.path.size()>0)
 		24:
 			ck("nut",W.btns().size()==4); var n0:int=s.squads.size(); W.use("mil"); ck("dan quan",s.squads.size()==n0+2); W.use("gust"); ck("bao",W.sight(1)<.5); W.use("dry"); await wait.call(10); ck("hao can",not T.wet(Vector3(-20,0,-30)),str(W.lv))
 	if W.id in [3,18,19,24]: # dung lai trang thai nuoc, bang, cau tu ban luu
@@ -168,3 +173,41 @@ func t_tw()->void: # thu dieu dac sac cua phan dang mo
 		var q0=bytes_to_var(var_to_bytes(W.pack())); var lv0:float=W.lv; T.holes.clear(); for b in T.brs: T.snap(b,true)
 		W.lv=0.0; T.lvl=0.0; W.unpack(q0); await wait.call(1.5); ck("dung lai nuoc, bang, cau",T.holes.size()==hn and absf(T.lvl-lv0)<2 and (W.id!=18 or not T.brs[1].ok),"%d lo, muc %.1f"%[T.holes.size(),T.lvl])
 	var st=W.pack(); var z2=bytes_to_var(var_to_bytes(st)); ck("luu duoc trang thai",z2 is Dictionary and str(z2.x).replace("&","")==str(st.x).replace("&",""),"" if str(z2.x)==str(st.x) else str(z2.x).left(90)+" | "+str(st.x).left(90))
+func t_doi()->void: # tieu doan: xep doi, len cap, hy sinh, thang thi ghi, thua thi giu nguyen
+	var w=g.war; s.ais.clear(); clear_(); await until(func(): return false,1)
+	var B:Array=s.squads.filter(func(q): return q.team==0 and q.rid>0); print("  mang ",w.bro," ten ",s.squads.filter(func(q): return q.team==0).map(func(q): return q.name)," so ",Doi.list().map(func(q): return [q.id,q.n,q.k,int(q.xp)]))
+	ck("co doi cu ra tran",B.size()>0); var N:=s.squads.filter(func(q): return q.team==0).map(func(q): return q.name); var U:={}; for n in N: U[n]=1
+	ck("ten khong trung",U.size()==N.size()); if B.size()<2: return
+	var a=B[0]; var b=B[1]; var x0:float=a.xp; s.gain(a.m[0],500,true); ck("len cap trong tran",a.sk==3 and a.xp==x0+500,"cap %d"%a.sk)
+	var pk:=Store.pack(g); var e=pk.q.filter(func(q): return q.id==a.id)[0]; ck("luu kem kinh nghiem",e.vt[0]==a.rid and e.vt[4]==3)
+	var before:=Doi.list().map(func(q): return [q.id,q.xp]); for u in b.m: u.st=Unit.DEAD
+	var ra:int=a.rid; var rb:int=b.rid
+	if OS.get_environment("THUA")!="": w.end(1); await get_tree().create_timer(.5).timeout; ck("thua: doi hinh giu nguyen",str(Doi.list().map(func(q): return [q.id,q.xp]))==str(before)); return
+	w.end(0); await get_tree().create_timer(.5).timeout; ck("doi mat ghi vao tuong niem",Doi.by(rb)==null and Doi.data().f.any(func(q): return q.id==rb))
+	ck("doi song len kinh nghiem",Doi.by(ra).xp>=x0+500,"%d"%Doi.by(ra).xp); ck("doi moi gia nhap",w.rep.new.size()>0,str(w.rep.new.map(func(q): return q.n))); ck("khong qua dong",Doi.list().size()<=Doi.MAX,str(Doi.list().size()))
+	var c:=ConfigFile.new(); c.load(Cfg.FILE); ck("da ghi ra tep",c.get_value("v","doi").r.map(func(q): return [q.id,q.n,int(q.xp)])==Doi.list().map(func(q): return [q.id,q.n,int(q.xp)]))
+func t_tuong()->void: # ep tung chi huy ra chieu dac trung
+	var w=g.war; var A=s.ais[0]; print("  chi huy ",A.cm," kieu ",A.stl," do kho ",A.lv); await until(func(): return s.time>52,60); A.lv=maxi(A.lv,2)
+	var F=s.town.flags[1]; var near=Vector3(F.p.x,0,F.p.z); s.tickets=[250.0,250.0]
+	match A.stl if A.cm!="korvin" else "korvin":
+		"brandt":
+			for q in s.squads: if q.team==0: for u in q.m: u.pos=s.town.pos(s.town.near_free(s.town.cell(near+Vector3(randf_range(-4,4),0,randf_range(-4,4))))); u.path.clear(); u.pi=0; u.seen=9
+			A.sig=0; for i in 30: if A.bars.is_empty():
+				for u in s.units: if u.team==0: u.seen=3
+				await until(func(): return A.bars.size()>0,.5)
+			ck("phao co bao truoc",A.bars.size()>0 and A.bars[0][1]-s.time>3); var L:int=s.lost[0]; await until(func(): return false,12); print("  mat ",s.lost[0]-L," neu dung yen")
+		"voss":
+			for k in ["tank","tank","apc"]: s.spawn(1,k,Biome.gate(1)+Vector3(randf_range(-9,9),0,randf_range(-4,4)))
+			A.sig=0; await until(func(): return not A.fist.is_empty(),20); ck("gom xe",A.fist.get("m",[]).size()>=2); await until(func(): return A.fist.get("go",false),50); ck("cung huc",A.fist.get("go",false))
+			if A.fist.has("f"): var f=A.fist.f; var M:Array=A.fist.m; await until(func(): return M.any(func(v): return v.dead or v.pos.distance_to(f.p)<22),45); ck("toi noi",M.any(func(v): return v.dead or v.pos.distance_to(f.p)<22))
+		"ilma":
+			await until(func(): return s.squads.any(func(q): return q.team==1 and q.hold_fire),25); var q=null; for k in s.squads: if k.team==1 and k.hold_fire: q=k
+			ck("nap kin nin ban",q!=null)
+			if q: var p=s.squads[0]; for u in p.m: u.pos=s.town.pos(s.town.near_free(s.town.cell(q.center()+Vector3(16,0,0)))); u.path.clear(); u.pi=0
+			if q: await until(func(): return not q.hold_fire or q.alive().is_empty(),12); ck("lai gan thi ban",not q.hold_fire or q.alive().is_empty())
+			for f in s.town.flags: A.had[f.name]=1
+			A.zone=Vector3.INF; w.setflag("B",0); if A.post!="static": A.nxt=0; await until(func(): return not A.ct.is_empty(),8); ck("phan cong",not A.ct.is_empty())
+		"radek":
+			A.sig=0; await until(func(): return A.groups.any(func(z): return z.st=="flank" and z.get("fk",[]).size()>1),150); var z=null; for k in A.groups: if k.st=="flank": z=k
+			ck("hai canh",z!=null and z.fk.size()>1,"cach nhau %.0f m"%z.wp.distance_to(z.wq) if z else str(A.log_))
+		"korvin": var o:String=A.stl; A.swt=0; await until(func(): return A.stl!=o,12); ck("doi kieu",A.stl!=o,"%s -> %s"%[o,A.stl])

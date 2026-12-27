@@ -12,6 +12,9 @@ Chạy: nhấp đúp `Choi game.bat`. Người mới nên vào **Huấn luyện*
 - **Tướng máy** (`ai.gd`): gom quân, ghim mặt trước, vòng sườn, xe chờ bộ binh, rút về bù quân, co cụm rồi phản công khi yếu, đào hào, dùng pháo và drone.
 - **Cài đặt**: 4 kênh âm lượng, bóng, hiệu ứng, khử răng cưa, độ phân giải 3D, tuyết, đồng bộ dọc, toàn màn hình, camera, đổi mọi phím.
 
+- **Tiểu đoàn đi cùng**: đội sống sót giữ tên, lên bốn cấp, mỗi cấp một kỹ năng. Trước mỗi phần bạn chọn đội mang theo. Chi tiết ở `docs/05`.
+- **Năm chỉ huy địch** có kiểu đánh riêng, báo trước khi ra chiêu. Đánh nhanh gặp ngẫu nhiên một người.
+
 ## Chơi mạng
 Máy chủ tính toàn bộ trận, máy khách gửi lệnh (`net.gd`, cổng UDP 24555). Cùng LAN thì nhập địa chỉ hiện ở máy chủ. Windows sẽ hỏi quyền tường lửa ở lần tạo phòng đầu tiên. Hai máy phải cùng phiên bản game. Không có mã hóa hay máy chủ trung gian.
 
@@ -44,6 +47,8 @@ main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) �
 - UHD 620, 1280 × 720: khoảng 48 đến 57 khung/giây khi giao tranh.
 
 ## Còn thiếu
+
+- Chữ báo vì sao một đội không bắn, và vòng tầm bắn. Đây là việc nên làm đầu tiên, xem `docs/06`.
 - Chưa có người thật chơi trọn trận: độ khó mới đo bằng máy đấu máy.
 - Chơi mạng mới thử hai bản trên cùng một máy, kể cả đường truyền xấu giả lập; chưa thử hai máy thật qua VPN thật.
 - File .exe dùng bản engine đầy đủ (184 MB) và chưa ký số, nên Windows sẽ cảnh báo khi mở lần đầu.

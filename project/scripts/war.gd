@@ -5,7 +5,7 @@ const START:=[[["rifle",20,72],["rifle",34,70],["mg",14,64],["at",38,62],["eng",
 const SKY:={day=[Color(1,.90,.76),.91,Color(.66,.72,.88),.56,Color(1,1,1)],dawn=[Color(1,.82,.66),.88,Color(.68,.71,.87),.57,Color(1,.98,.97)],dusk=[Color(1,.74,.50),.84,Color(.62,.63,.80),.54,Color(1,.97,.93)],night=[Color(.70,.78,1),.44,Color(.50,.56,.76),.52,Color(.88,.92,1)],storm=[Color(.86,.90,1),.55,Color(.70,.76,.90),.72,Color(.93,.96,1)],
 	rain=[Color(.90,.93,.96),.58,Color(.66,.72,.78),.66,Color(.95,.98,1)],mist=[Color(1,.93,.82),.60,Color(.76,.78,.78),.74,Color(1,1,.97)],heat=[Color(1,.93,.78),1.02,Color(.72,.72,.78),.50,Color(1.02,1,.95)],sand=[Color(1,.74,.44),.66,Color(.86,.68,.48),.66,Color(1.03,.93,.80)],
 	storm2=[Color(.78,.88,.92),.52,Color(.60,.70,.76),.82,Color(.90,.98,.99)],ash=[Color(1,.78,.62),.62,Color(.60,.58,.64),.66,Color(1,.95,.92)],ember=[Color(1,.56,.34),.80,Color(.62,.52,.58),.72,Color(1.05,.92,.86)]}
-var g; var s:Sim; var cf:={}; var M:={}; var net=null; var t0:=0.0; var hold:=0.0; var bad:=0.0; var step:=0; var chk:=0.0; var done:=[]; var wave:=0.0; var kills:=0; var tut:Tutor; var saved:=false; var ti:=0; var line:=[]; var stars:=0; var lost_:=0; var tw:Twist=null
+var g; var s:Sim; var cf:={}; var M:={}; var net=null; var t0:=0.0; var hold:=0.0; var bad:=0.0; var step:=0; var chk:=0.0; var done:=[]; var wave:=0.0; var kills:=0; var tut:Tutor; var saved:=false; var ti:=0; var line:=[]; var stars:=0; var lost_:=0; var tw:Twist=null; var bro:=[]; var rep:={}; var foe:="" # bro: doi mang vao tran, rep: tong ket doi, foe: chi huy dich
 func start(c:Dictionary)->void:
 	s=g.sim; cf=c; var d:=-1; var data=null
 	if c.get("mode","")=="load":
@@ -18,9 +18,9 @@ func start(c:Dictionary)->void:
 		g.works.clear(Biome.base(h),6); if data==null: g.works.add(h,"hq",Biome.base(h),Biome.face(h),true)
 	match md:
 		"mission":
-			M=Story.M[c.id]; sky(M.sky); s.pts=[float(M.pts[0]),float(M.pts[1])]; s.inc=M.inc.duplicate(); s.skill=[1.0,[.55,.7,.82,.95][M.lv]]; s.bleed=0.0; done.resize(M.goal.size()); done.fill(false)
+			M=Story.M[c.id]; sky(M.sky); s.pts=[float(M.pts[0]),float(M.pts[1])]; s.inc=M.inc.duplicate(); s.skill=[1.0,[.55,.7,.82,.95][M.lv]]; s.bleed=0.0; done.resize(M.goal.size()); done.fill(false); s.vet=true; foe=Tuong.CH[Story.ch(c.id)]
 			if data==null:
-				put(0,M.me); put(1,M.en); for k in M.get("own",{}): setflag(k,M.own[k])
+				put(0,M.me,c.get("doi",Doi.auto(c.id))); put(1,_vary(M.en)); for k in M.get("own",{}): setflag(k,M.own[k])
 				for w in M.get("works",[]): g.works.clear(Vector3(w[1],0,w[2]),5); g.works.add(1,w[0],Vector3(w[1],0,w[2]),Biome.face(1),true)
 				for w in Biome.P.get("wall",[]): wall(Vector3(w[0],0,w[1]),Vector3(w[2],0,w[3]))
 				if M.win=="kill:sph": for v in s.vehs: if v.kind=="sph" and v.team==1: v.ai.set=1 # giu tran dia, may khong keo di
@@ -38,6 +38,7 @@ func start(c:Dictionary)->void:
 			if g.auto=="ai":
 				s.both_ai=true; if not OS.has_environment("REAL"): s.skill=[1.0,1.0]; s.inc=[1.0,1.0]
 			if data==null: put(0,home(0)); put(1,home(1))
+			if md=="skirmish" and g.auto!="trailer": foe=c.get("foe",""); if foe=="": foe=Tuong.CH.pick_random(); c.foe=foe
 			if g.auto!="trailer": ai(1,d)
 			if s.both_ai: ai(0,int(OS.get_environment("DIFF0")) if OS.has_environment("DIFF0") else d)
 	if g.auto=="ai" and md=="mission": s.both_ai=true; ai(0,2); if M.win.begins_with("defend"): s.ais[-1].zone=Vector3(16,0,-8)
@@ -62,10 +63,20 @@ func wall(a:Vector3,b:Vector3)->void:
 	for i in n: g.works.add(1,"wall",a.lerp(b,(i+.5)/n),y,true)
 func look(p:Vector3)->void: g.rig.tf=p*Vector3(1,0,1); g.rig.focus=g.rig.tf
 func title()->String: return "Chương %s, phần %d: %s"%[Story.CH[Story.ch(cf.id)].r,int(cf.id)%5+1,M.n] if cf.get("mode","")=="mission" else ("Huấn luyện" if cf.get("mode","")=="tutorial" else "Đánh nhanh, %s"%DIFF[cf.get("diff",1)])
-func ai(t:int,lv:int,post:="war")->void: var a:=AI.new(); a.setup(g,t,lv,post); s.ais.append(a); if post=="hold": var zz:Array=M.get("zone",[30,0]); a.zone=Vector3(zz[0],0,zz[1]); a.post="static" if lv==0 else "hold"
-func put(t:int,L:Array)->void:
-	for q in L:
-		var o=s.spawn(t,q[0],Vector3(q[1],0,q[2]),q[3] if q.size()>3 else "")
+func ai(t:int,lv:int,post:="war")->void:
+	var a:=AI.new(); a.setup(g,t,lv,post); s.ais.append(a); if t==1 and foe!="": a.lead(foe)
+	if post=="hold": var zz:Array=M.get("zone",[30,0]); a.zone=Vector3(zz[0],0,zz[1]); a.post="static" if lv==0 else "hold"
+func _vary(L:Array)->Array: # moi lan choi lech di mot chut: vi tri va vai doi dich
+	if OS.has_environment("COD"): return L
+	return L.map(func(q):
+		if q.size()!=3 or not q[0] in Doi.INF: return q
+		var k:String=q[0]; if k=="rifle" and randf()<.3: k=Tuong.T[foe].alt
+		return [k,q[1]+randf_range(-5,5),q[2]+randf_range(-5,5)])
+func put(t:int,L:Array,lo:=[])->void:
+	for j in L.size():
+		var q:Array=L[j]; var r=Doi.by(lo[j]) if j<lo.size() and lo[j]>0 and Doi.slot(q) else null; if r!=null and not Doi.fits(r.k,q[0]): r=null
+		var o=s.spawn(t,q[0] if r==null else r.k,Vector3(q[1],0,q[2]),q[3] if q.size()>3 else ("" if r==null else r.n))
+		if r!=null: o.rid=r.id; o.xp=r.xp; o.x0=r.xp; o.sk=Doi.lv(r.xp); bro.append(r.id)
 		if q.size()>4: o.mhp*=q[4]; o.hp=o.mhp
 func names(t:int)->Array: # ten cac xe dac biet cua nhiem vu
 	return M.get("me" if t==0 else "en",[]).filter(func(q): return q.size()>3).map(func(q): return q[3])
@@ -84,10 +95,10 @@ func aims()->Array: # muc tieu can khoanh tren ban do: [vi tri, dich?]
 func setflag(n:String,t:int)->void: for f in s.town.flags: if f.name==n: f.own=t; f.prog=1.0 if t==0 else -1.0; f.node.material_override=MB.variant({team_col=Sim.COL[t],snow_amt=0.0})
 func sky(k:String)->void:
 	var c:Array=SKY[k]; var r:Rig=g.rig; r.sun.light_color=c[0]; r.sun.light_energy=c[1]; r.env.ambient_light_color=c[2]; r.env.ambient_light_energy=c[3]; g.fx.tone(c[4])
-func pack()->Dictionary: return {t0=t0,hold=hold,bad=bad,step=step,done=done,wave=wave,kills=kills,ti=ti,tut=tut.i if tut else 0,tw=tw.pack() if tw else null}
+func pack()->Dictionary: return {t0=t0,hold=hold,bad=bad,step=step,done=done,wave=wave,kills=kills,ti=ti,tut=tut.i if tut else 0,tw=tw.pack() if tw else null,bro=bro}
 func unpack(d:Dictionary)->void:
 	for k in ["t0","hold","bad","step","done","wave","kills"]: set(k,d[k])
-	ti=d.get("ti",99)
+	ti=d.get("ti",99); bro=d.get("bro",[]); said=true
 	if tut: tut.i=d.tut
 # ---------- lenh
 func pick(t:int,a:Array)->Array:
@@ -152,7 +163,10 @@ func run(t:int,c:Array)->bool:
 			return s.build_order(pick(t,c[4]),t,g.works.place(t,c[1],c[2],c[3]))
 	return true
 # ---------- luat
-var lt:=-1.0
+var lt:=-1.0; var said:=false
+func speak(k:String,t:String)->bool: # bo dam cua chi huy dich, khong de len loi dang noi
+	if line.size()>0 and Time.get_ticks_msec()-line[2]<(5.0+line[1].length()*.075)*1000: return false
+	line=[k,t,Time.get_ticks_msec()]; g.fx.ui("radio",-6); return true
 func _process(d:float)->void:
 	if g.state=="menu" or s.puppet: return
 	d=s.time-lt if lt>=0 else 0.0; lt=s.time # tinh theo gio cua tran
@@ -160,6 +174,8 @@ func _process(d:float)->void:
 	for a in s.ais: if s.over<0 and not (tw and tw.quiet() and a.t==1): a.think()
 	if tut and (g.auto!="ft" or OS.get_environment("PLAN")=="hl"): tut.tick(d)
 	if s.over==0 and M.size()>0 and Cfg.v.camp<=cf.id: Cfg.v.camp=cf.id+1; Cfg.save() # thang vi dich can quan luc cung tinh
+	if s.over>=0 and M.size()>0 and rep.is_empty(): rep=Doi.settle(self) if s.over==0 else {lose=1}; Cfg.save()
+	if s.over<0 and foe!="" and not said and s.time>(38.0 if M.size()>0 else 9.0) and not s.ais.is_empty(): said=true; speak(foe,Tuong.T[foe].say.pick_random())
 	if M.is_empty() or s.over>=0: return
 	t0+=d; var K:Array=M.get("talk",[])
 	if ti<K.size() and t0>=K[ti][0]: line=[K[ti][1],K[ti][2],Time.get_ticks_msec()]; ti+=1; g.fx.ui("radio",-6)

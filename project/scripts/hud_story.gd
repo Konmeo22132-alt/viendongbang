@@ -85,7 +85,7 @@ func open(id:int)->void:
 func first(c:int)->int: return clampi(Cfg.v.camp,c*5,c*5+4) if Cfg.v.camp<c*5+5 else c*5
 func who(k:String,r:Rect2)->void:
 	if face==null: face=ImageTexture.create_from_image(MB.img("portrait.png"))
-	h.draw_texture_rect_region(face,r,Rect2(["vy","lam","bach","kor"].find(k)*256,0,256,256)); h.draw_rect(r,Color(Story.WHO[k][2],.9),false,1.6)
+	h.draw_texture_rect_region(face,r,Rect2(["vy","lam","bach","kor","radek","ilma","voss","brandt"].find("kor" if k=="korvin" else k)*256,0,256,256)); h.draw_rect(r,Color(Story.who(k)[2],.9),false,1.6)
 func typed(s:String,t0:float,sp:=70.0)->String: return s.left(int((now-t0)*sp))
 func chapter(W:float,H:float)->void:
 	if ch<0: open(cur())
@@ -103,7 +103,7 @@ func chapter(W:float,H:float)->void:
 	t(Vector2(tx,by+bh-18),"%s   ·   thưởng sao: dưới %d phút%s, mất ít hơn nửa số địch"%[Story.SKYN[M.sky],M.par/60," %d giây"%(M.par%60) if M.par%60>0 else ""],13,GR,false)
 	# ban do tac chien
 	var ms:=minf(H-by-206+162,W-P.end.x-96); var mr:=Rect2(W-60-ms,60,ms,ms); map(mr,M,bk,ac)
-	var en:bool=mi<=Cfg.v.camp; btn(Rect2(W-60-ms,mr.end.y+14,ms,minf(54,H-206-mr.end.y)),"go:camp:%d"%mi,"XUẤT KÍCH" if en else "CHƯA MỞ",ac,22,en,true)
+	var en:bool=mi<=Cfg.v.camp; btn(Rect2(W-60-ms,mr.end.y+14,ms,minf(54,H-206-mr.end.y)),"doi:%d"%mi,"CHỌN ĐỘI HÌNH" if en else "CHƯA MỞ",ac,20,en,true)
 	# duong chien dich: 5 phan
 	var y:=H-176.0; var cw:=(W-120-56)/5.0; h.draw_line(Vector2(60,y+13),Vector2(W-60,y+13),Color(1,1,1,.16),2); var dn:=clampi(Cfg.v.camp-ch*5,0,4); h.draw_line(Vector2(60,y+13),Vector2(60+dn*(cw+14)+18,y+13),Color(ac,.9),2.4)
 	for i in 5:
@@ -170,12 +170,73 @@ func map(r:Rect2,M:Dictionary,bk:String,ac:Color)->void: # ban do tac chien ve t
 	h.draw_rect(r,Color(ac,.55),false,1.4); t(r.position+Vector2(10,20),ls("BẢN ĐỒ TÁC CHIẾN"),10,Color(ac,.9)); t(Vector2(r.position.x,r.end.y-9),"%s · 192 m"%Story.CH[Biome.ORDER.find(bk)].sub,11,GR,false,2,r.size.x-10)
 # ---------------- the xuat kich, tieu de dau tran, bo dam, ket thuc
 func deploy(id:int)->void: dep=id; depT=now
+# ---------------- chon doi hinh truoc tran
+var lo:=[]; var lom:=-1; var sl:=0; var hv:=-1; var doT:=0.0
+func pick_open(id:int)->void: mi=clampi(id,0,24); lo=Doi.auto(mi); lom=mi; doT=now; sl=next_slot(-1)
+func slots()->Array:
+	var o:=[]; var L:Array=Story.M[mi].me; for i in L.size(): if Doi.slot(L[i]): o.append(i)
+	return o
+func next_slot(a:int)->int: # cho trong ke tiep, khong co thi giu nguyen
+	var S:=slots()
+	for i in S: if i>a and lo[i]<0: return i
+	return a if a in S else (S[0] if S.size()>0 else -1)
+func pick_slot(i:int)->void:
+	if sl==i and lo[i]>0: lo[i]=-1
+	else: sl=i
+func pick_vet(id:int)->void: # dang mang thi bo ra, chua mang thi vao cho dang chon hoac cho hop dau tien
+	var at:=lo.find(id); if at>=0: lo[at]=-1; sl=at; return
+	var r=Doi.by(id); if r==null: return
+	var L:Array=Story.M[mi].me; var S:=slots(); var to:=sl if sl>=0 and Doi.fits(r.k,L[sl][0]) else -1
+	if to<0 or lo[to]>0 and S.any(func(i): return lo[i]<0 and L[i][0]==r.k):
+		var c:=S.filter(func(i): return lo[i]<0 and L[i][0]==r.k)+S.filter(func(i): return lo[i]<0 and Doi.fits(r.k,L[i][0])); if c.size()>0: to=c[0]
+	if to<0: g.info="Phần này không có chỗ cho %s"%Sim.KIND[r.k][0].to_lower(); return
+	g.info=""; lo[to]=id; sl=next_slot(to)
+func chev(p:Vector2,n:int,c:=Color(1,.84,.42),z:=1.0)->void: # vach cap bac
+	for i in n: var q:=p+Vector2(0,-i*4.6*z); h.draw_polyline(PackedVector2Array([q+Vector2(-5,2)*z,q+Vector2(0,-2)*z,q+Vector2(5,2)*z]),c,2.0*z,true)
+func vcard(r:Rect2,o:Dictionary,ac:Color,on:bool)->void:
+	var hh:bool=r.has_point(g.mouse); if hh: hv=o.id
+	var l:=Doi.lv(o.xp); h.draw_rect(r,Color(ac.r*.22,ac.g*.22,ac.b*.22,.94) if on else Color(.05,.06,.07,.92 if hh else .78)); h.draw_rect(r,Color(ac,1.0 if on else (.7 if hh else .22)),false,1.6 if on else 1.0)
+	h.icon(o.k,r.position+Vector2(24,25),ac if on else WH,1.25); chev(r.position+Vector2(24,50),l); t(r.position+Vector2(48,24),o.n,17); t(r.position+Vector2(48,42),"%s  ·  hạ %d  ·  %d trận"%[Doi.RANK[l],o.kl,o.tr],12,GR,false)
+	var a:float=Doi.XP[l]; var k:float=1.0 if l>=3 else (o.xp-a)/(Doi.XP[l+1]-a); h.draw_rect(Rect2(r.position+Vector2(48,50),Vector2(r.size.x-62,3)),Color(1,1,1,.14)); h.draw_rect(Rect2(r.position+Vector2(48,50),Vector2((r.size.x-62)*clampf(k,0,1),3)),Color(1,.84,.42,.9)); if on: t(Vector2(r.end.x-70,r.position.y+20),"mang theo",11,ac,false,2,60)
+	h.btn.append([r,"dv:%d"%o.id,true])
+func squad_page(W:float,H:float)->void:
+	if lom!=mi: pick_open(mi)
+	var C:Dictionary=Story.CH[mi/5]; var bk:String=Biome.ORDER[mi/5]; var M:Dictionary=Story.M[mi]; var ac:Color=C.ac; hv=-1
+	h.draw_rect(Rect2(0,0,W,H),Color.BLACK); cover(bk,Rect2(0,0,W,H),Color(.45,.45,.47),1.08,Vector2(sin(now*.045)*.6,0)); fall(bk,Rect2(0,0,W,H),50,.6); h.draw_rect(Rect2(0,0,W,H),Color(.02,.03,.04,.66))
+	t(Vector2(60,52),ls("CHƯƠNG %s · PHẦN %d"%[C.r,mi%5+1]),14,ac); t(Vector2(58,98),"Đội hình cho \"%s\""%M.n,38)
+	# chi huy dich
+	var F:Dictionary=Tuong.T[Tuong.CH[mi/5]]; var fr:=Rect2(60,120,430,164); h.draw_rect(fr,Color(.05,.04,.045,.88)); h.draw_rect(Rect2(fr.position,Vector2(4,164)),Color(1,.36,.28)); who(Tuong.CH[mi/5],Rect2(fr.position+Vector2(18,16),Vector2(100,100))); t(fr.position+Vector2(18,140),F.n,17,Color(1,.62,.5),true,1,100)
+	t(fr.position+Vector2(134,28),"Chỉ huy địch: %s"%F.nick,17); para(fr.position+Vector2(134,50),F.d,284,14,Color(.88,.88,.86),4); t(fr.position+Vector2(134,120),"Cách trị",13,ac); para(fr.position+Vector2(134,137),F.tip,284,13,GR,2)
+	# cho xuat kich
+	t(Vector2(60,312),"Xuất kích",18); t(Vector2(150,312),"bấm một chỗ, rồi bấm đội ở bên phải",13,GR,false); var S:=slots()
+	for j in S.size():
+		var i:int=S[j]; var r:=Rect2(60+(j%2)*219,324+(j/2)*52,211,46); var o=Doi.by(lo[i]) if lo[i]>0 else null; var k:String=o.k if o!=null else M.me[i][0]; var hh:bool=r.has_point(g.mouse); var on:=sl==i; if hh and o!=null: hv=o.id
+		h.draw_rect(r,Color(ac.r*.22,ac.g*.22,ac.b*.22,.94) if on else Color(.05,.06,.07,.92 if hh else .78)); h.draw_rect(r,Color(ac,1.0 if on else (.7 if hh else .25)),false,1.6 if on else 1.0); h.icon(k,r.position+Vector2(23,23),ac if o!=null else GR,1.1)
+		t(r.position+Vector2(44,21),o.n if o!=null else "Đội mới",16,WH if o!=null else GR); t(r.position+Vector2(44,37),(Sim.KIND[k][0]+", "+Doi.RANK[Doi.lv(o.xp)].to_lower()) if o!=null else Sim.KIND[k][0]+", tân binh",12,GR,false); if o!=null: chev(r.position+Vector2(194,32),Doi.lv(o.xp))
+		h.btn.append([r,"ds:%d"%i,true])
+	var ex:int=M.me.size()-S.size(); if ex>0: t(Vector2(60,324+ceilf(S.size()/2.0)*52+16),"Có thêm %d xe hoặc drone riêng của phần này."%ex,13,GR,false)
+	# tieu doan
+	var x0:=520.0; var R:Array=Doi.list().duplicate(); R.sort_custom(func(a,b): return a.xp>b.xp); t(Vector2(x0,142),"Tiểu đoàn Sói",22); t(Vector2(x0+150,142),"%d / %d đội"%[R.size(),Doi.MAX],14,GR,false); var cw:=(W-60-x0-16)/3.0
+	if R.is_empty(): para(Vector2(x0,186),"Chưa có đội nào. Thắng phần này, mọi đội còn người sống sẽ có tên trong tiểu đoàn, giữ kinh nghiệm và đi tiếp cùng bạn.",W-60-x0,18,Color(.86,.86,.84),4)
+	for j in R.size(): vcard(Rect2(x0+(j%3)*(cw+8),156+(j/3)*68,cw,61),R[j],ac,lo.has(R[j].id))
+	# chi tiet doi dang tro toi
+	var dy:=506.0; var o=Doi.by(hv) if hv>0 else (Doi.by(lo[sl]) if sl>=0 and lo[sl]>0 else (R[0] if R.size()>0 else null))
+	if o!=null:
+		var l:=Doi.lv(o.xp); var dr:=Rect2(x0,dy,W-60-x0,110); h.draw_rect(dr,Color(.03,.04,.05,.88)); t(dr.position+Vector2(16,26),o.n,20); t(dr.position+Vector2(16,46),"Đội trưởng %s"%o.l,13,GR,false); t(dr.position+Vector2(16,66),"Vào đội từ %s"%Story.M[o.m].n,13,GR,false); t(dr.position+Vector2(16,92),"%d kinh nghiệm"%int(o.xp) if l>=3 else "Còn %d kinh nghiệm để lên cấp"%ceil(Doi.XP[l+1]-o.xp),13,Color(1,.84,.42),false)
+		for i in 3:
+			var op:=l>i; var p:=dr.position+Vector2(262,27+i*31); chev(p+Vector2(8,0),i+1,Color(1,.84,.42) if op else Color(1,1,1,.25),.8); t(p+Vector2(26,2),Doi.SK[o.k][i][0],15,WH if op else Color(.5,.52,.53)); t(p+Vector2(140,2),Doi.SK[o.k][i][1],13,GR if op else Color(.45,.47,.48),false)
+	var D:Array=Doi.data().f
+	if D.size()>0: t(Vector2(x0,642),"Đã hy sinh",13,Color(1,.5,.4)); t(Vector2(x0+78,642),", ".join(D.slice(0,5).map(func(q): return "%s (%s)"%[q.n,Story.M[q.m].n]))+(" và %d đội khác"%(D.size()-5) if D.size()>5 else ""),13,GR,false,0,W-60-x0-78)
+	btn(Rect2(60,H-62,150,42),"pg:chap","Quay lại",WH,16); btn(Rect2(222,H-62,150,42),"da:auto","Tự xếp",WH,16,R.size()>0)
+	if g.info!="": t(Vector2(390,H-36),g.info,14,Color(1,.7,.4),false)
+	else: t(Vector2(390,H-36),"Thắng thì đội còn sống lên kinh nghiệm. Thua thì đội hình trở lại như trước trận.",13,GR,false)
+	btn(Rect2(W-320,H-68,260,50),"go:camp:%d"%mi,"XUẤT KÍCH",ac,22,true,true)
 func card(W:float,H:float,id:int,al:float)->void:
 	var C:Dictionary=Story.CH[id/5]; var M:Dictionary=Story.M[id]; cover(Biome.ORDER[id/5],Rect2(0,0,W,H),Color(.42,.42,.44,al),1.06); h.draw_rect(Rect2(0,H*.5-92,W,184),Color(0,0,0,.62*al))
 	t(Vector2(0,H*.5-44),ls("CHƯƠNG %s · PHẦN %d"%[C.r,id%5+1]),18,Color(C.ac,al),true,1,W); t(Vector2(0,H*.5+22),M.n,64,Color(WH,al),true,1,W); t(Vector2(0,H*.5+62),"%s  ·  %s"%[C.sub,Story.SKYN[M.sky]],17,Color(GR,al),false,1,W)
 func deploying(W:float,H:float)->bool: # tra ve true khi dang chuyen canh
 	if dep<0: return false
-	h.btn.clear(); var a:=clampf((now-depT)*3.4,0,1); card(W,H,dep,a); if now-depT>.65: var d:=dep; dep=-1; g.go.call_deferred({mode="mission",id=d})
+	h.btn.clear(); var a:=clampf((now-depT)*3.4,0,1); card(W,H,dep,a); if now-depT>.65: var d:=dep; dep=-1; g.go.call_deferred({mode="mission",id=d,doi=(lo if lom==d else Doi.auto(d)).duplicate()})
 	return true
 var in0:=-1.0
 func intro(W:float,H:float)->void: # canh mo dau mo dan sau khi nap
@@ -188,12 +249,12 @@ func intro(W:float,H:float)->void: # canh mo dau mo dan sau khi nap
 func radio(W:float,H:float)->void:
 	var L:Array=g.war.line; if L.is_empty(): return
 	var u:float=(Time.get_ticks_msec()-L[2])*.001; var life:float=5.0+L[1].length()*.075; if u>life: g.war.line=[]; return
-	var a:=smoothstep(0,.25,u)*(1-smoothstep(life-.5,life,u)); var K:Array=Story.WHO[L[0]]; var r:=Rect2(W-346+(1-a)*60,H-140,338,108); h.pans.append(r); h.draw_rect(r,Color(.04,.05,.06,.90*a)); h.draw_rect(Rect2(r.position,Vector2(3,108)),Color(K[2],a)); if a>.6: who(L[0],Rect2(r.position+Vector2(12,12),Vector2(72,72)))
+	var a:=smoothstep(0,.25,u)*(1-smoothstep(life-.5,life,u)); var K:Array=Story.who(L[0]); var r:=Rect2(W-346+(1-a)*60,H-140,338,108); h.pans.append(r); h.draw_rect(r,Color(.04,.05,.06,.90*a)); h.draw_rect(Rect2(r.position,Vector2(3,108)),Color(K[2],a)); if a>.6: who(L[0],Rect2(r.position+Vector2(12,12),Vector2(72,72)))
 	for i in 9: var hh:=3+9*absf(sin(now*9+i*1.3))*(1.0 if u<L[1].length()/45.0 else .15); h.draw_rect(Rect2(r.position+Vector2(14+i*8,99-hh),Vector2(5,hh)),Color(K[2],.8*a))
 	t(r.position+Vector2(96,24),K[0],15,Color(K[2],a)); t(r.position+Vector2(104+wid(K[0],15),24),K[1],11,Color(GR,a),false); para(r.position+Vector2(96,44),L[1].left(int(u*45)),232,14,Color(WH,a),4)
 func finish(W:float,H:float)->void: # man ket thuc nhiem vu
 	var s:Sim=g.sim; var win:bool=s.over==s.me; var id:=int(g.war.cf.id); var C:Dictionary=Story.CH[id/5]; var M:Dictionary=Story.M[id]; if endT<0: endT=now
-	var u:=now-endT; var a:=smoothstep(.2,.9,u); var ac:Color=C.ac if win else Color(1,.36,.28); var fin:bool=win and id%5==4; var ht:=430.0; var y:=H*.5-ht*.5
+	var u:=now-endT; var a:=smoothstep(.2,.9,u); var ac:Color=C.ac if win else Color(1,.36,.28); var fin:bool=win and id%5==4; var RP:Dictionary=g.war.rep; var vr:bool=win and RP.has("up") and RP.up.size()+RP.lost.size()+RP.new.size()>0; var ht:=430.0+(92 if vr else 0); var y:=H*.5-ht*.5
 	h.draw_rect(Rect2(0,0,W,H),Color(0,0,0,.55*a)); cover(Biome.ORDER[id/5],Rect2(0,y,W,ht),(Color(.42,.42,.44,a) if win else Color(.40,.16,.14,a)),1.05); quad(Rect2(0,y,W,ht),Color(0,0,0,.25*a),Color(0,0,0,.25*a),Color(0,0,0,.85*a),Color(0,0,0,.85*a)); h.draw_rect(Rect2(W*.5-W*.5*a,y,W*a,3),ac); h.draw_rect(Rect2(W*.5-W*.5*a,y+ht-3,W*a,3),ac)
 	t(Vector2(0,y+48),ls("CHƯƠNG %s HOÀN THÀNH"%C.r if fin else "CHƯƠNG %s · PHẦN %d"%[C.r,id%5+1]),16,Color(ac,a),true,1,W); t(Vector2(0,y+108),("TRẠM SỐ %s ĐÃ PHÁT SÓNG"%["MỘT","HAI","BA","BỐN","NĂM"][id/5] if fin else M.n) if win else "THẤT BẠI",54,Color(WH,a),true,1,W)
 	if win:
@@ -205,5 +266,11 @@ func finish(W:float,H:float)->void: # man ket thuc nhiem vu
 	for i in 4: var x:=W*.5-320+i*160; t(Vector2(x,y+214),S[i][1],24,Color(WH,a),true,1,160); t(Vector2(x,y+234),S[i][0],13,Color(GR,a),false,1,160)
 	var q:Array=["vy" if not fin else M.end[0],C.out] if fin and u>7 else M.end
 	if win: who(q[0],Rect2(W*.5-330,y+256,72,72)); t(Vector2(W*.5-244,y+274),Story.WHO[q[0]][0],15,Color(Story.WHO[q[0]][2],a)); para(Vector2(W*.5-244,y+298),typed(q[1],endT+(7.0 if fin and u>7 else 1.2),45),580,17,Color(WH,a),2)
+	if vr: # doi len cap, doi moi, doi da mat
+		var ry:=y+356.0; h.draw_rect(Rect2(W*.5-330,ry-20,660,1),Color(1,1,1,.14*a)); var rows:=[]
+		if RP.up.size()>0: rows.append(["Lên cấp",", ".join(RP.up.map(func(q): return "%s (%s)"%[q[0].n,Doi.SK[q[0].k][q[1]-1][0]])),Color(1,.84,.42)])
+		if RP.new.size()>0: rows.append(["Vào tiểu đoàn",", ".join(RP.new.map(func(q): return q.n)),C.ac])
+		if RP.lost.size()>0: rows.append(["Hy sinh",", ".join(RP.lost.map(func(q): return "%s (%s)"%[q.n,Doi.RANK[Doi.lv(q.xp)].to_lower()])),Color(1,.45,.36)])
+		for i in rows.size(): t(Vector2(W*.5-330,ry+4+i*24),rows[i][0],14,Color(rows[i][2],a)); t(Vector2(W*.5-220,ry+4+i*24),rows[i][1],14,Color(WH,a),false,0,550)
 	var A:=[["again","Đánh lại"],["pg:camp","Các chương"],["menu","Về menu"]]; if win and id<Story.M.size()-1: A.push_front(["mi:%d"%(id+1),"Chương %s"%Story.CH[id/5+1].r if fin else "Phần tiếp theo"])
 	var bx:=W*.5-A.size()*96; for i in A.size(): btn(Rect2(bx+i*192,y+ht-72,182,46),A[i][0],A[i][1],ac if i==0 else WH,17,u>.6,i==0)

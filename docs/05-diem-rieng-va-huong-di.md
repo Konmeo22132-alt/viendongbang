@@ -46,7 +46,29 @@ Bùn làm xe sa lầy, nắng làm bắn trượt, mất bản đồ nhỏ, ch�
 
 ## Hướng đi tiếp
 
-- Đội sống sót lên cấp, có tên, đi cùng từ chương này sang chương khác.
+- Thứ tự việc nên làm và lý do: `docs/06-vi-sao-nguoi-ta-yeu-rts.md`.
 - Mở các bản đồ mới cho chơi mạng, rồi hai người cùng phe chống máy.
 - Trận ngẫu nhiên trên năm vùng.
 - Chưa làm: bản web, nhiều phe, khai thác tài nguyên.
+
+## Tiểu đoàn đi cùng (`doi.gd`)
+
+- Thắng một phần thì mọi đội còn sống vào tiểu đoàn (tối đa 15), giữ tên, đội trưởng, số hạ và kinh nghiệm. Thua thì không đổi gì.
+- Kinh nghiệm: hạ lính 6, hạ xe 5-30, chiếm điểm 10, cứu người 4, xây công sự, thắng trận 25. Đội mất nhiều người thì nhận ít hơn, tối thiểu một nửa.
+- Bốn cấp: Tân binh, Quen trận (60), Dày dạn (200), Tinh nhuệ (450). Mỗi cấp mở một kỹ năng, xem `Doi.SK`.
+- Đội mang theo mà mất sạch thì vào danh sách đã hy sinh.
+- Chọn đội ở trang giữa bản tác chiến và trận đánh. Chỗ trống nhận đội mới. Đánh nhanh và chơi mạng không dùng tiểu đoàn, để công bằng.
+
+## Chỉ huy địch (`tuong.gd`, `ai.gd`)
+
+| Chương | Chỉ huy | Kiểu đánh | Chiêu có báo trước |
+|---|---|---|---|
+| I | Radek, Gọng Kìm | Hai cánh cùng lúc | Báo điểm sắp bị vòng |
+| II | Ilma, Thợ Săn | Nín bắn tới khoảng 30 m | Gom quân giành lại điểm vừa mất, 16 giây sau |
+| III | Voss, Búa Thép | Gom xe húc một điểm | Báo hướng tiếng động cơ |
+| IV | Brandt, Nhạc Trưởng | Pháo vào chỗ đông quân | Vòng đỏ và đồng hồ 7 giây |
+| V | Korvin | Đổi giữa bốn kiểu theo quân bạn mang | Nói trên bộ đàm khi đổi |
+
+Độ khó thấp nhất không dùng chiêu. Mỗi lần chơi, vị trí và vài đội địch đổi nhẹ, điểm địch ưu tiên cũng khác. Đánh nhanh chọn ngẫu nhiên một chỉ huy. Chơi mạng không có chỉ huy.
+
+Kiểm tra: `tools/probe.sh doi` và `tools/tw.sh "4 9 14 19 24" tuong`.

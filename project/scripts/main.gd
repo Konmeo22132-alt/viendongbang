@@ -37,7 +37,7 @@ func describe()->String:
 	var am:=0; for u in q.alive(): am+=int((u.mags<=1 and u.w!=3) or (u.w==3 and u.rock<=0))
 	var c:={}; for u in q.alive(): c[u.why]=c.get(u.why,0)+1
 	var b:=""; for k in c: if b=="" or c[k]>c[b]: b=k
-	return "%s · %s · %d người · %s%s"%[q.name,sim.KIND[q.kind][0].to_lower(),q.alive().size(),b," · SẮP HẾT ĐẠN" if am*2>=q.alive().size() else ""]
+	return "%s · %s · %d người · %s%s"%[q.name,sim.KIND[q.kind][0].to_lower()+(" "+Doi.RANK[q.sk].to_lower() if q.sk>0 else ""),q.alive().size(),b," · SẮP HẾT ĐẠN" if am*2>=q.alive().size() else ""]
 func _process(_d:float)->void:
 	rig.free=state=="play"; sel=sel.filter(func(q): return (q is Squad and not q.living().is_empty()) or (q is Vehicle and not q.dead))
 	hover_b=pick_b(mouse) if state=="play" and (auto=="" or auto=="inp") else null
@@ -91,6 +91,10 @@ func act(id:String,r:=Rect2())->void:
 		"go" when a[1]=="camp": hud.st.deploy(int(a[2]))
 		"ch": var c:=int(a[1]); page="chap"; hud.st.open(hud.st.first(c)); info=""
 		"mi": page="chap"; hud.st.open(int(a[1])); info=""
+		"doi": hud.st.pick_open(int(a[1])); page="doi"; info=""
+		"ds": hud.st.pick_slot(int(a[1]))
+		"dv": hud.st.pick_vet(int(a[1]))
+		"da": hud.st.pick_open(hud.st.mi)
 		"mp": mapk=a[1]
 		"go": go({camp={mode="mission",id=int(a[2]) if a.size()>2 else 0},tut={mode="tutorial"},sk={mode="skirmish",diff=diff,map=mapk},load={mode="load",slot=a[2] if a.size()>2 else ""}}[a[1]])
 		"pg": page=a[1]; info=""
@@ -103,7 +107,7 @@ func act(id:String,r:=Rect2())->void:
 			Net.note=""
 			go({})
 		"resume": state="play"; page="main"; get_tree().paused=false
-		"again": go(cf if cf.get("mode","")!="load" else war.cf)
+		"again": var a2:Dictionary=(cf if cf.get("mode","")!="load" else war.cf).duplicate(); a2.erase("foe"); go(a2)
 		"save": sim.say("Đã lưu trận" if Store.save(self,a[1]) else "Không lưu được lúc này",null,Color(.7,.9,.7)); info="Đã lưu vào %s"%Store.label(a[1])
 		"net":
 			if a[1]=="cp": DisplayServer.clipboard_set(a[2]); info="Đã chép %s"%a[2]
@@ -155,6 +159,7 @@ func _input(e:InputEvent)->void:
 		var ac:=Cfg.act(kc)
 		if kc==KEY_ESCAPE:
 			if mode!="": mode=""; bpress=false
+			elif page=="doi": page="chap"
 			elif page=="chap": page="camp"
 			elif page!="main" and (state!="play" or sim.over>=0): page="main"
 			elif state!="menu": toggle_pause()
@@ -331,7 +336,7 @@ func _truyen()->void: # thu giao dien cot truyen bang chuot ao
 		get_tree().paused=true; Cfg.v.camp=int(OS.get_environment("N")) if OS.has_environment("N") else 7; Cfg.v.star={0:3,1:2,2:3,3:1,4:2,5:3}; await _w(.5); await _snap("s0"); await _click(_btn("pg:camp"),1); await _w(1.2); await _snap("s1")
 		await _mv(_btn("ch:0")+Vector2(10,0)); await _w(1.2); await _snap("s2"); await _mv(_btn("ch:3")); await _w(1.2); await _snap("s3"); var pc:=page; await _click(_btn("ch:3"),1); print("chuong khoa bam khong vao: ",page==pc)
 		await _mv(Vector2(5,5)); await _w(1); await _click(_btn("ch:1"),1); await _w(2.2); await _snap("s4"); print("trang chuong: ",page," phan ",hud.st.mi); await _click(_btn("mi:5"),1); await _w(1.6); await _snap("s5"); print("chon phan: ",hud.st.mi)
-		stage=1; await _click(_btn("go:camp:5"),1); await _w(.2); await _snap("s6"); await _w(5); print("khong nap duoc")
+		stage=1; await _click(_btn("doi:5"),1); await _w(.8); await _snap("s5a"); print("trang doi: ",page," ",hud.st.lo); await _click(_btn("ds:0"),1); await _click(_btn("dv:4"),1); await _w(.3); await _snap("s5b"); print("doi cho: ",hud.st.lo); await _click(_btn("go:camp:5"),1); await _w(.2); await _snap("s6"); await _w(5); print("khong nap duoc")
 	else:
 		print("vao tran: ",war.cf," vung ",Biome.cur," ",state); await _w(.25); await _snap("s7"); await _w(2.2); await _snap("s8"); await _w(2.6); await _snap("s9"); sim.lost=[4,21]; war.end(0); await _w(3.4); await _snap("s10")
 		await _click(_btn("mi:6"),1); await _w(1.5); await _snap("s11"); print("sang phan sau: ",page," ",hud.st.mi); page="main"; war.cf.id=9; hud.st.endT=-1; war.M=Story.M[9]; await _w(3); await _snap("s12"); sim.over=1; hud.st.endT=-1; await _w(2); await _snap("s13"); get_tree().quit()
@@ -366,6 +371,10 @@ func _cmd(c:String)->void:
 		"wipev": for v in sim.vehs.duplicate(): if v.team==1: sim.hurt_v(v,99999,v.pos,null)
 		"wipe": for u in sim.units: if u.team==1 and u.st<=Unit.DOWN: u.st=Unit.DEAD
 		"hq": for i in works.items: if i.k=="hq" and i.team==1: print("t=%.0f so chi huy %d/%d ket qua %d"%[sim.time,i.hp,i.mhp,sim.over])
+		"bar": var z=sim.ais[0]; z.bars.append([Vector3(float(a[1]),0,float(a[2])),sim.time+7]); z.act_("Pháo địch đang lấy phần tử: rời khỏi vòng đỏ!",Vector3(float(a[1]),0,float(a[2]))); war.speak(z.cm,Tuong.T[z.cm].say[0])
+		"full": # day tieu doan, mo trang chon doi
+			for i in 15: var kk:String=(Doi.INF+Doi.VEH)[i%6]; Doi._new(kk,[20,90,250,700][i%4],Doi.name(kk,[]),i)
+			Doi.data().r.resize(15); sim.over=1; page="doi"; hud.st.pick_open(int(a[1]))
 		"buy": print("mua ",a[1]," ",cmd(["buy",a[1]]))
 		"kill": for v in sim.vehs: if v.kind==a[1] and not v.dead: v.hp=0; break
 		"cam": rig.tf=Vector3(float(a[1]),0,float(a[2])); rig.focus=rig.tf; rig.tsize=float(a[3]); rig.size=rig.tsize

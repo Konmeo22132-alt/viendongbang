@@ -16,6 +16,7 @@ func say(s:String,p=null,c:=Color(.9,.9,.88),team:=-1)->void:
 	if team>=0 and team!=me: return
 	msgs.append([time,s,p,c]); if msgs.size()>7: msgs.pop_front()
 func spawn(team:int,kind:String,p:Vector3,name:="")->Object:
+	if vet and team==0 and name=="" and (kind in Doi.INF or kind in Doi.VEH): name=Doi.name(kind,squads.map(func(q): return q.name)+vehs.map(func(v): return v.name))
 	if VK.has(kind):
 		var c:Array=VK[kind]; var v:=Vehicle.new(); v.team=team; v.kind=kind; v.pos=p; v.id=vid; vid+=1; v.yaw=Biome.face(team); v.tyaw=v.yaw; v.name=name if name!="" else "%s %d"%[c[5],v.id+1]; v.mhp=c[0]; v.hp=v.mhp; v.dest=p; v.next=randf(); v.ammo=c[4]; v.air=kind=="drone" or kind=="fpv"; v.bat=170.0 if kind=="drone" else 80.0; v.alt=19.0 if kind=="drone" else 9.0; if v.air: v.pos.y=v.alt
 		_vnode(v); vehs.append(v); return v
@@ -96,7 +97,7 @@ func shoot(u,from:Vector3,t,dmg:float,acc:float,big:=false)->void: # mot vien da
 			if big or t.soft() or t.kind in ["apc","sph"] and randf()<.12: hurt_v(t,dmg*(.5 if t.kind=="tank" else (.6 if t.soft() else 1.0)),from,u)
 			else: fx.impact(at,3)
 		else: hurt(t,dmg*randf_range(.7,1.4),from,u)
-	suppress(to,2.6,.10 if not big else .2,u.team)
+	suppress(to,2.6,(.10 if not big else .2)*(1.6 if ranked(u,"mg",2) else 1.0),u.team)
 func town_cover(p:Vector3,from:Vector3)->int: # 0 khong, 1 che thap, 2 tuong
 	var d:=(from-p); d.y=0; d=d.normalized(); var b:=0; if town.trench(p): return 1
 	for k in [.75,1.3]:
@@ -106,9 +107,10 @@ func town_cover(p:Vector3,from:Vector3)->int: # 0 khong, 1 che thap, 2 tuong
 	return b
 func hurt(u:Unit,d:float,from:Vector3,by)->void:
 	if u.st!=Unit.ALIVE or puppet: return
+	if ranked(u,"eng",3): d*=.75
 	u.hp-=d; u.supp=minf(1.3,u.supp+.4); if u.hp>0: ground.blood(u.pos,.35); if not u.prone and u.act<=0: u.pose="flinch"
 	if u.hp>0: return
-	drop(u); if by: by.kills+=1
+	drop(u); if by: by.kills+=1; if by.team!=u.team: gain(by,6,true)
 	ground.blood(u.pos+Vector3(randf()-.5,0,randf()-.5)*.6,randf_range(.5,.9)); fx.puff(u.chest(),.55,Color(.42,.05,.04,.8),.45,Vector3(0,.3,0),.3)
 	if d<140 and randf()<.55:
 		u.st=Unit.DOWN; u.bleed=randf_range(35,75); u.play("wounded"); u.why="Bị thương, cần cứu"; stat.downs+=1
@@ -126,6 +128,8 @@ func die(u:Unit,c:String)->void:
 func hurt_v(v:Vehicle,d:float,_from:Vector3,by)->void:
 	if v.dead or puppet: return
 	if tw: d=tw.vhit(v,d,_from,by)
+	if v.sk>=3: d*=.8
+	if by and v.hp>0 and v.hp<=d and by.team!=v.team: gain(by,{tank=30.0,apc=22.0,sph=22.0,hmg=12.0,truck=10.0}.get(v.kind,5.0),true)
 	v.hp-=d; fx.flash(v.pos+Vector3(0,1.5,0),1.6,Color(2.2,1.1,.3),.12)
 	if d>60: fx.spark(v.pos+Vector3(0,1.6,0),26,10); fx.puff(v.pos+Vector3(0,2,0),3,Color(.2,.19,.18,.8),2.5,Vector3(0,1.6,0))
 	if v.hp>0 and v.hp<v.mhp*.4 and fmod(v.hp,7)<3: fx.puff(v.pos+Vector3(0,2,0),2.5,Color(.2,.19,.18,.7),4,Vector3(0,1.6,0))
@@ -236,9 +240,9 @@ func _cor(u:Unit,a:Vector3,p:Vector3,y:float)->void:
 	u.path.append(p)
 # ---------- linh suy nghi
 func think(u:Unit)->void:
-	u.next=time+randf_range(.24,.34); u.supp=maxf(0,u.supp-.055)
+	u.next=time+randf_range(.24,.34); u.supp=maxf(0,u.supp-(.055 if not ranked(u,"rifle",2) else .10))
 	if u.act>0: return
-	var moving:=u.pi<u.path.size(); var W:=u.w; var rng:float=[0,58,70,62,50][W]
+	var moving:=u.pi<u.path.size(); var W:=u.w; var rng:float=[0,58,70,62,50][W]; if ranked(u,"mg",3): rng+=12
 	if not valid(u.tgt) or time-u.tgt_t>.7: acquire(u,rng+8,W==3 and u.rock>0)
 	u.cov=1 if u.slot and not moving else 0
 	if u.carried or u.help: _aid(u); return
@@ -269,11 +273,11 @@ func _engage(u:Unit,rng:float)->void:
 	if u.ammo<=0 and u.mags<=0 and u.w!=3: u.why="Hết đạn, cần tiếp tế"; return
 	var d:float=u.pos.distance_to(t.pos); if d>rng: return
 	var dr:Vector3=t.pos-u.pos; u.tyaw=atan2(dr.x,dr.z)
-	if u.w!=3 and d<24 and d>7 and u.gren>0 and t is Unit and (t.cov or t.bld) and absf(t.pos.y-u.pos.y)<4 and randf()<.10: u.gren-=1; u.act=1.1; u.acta="throw"; u.pend=[time+.55,t.pos]; u.why="Ném lựu đạn"; return
+	if u.w!=3 and d<(24 if not ranked(u,"rifle",1) else 34) and d>7 and u.gren>0 and t is Unit and (t.cov or t.bld) and absf(t.pos.y-u.pos.y)<4 and randf()<.10: u.gren-=1; u.act=1.1; u.acta="throw"; u.pend=[time+.55,t.pos]; u.why="Ném lựu đạn"; return
 	if u.w==3:
 		if u.rock<=0: u.why="Hết tên lửa, cần tiếp tế"; return
 		if t is Vehicle or t.bld or randf()<.06:
-			u.rock-=1; u.why="Bắn RPG"; var a:=u.eye(); var s:=d*.02; var to:Vector3=t.chest()+Vector3(randf_range(-s,s),randf_range(-s*.5,s*.5),randf_range(-s,s)); fire_shell(u,a,to,"rpg",75,[],t); fx.sound("rpg",a); fx.flash(a,1.4,Color(1,.7,.35)); u.cd=.6; u.rel=5.5; u.play("fire",true); return
+			u.rock-=1; u.why="Bắn RPG"; var a:=u.eye(); var s:=d*(.02 if not ranked(u,"at",2) else .009); var to:Vector3=t.chest()+Vector3(randf_range(-s,s),randf_range(-s*.5,s*.5),randf_range(-s,s)); fire_shell(u,a,to,"rpg",75,[],t); fx.sound("rpg",a); fx.flash(a,1.4,Color(1,.7,.35)); u.cd=.6; u.rel=5.5 if not ranked(u,"at",1) else 4.0; u.play("fire",true); return
 		return
 	if t is Vehicle and not t.soft() and (u.w!=2 or t.kind=="tank"): return
 	if los(u.eye(),t.eye() if t is Unit else t.chest(),t): u.burst=randi_range(5,9) if u.w==2 else randi_range(1,4); u.why="Bắn %s"%("xe địch" if t is Vehicle else "địch cách %d m"%int(d)); t.seen=3.5
@@ -284,7 +288,7 @@ func _aid(u:Unit)->void:
 		var o:Unit=u.carried; u.carried=null; u.help=o; o.help=u; u.act=5.0 if u.w==4 else 8.0; u.acta="heal"; u.why="Đang băng bó"; o.play("wounded"); return
 	var o:Unit=u.help
 	if o==null or o.st!=Unit.DOWN: u.help=null; return
-	if u.acta=="heal" and u.act<=0 and u.pos.distance_to(o.pos)<2: revive(o); u.help=null; u.acta=""; if u.sq: assign_one(u); assign_one(o); return
+	if u.acta=="heal" and u.act<=0 and u.pos.distance_to(o.pos)<2: revive(o); gain(u,4); u.help=null; u.acta=""; if u.sq: assign_one(u); assign_one(o); return
 	if u.pos.distance_to(o.pos)>2.2: u.help=null; o.help=null; return
 	var fd:=threat(u.team,o.pos)
 	if o.bld==null and town_cover(o.pos,o.pos+fd*20)==0:
@@ -327,8 +331,8 @@ func upd(u:Unit,d:float)->void:
 		if not valid(u.tgt): u.burst=0
 		else:
 			u.burst-=1; u.ammo-=1; u.cd=.10 if u.w!=2 else .085; var f:=Vector3(sin(u.yaw),0,cos(u.yaw)); var a:=u.eye()+f*.75+Vector3(0,-.12,0)
-			shoot(u,a,u.tgt,34 if u.w!=2 else 30,(.30 if u.w!=2 else .19)*(1-.6*minf(1,u.supp))); fx.muzzle(a,f,1.25 if u.w!=2 else 1.6,u.burst%3==0); fx.brass(a-f*.45,Vector3(-f.z,0,f.x)); fx.sound(("mg%d"%(randi()%2)) if u.w==2 else "rifle%d"%(randi()%3),a,-9); u.flash=.12
-			if u.ammo<=0: u.burst=0; u.rel=2.2 if u.w!=2 else 4.5; u.why="Thay đạn"
+			shoot(u,a,u.tgt,34 if u.w!=2 else 30,(.30 if u.w!=2 else .19)*(1.25 if ranked(u,"rifle",3) else 1.0)*(1-.6*minf(1,u.supp))); fx.muzzle(a,f,1.25 if u.w!=2 else 1.6,u.burst%3==0); fx.brass(a-f*.45,Vector3(-f.z,0,f.x)); fx.sound(("mg%d"%(randi()%2)) if u.w==2 else "rifle%d"%(randi()%3),a,-9); u.flash=.12
+			if u.ammo<=0: u.burst=0; u.rel=2.2 if u.w!=2 else (4.5 if not ranked(u,"mg",1) else 3.0); u.why="Thay đạn"
 			elif u.burst<=0: u.cd=randf_range(.5,1.5) if u.w!=2 else randf_range(.5,1.0)
 	var fire:=u.flash>0 or u.burst>0; var halted:bool=u.pi<u.path.size() and u.sq.order=="attack" and u.stuck-time>1.2 and valid(u.tgt) and not u.carried and u.help==null
 	if u.pi>=u.path.size() or halted: u.vel=move_toward(u.vel,0,d*16)
@@ -380,7 +384,7 @@ func upv(v:Vehicle,d:float)->void:
 	if v.air: _air(v,d); return
 	v.seen-=d; v.cd-=d; v.mcd-=d; v.wait-=d
 	if time>v.next: vthink(v)
-	var mv:=0.0; var top:float=VK[v.kind][1]
+	var mv:=0.0; var top:float=VK[v.kind][1]*(1.2 if v.kind=="apc" and v.sk>=1 else 1.0)
 	if v.pi<v.path.size():
 		var g:=v.path[v.pi]; var a:=g-v.pos; a.y=0; var L:=a.length(); var ty:=atan2(a.x,a.z); var df:=absf(angle_difference(v.yaw,ty)); v.yaw=rotate_toward(v.yaw,ty,d*float(VK[v.kind][2])*(1.0 if df<1 else 1.4)); mv=top*clampf(1.15-df*1.5,0.0,1.0)*(1.0 if v.pi<v.path.size()-1 else clampf(L/5,.25,1)); if L<1.7: v.pi+=1
 		var stop:=v.order=="attack" and valid(v.tgt) and v.tgt is Vehicle and v.pos.distance_to(v.tgt.pos)<60
@@ -417,7 +421,7 @@ func upv(v:Vehicle,d:float)->void:
 	var ex:Array[RID]=[v.body]; var m:=muzzle(v)
 	if v.kind=="tank":
 		if v.cd<=0 and v.ammo>0 and (g2 or v.tgt is Vehicle or v.tgt.bld or randf()<.02) and (g2 or los(v.eye(),aim,v.tgt) or v.tgt is Unit):
-			var s:=m.distance_to(aim)*.010; fire_shell(v,m,aim+Vector3(randf_range(-s,s),randf_range(-s,s)*.5,randf_range(-s,s)),"shell",190,ex,true); v.cd=6.5; v.ammo-=1; v.rec=1; v.why="Nã pháo"; fx.sound("cannon",m,5); var md:=(m-v.pos).normalized(); fx.muzzle(m,md,5.2,false); for sd in [-1,1]: fx.muzzle(m,(md*.45+Vector3(md.z,0,-md.x)*sd).normalized(),2.8,false)
+			var s:=m.distance_to(aim)*(.010 if v.sk<2 else .005); fire_shell(v,m,aim+Vector3(randf_range(-s,s),randf_range(-s,s)*.5,randf_range(-s,s)),"shell",190,ex,true); v.cd=6.5 if v.sk<1 else 5.3; v.ammo-=1; v.rec=1; v.why="Nã pháo"; fx.sound("cannon",m,5); var md:=(m-v.pos).normalized(); fx.muzzle(m,md,5.2,false); for sd in [-1,1]: fx.muzzle(m,(md*.45+Vector3(md.z,0,-md.x)*sd).normalized(),2.8,false)
 			if v.gp and randf()<.0: v.gp=null
 	elif v.kind=="hmg":
 		if v.cd<=0 and not g2 and valid(v.tgt):
@@ -428,7 +432,7 @@ func upv(v:Vehicle,d:float)->void:
 	elif v.cd<=0 and v.ammo>0 and (g2 or los(v.eye(),aim if v.tgt is Vehicle else v.tgt.eye(),v.tgt)):
 		v.mb-=1; v.ammo-=1; v.cd=.16 if v.mb>0 else 1.6
 		if v.mb<=0: v.mb=6
-		var s:=m.distance_to(aim)*.016; if randi()%2: fire_shell(v,m,aim+Vector3(randf_range(-s,s),randf_range(-s,s)*.6,randf_range(-s,s)),"ac" if randf()<.45 else "none",230,ex,true)
+		var s:=m.distance_to(aim)*(.016 if v.sk<2 else .009); if randi()%2: fire_shell(v,m,aim+Vector3(randf_range(-s,s),randf_range(-s,s)*.6,randf_range(-s,s)),"ac" if randf()<.45 else "none",230,ex,true)
 		elif valid(v.tgt) and not g2: shoot(v,m,v.tgt,46,.24,true)
 		fx.sound("mg0",m,-3); fx.muzzle(m,(aim-m).normalized(),2.0,v.mb%2==0); v.why="Bắn pháo tự động"
 	if v.kind=="tank" and v.mcd<=0 and valid(v.tgt) and v.tgt is Unit and not g2:
@@ -441,7 +445,7 @@ func flags_(d:float)->void:
 		var t:=0 if n[0]>n[1] else (1 if n[1]>n[0] else -1)
 		if t>=0 and mini(n[0],n[1])*3<=n[t]:
 			var g:=1.0 if t==0 else -1.0; f.prog=clampf(f.prog+g*d*(.05+.012*mini(n[t],8)),-1,1)
-			if absf(f.prog)>=1 and f.own!=t: f.own=t; f.node.material_override=MB.variant({team_col=COL[t],snow_amt=0.0}); say("Ta chiếm điểm %s"%f.name,f.p,Color(.55,.75,1),t); say("Địch chiếm điểm %s"%f.name,f.p,Color(1,.45,.35),1-t); fx.ui("radio"); net_ev(["fo",town.flags.find(f),t])
+			if absf(f.prog)>=1 and f.own!=t: f.own=t; f.node.material_override=MB.variant({team_col=COL[t],snow_amt=0.0}); say("Ta chiếm điểm %s"%f.name,f.p,Color(.55,.75,1),t); say("Địch chiếm điểm %s"%f.name,f.p,Color(1,.45,.35),1-t); fx.ui("radio"); net_ev(["fo",town.flags.find(f),t]); taken_by(f,t)
 			elif f.own>=0 and f.own!=t and f.prog*g>0: f.own=-1; net_ev(["fo",town.flags.find(f),-1]); f.node.material_override=MB.variant({team_col=Color(.75,.75,.75),snow_amt=0.0})
 		f.node.rotation.y=.6+sin(time*2.1+f.p.x)*.16; if f.own>=0: own[f.own]+=1
 	economy(d,own)
@@ -487,7 +491,7 @@ func step(d:float)->void:
 				if s[4] is Building: s[4].blast(s[1],1.0,9)
 			else: explode(s[1],s[2],s[3])
 			var bv=s[4] if s[4] is Vehicle else (s[4].v if s[4] is Dictionary and s[4].has("wk") else null)
-			if bv and s[2]!="arty": hurt_v(bv,{shell=560,rpg=390,fpv=430,ac=26,gren=20,none=15}[s[2]]*randf_range(.75,1.25)*(1.0 if bv.kind=="tank" else 1.3)*(.35 if s[2] in ["ac","none"] and bv.kind=="tank" else 1.0),s[1],s[3])
+			if bv and s[2]!="arty": hurt_v(bv,{shell=560,rpg=390,fpv=430,ac=26,gren=20,none=15}[s[2]]*randf_range(.75,1.25)*(1.0 if bv.kind=="tank" else 1.3)*(.35 if s[2] in ["ac","none"] and bv.kind=="tank" else 1.0)*(1.3 if s[2]=="rpg" and ranked(s[3],"at",3) else 1.0),s[1],s[3])
 		else: k+=1
 	if over<0:
 		flags_(d)
@@ -578,7 +582,7 @@ func _job(u:Unit)->bool:
 		go(u,q); u.why="Tới chỗ xây"; if u.path.is_empty(): u.pos=u.pos.move_toward(q,1.0)
 	else:
 		u.act=1.1; u.acta="dig"; u.prone=false; var h:Vector3=i.p+b*Vector3(0,0,1.2 if k%2 else -1.2)-u.pos if i.k=="trench" else i.p-u.pos; if h.length()>.2: u.tyaw=atan2(h.x,h.z)
-		u.why="Đang đào hào" if i.k=="trench" else "Đang xây %s"%Works.K[i.k].n.to_lower(); works.work(i,1.1*(1.9 if u.sq.kind=="eng" else .8)); if randf()<.6: fx.puff(u.pos+Vector3(sin(u.yaw),.3,cos(u.yaw))*.8,.8,Color(.42,.35,.29,.6),.8,Vector3(0,.8,0))
+		u.why="Đang đào hào" if i.k=="trench" else "Đang xây %s"%Works.K[i.k].n.to_lower(); works.work(i,1.1*((1.9 if u.sq.sk<1 else 2.7) if u.sq.kind=="eng" else .8)); if i.done: gain(u,3.0 if Works.K[i.k].l>0 else 14.0); if randf()<.6: fx.puff(u.pos+Vector3(sin(u.yaw),.3,cos(u.yaw))*.8,.8,Color(.42,.35,.29,.6),.8,Vector3(0,.8,0))
 	return true
 # ---------- hau can
 func resupply(p:Vector3,team:int,r:float,d:float,veh:bool)->void:
@@ -600,6 +604,16 @@ func replenish(p:Vector3,team:int,d:float)->void: # bu quan cho doi bi hao
 func _man(q:Squad,w:int,p:Vector3)->Unit:
 	var u:=Unit.new(); u.sq=q; u.team=q.team; u.w=w; u.id=uid; uid+=1; u.pos=town.pos(town.near_free(town.cell(p))); u.yaw=Biome.face(q.team); u.tyaw=u.yaw; u.ammo=_mag(w); u.mags=_mags(w); u.play("idle"); u.next=time+randf()*.3; units.append(u); q.m.append(u); return u
 var uid:=0
+var vet:=false # chi cot truyen: doi cua ta tich kinh nghiem
+func gain(o,x:float,kill:=false)->void:
+	if not vet or o==null or puppet or o.team!=0: return
+	var q=o.sq if o is Unit else o
+	if q is Vehicle and not q.kind in Doi.VEH: return
+	q.xp+=x; q.kl+=int(kill); var l:int=Doi.lv(q.xp); if l<=q.sk: return
+	q.sk=l; var p:Vector3=q.center() if q is Squad else q.pos; say("%s lên cấp %s: %s"%[q.name,Doi.RANK[l],Doi.SK[q.kind][l-1][0]],p,Color(1,.84,.42)); fx.ui("radio",-3)
+func taken_by(f:Dictionary,t:int)->void:
+	if vet and t==0: for q in squads: if q.team==0 and not q.alive().is_empty() and q.center().distance_squared_to(f.p)<200: gain(q,10)
+func ranked(u,k:String,l:int)->bool: return u is Unit and u.sq.sk>=l and u.sq.kind==k
 func convoy(i:Dictionary)->void: # xe tai cho diem tu ria ban do
 	var v:Vehicle=spawn(i.team,"truck",Biome.gate(i.team)); v.auto=true; v.home=i; v.path=town.vpath(v.pos,i.p+Vector3(6,0,0)); v.pi=0; v.order="move"; v.name="Đoàn xe"; v.why="Chở tiếp tế"
 func _truck(v:Vehicle,d:float)->void:
@@ -666,12 +680,12 @@ func razing()->void: # danh cong trinh dich: xe ban, chong tang ban RPG, bo binh
 			var A:Array=q.alive().filter(func(u): return u.w==3 and u.rock>0 and u.cd<=0 and u.rel<=0 and u.supp<.9)
 			for u in A:
 				var r:=ray(u.eye(),c,[] as Array[RID]); if not r.is_empty() and not is_same(town.bodies.get(r.rid),i): near=1.0; continue
-				u.rock-=1; u.yaw=atan2(c.x-u.pos.x,c.z-u.pos.z); u.why="Bắn RPG vào công trình"; fire_shell(u,u.eye(),c,"rpg",75,[] as Array[RID],null); fx.sound("rpg",u.eye()); u.cd=.6; u.rel=5.5; u.play("fire",true)
+				u.rock-=1; u.yaw=atan2(c.x-u.pos.x,c.z-u.pos.z); u.why="Bắn RPG vào công trình"; fire_shell(u,u.eye(),c,"rpg",75,[] as Array[RID],null); fx.sound("rpg",u.eye()); u.cd=.6; u.rel=5.5 if not ranked(u,"at",1) else 4.0; u.play("fire",true)
 			if near==0: continue
 		var N:Array=q.alive().filter(func(u): return u.pos.distance_to(i.p)<13)
 		if N.size()>0 and not at:
 			if time>float(rz.get(q,0)):
-				rz[q]=time+6.0; var e:Vector3=i.p+(N[0].pos-i.p).normalized()*3.5+Vector3(0,.6,0); fx.explosion(e,5.5); fx.sound("boom1",e); works.hurt(i,(200.0 if q.kind=="eng" else 95.0)); N[0].why="Đặt thuốc nổ"
+				rz[q]=time+6.0; var e:Vector3=i.p+(N[0].pos-i.p).normalized()*3.5+Vector3(0,.6,0); fx.explosion(e,5.5); fx.sound("boom1",e); works.hurt(i,((200.0 if q.sk<2 else 320.0) if q.kind=="eng" else 95.0)); if i.gone: gain(q,15); N[0].why="Đặt thuốc nổ"
 			continue
 		if q.dest.distance_to(i.p)>(13.0 if not at else 34.0) or near>0 and time>float(rz.get(q,0)): rz[q]=time+6.0; order_move([q],i.p+(p-i.p)*Vector3(1,0,1)/maxf(L,.1)*(8.5 if not at else (26.0 if near==0 else 13.0)),true)
 var falls:=[]; var marks:={}; var lo_t:={}

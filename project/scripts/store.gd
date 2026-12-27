@@ -8,14 +8,14 @@ static func info(s:String)->String:
 	var f:=FileAccess.open(path(s),FileAccess.READ); if f==null: return "không đọc được"
 	var h=f.get_var(); return "%s · %s"%[h.get("title","?"),h.get("when","")] if h is Dictionary else "không đọc được"
 const UF:=["id","team","w","pos","yaw","tyaw","hp","st","fl","ammo","mags","supp","prone","bleed","gren","rock","dip","kills","hidef"]
-const VF:=["id","team","kind","name","pos","yaw","tyaw","hp","mhp","ammo","order","dest","path","pi","bat","alt","auto","gp","hold_fire","dead"]
+const VF:=["id","team","kind","name","pos","yaw","tyaw","hp","mhp","ammo","order","dest","path","pi","bat","alt","auto","gp","hold_fire","dead","rid","xp","x0","kl","sk"]
 static func pack(g)->Dictionary:
 	var s:Sim=g.sim; var o:={time=s.time,tickets=s.tickets,pts=s.pts,lost=s.lost,stat=s.stat,skill=s.skill,inc=s.inc,bleed=s.bleed,limit=s.limit,aided=s.aided,vid=s.vid,uid=s.uid,cam=[g.rig.tf,g.rig.tsize,g.rig.tyaw]}
 	o.flags=s.town.flags.map(func(f): return [f.own,f.prog]); o.u=[]; o.v=[]; o.q=[]; o.b=[]; o.w=[]; o.p=[]; o.t=[]
 	for u in s.units:
 		var a:={sq=u.sq.id,ride=u.ride.id if u.ride else -1,slot=[u.slot[0],u.slot[1],u.slot[2],u.slot[3].id if u.slot[3] else -1,u.slot[4]] if u.slot else null}; for k in UF: a[k]=u.get(k)
 		o.u.append(a)
-	for q in s.squads: o.q.append({id=q.id,team=q.team,kind=q.kind,name=q.name,dest=q.dest,order=q.order,hf=q.hold_fire,face=q.face,jobs=q.jobs.map(func(i): return i.id),guard=q.ai.get("guard","")})
+	for q in s.squads: o.q.append({id=q.id,team=q.team,kind=q.kind,name=q.name,dest=q.dest,order=q.order,hf=q.hold_fire,face=q.face,jobs=q.jobs.map(func(i): return i.id),guard=q.ai.get("guard",""),vt=[q.rid,q.xp,q.x0,q.kl,q.sk]})
 	for v in s.vehs:
 		var a:={nest=v.nest.id if v.nest else -1,home=v.home.id if v.home else -1}; for k in VF: a[k]=v.get(k)
 		o.v.append(a)
@@ -45,13 +45,14 @@ static func unpack(g,o:Dictionary)->void:
 	s.puppet=pw_; s.squads.clear(); s.units.clear(); var vm:={}; var qm:={}
 	for a in o.v:
 		if a.dead and a.kind in ["hmg","drone","fpv"]: continue
-		var v:Vehicle=s.spawn(a.team,a.kind,a.pos,a.name); for k in VF: if k!="dead": v.set(k,a[k])
+		var v:Vehicle=s.spawn(a.team,a.kind,a.pos,a.name); for k in VF: if k!="dead" and a.has(k): v.set(k,a[k])
 		vm[a.id]=v; if a.nest>=0: v.nest=s.works.by_id(a.nest); if v.nest: v.nest.v=v
 		if a.home>=0: v.home=s.works.by_id(a.home)
 		if a.dead: v.dead=true; var m:=MB.variant({burn=1.0,snow_amt=0.0}); v.hull.material_override=m; v.tur.material_override=m; v.hull.position=v.pos; v.hull.rotation.y=v.yaw; v.snd.stop(); T.block(v.pos,2.4,5.4,v.yaw,1.4)
 	for a in o.q:
 		var q:=Squad.new(); q.id=a.id; q.team=a.team; q.kind=a.kind; q.name=a.name; q.dest=a.dest; q.order=a.order; q.hold_fire=a.hf; q.face=a.face; s.squads.append(q); qm[a.id]=q; for i in a.jobs: var w=s.works.by_id(i); if w: q.jobs.append(w)
 		if a.guard!="": q.ai.guard=a.guard
+		if a.has("vt"): q.rid=a.vt[0]; q.xp=a.vt[1]; q.x0=a.vt[2]; q.kl=a.vt[3]; q.sk=a.vt[4]
 	for a in o.u:
 		var u:=Unit.new(); for k in UF: u.set(k,a[k])
 		u.sq=qm[a.sq]; u.sq.m.append(u); s.units.append(u); u.play({0:"idle",1:"wounded",2:"die_back",3:"idle"}[u.st]); if u.st==Unit.DEAD: u.t=9

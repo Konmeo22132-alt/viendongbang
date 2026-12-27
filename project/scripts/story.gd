@@ -69,6 +69,7 @@ const M0:=[
  talk=[[2,"lam","Nó nhớ mặt kẻ bắn nó đau nhất. Dùng điều đó mà dắt mũi nó."],[30,"bach","Dày gấp đôi thì tôi đặt mìn gấp đôi."],[90,"kor","Chạy đi. Sói chạy trông rất đẹp."]],end=["kor","... Các người giỏi hơn ta nghĩ. Lên đây. Kết thúc đi."]},
 {n="Tín hiệu cuối",d="Bốn trạm đã cứu cùng giúp trận cuối: bão che mắt địch, dân quân, pháo, và rút cạn hào nước quanh sở chỉ huy Korvin.",sky="ember",lv=2,post="war",pts=[640,360],goal=["Phá sở chỉ huy của Korvin"],win="hq",inc=[1.35,1.05],by="vy",par=900,
  talk=[[2,"vy","Bốn trạm đang nghe ta. Cần gì cứ gọi. Mọi người, đây là lần cuối."],[60,"kor","Khi năm trạm im lặng, sẽ không ai còn ra lệnh cho ai chết nữa. Các người không hiểu sao?"],[130,"lam","Cho nó im đi. Tiến lên."]],end=["vy","Đây là Vy, Tiểu đoàn Sói. Gọi tất cả những ai còn nghe thấy: các bạn không còn một mình."]}]
+static func who(k:String)->Array: return WHO[k] if WHO.has(k) else Tuong.who(k)
 static var M:Array=_mk()
 static func _mk()->Array: # ghep loi giao nhiem vu voi quan va cong trinh cua ban do
 	var o:=[]

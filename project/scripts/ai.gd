@@ -1,7 +1,77 @@
 class_name AI
 # Tuong may: gom quan, ghim mat truoc, danh vong suon, xe di cung bo binh, rut khi yeu, dao hao giu diem
-var g; var s:Sim; var t:int; var lv:=1; var post:="war"; var groups:=[]; var mem:={}; var avoid:={}; var nxt:=0.0; var buyt:=0.0; var btm:=0.0; var side:=1.0; var home:Vector3; var weak_:=false; var dig:=-99.0; var log_:={flank=0,retreat=0,assault=0,fail=0,take=0,build=0,regroup=0,ride=0}; var want:=""; var waves:=0.0; var zone:=Vector3.INF
+var g; var s:Sim; var t:int; var lv:=1; var post:="war"; var groups:=[]; var mem:={}; var avoid:={}; var nxt:=0.0; var buyt:=0.0; var btm:=0.0; var side:=1.0; var home:Vector3; var weak_:=false; var dig:=-99.0; var log_:={flank=0,retreat=0,assault=0,fail=0,take=0,build=0,regroup=0,ride=0}; var want:=""; var cm:=""; var stl:=""; var fav:=""; var sig:=70.0; var fist:={}; var bars:=[]; var ct:={}; var had:={}; var swt:=0.0; var sfail:=0; var waves:=0.0; var zone:=Vector3.INF
 func setup(g_,team:int,level:int,posture:="war")->void: g=g_; s=g.sim; t=team; lv=level; post=posture; home=Biome.gate(t)+Biome.fwd(t)*11; side=1.0 if randf()<.5 else -1.0
+# ---------- chi huy: kieu danh rieng (Tuong.T)
+func lead(k:String)->void:
+	cm=k; stl=k if k!="korvin" else Tuong.CH[randi()%4]; fav="ABC"[randi()%3]; sig=s.time+randf_range(70,100); swt=s.time+randf_range(95,130); s.pts[t]*=randf_range(.9,1.15)
+func style()->String: return stl if lv>0 else ""
+func act_(txt:String,p,c:=Color(1,.6,.35))->void: # bao cho nguoi choi biet chieu sap toi, de kip doi pho
+	s.say(txt,p,c); if randf()<.6 and Tuong.T[cm].act.size()>0: g.war.speak(cm,Tuong.T[cm].act.pick_random())
+func huong(p:Vector3)->String: # vi tri noi bang loi: gan diem nao
+	var b=null
+	for f in s.town.flags: if b==null or f.p.distance_to(p)<b.p.distance_to(p): b=f
+	return "điểm %s"%b.name
+func _adapt()->void: # Korvin: thay thua hoac het gio thi doi kieu, chon kieu khac che duoc quan nguoi choi
+	if cm!="korvin" or lv<1 or s.time<swt and not (log_.fail>sfail and s.time>swt-60): return
+	swt=s.time+randf_range(100,135); sfail=log_.fail; var ar:=0; var at:=0; var inf:=0
+	for v in s.vehs: ar+=int(v.team!=t and not v.dead and v.kind in ["tank","apc"])
+	for q in s.squads: if q.team!=t and not q.alive().is_empty(): inf+=1; at+=int(q.kind=="at")
+	var W:={radek=1.0+randf(),ilma=.6+ar*.5+randf(),voss=1.8-at*.7+randf(),brandt=.3+inf*.18+randf()}; W.erase(stl); var b:="radek" if stl!="radek" else "ilma"
+	for k in W: if W[k]>W[b]: b=k
+	stl=b; fist={}; sig=minf(sig,s.time+25); want=""; g.war.speak("korvin",Tuong.SW[b]); s.say("Korvin đổi sang cách đánh của %s"%Tuong.T[b].nick,null,Color(1,.6,.35))
+func _ambush(sq:Array)->void: # Tho San: doi dang giu cho thi nin tieng sung toi khi dich vao gan
+	for q in sq:
+		var hf:=false
+		if style()=="ilma" and q.order=="hold" and not q.ai.has("rest"):
+			var c:=P(q); hf=true
+			for u in q.alive(): if u.supp>.2 or u.hp<100: hf=false; break
+			if hf: for u in s.units: if u.team!=t and u.st==Unit.ALIVE and u.pos.distance_squared_to(c)<961: hf=false; break
+			if hf: for v in s.vehs: if v.team!=t and not v.dead and not v.air and v.pos.distance_squared_to(c)<1300: hf=false; break
+		if q.hold_fire and not hf and style()=="ilma": for u in q.alive(): u.react=minf(u.react,.1)
+		q.hold_fire=hf
+func _counter()->void: # Tho San: mat diem thi gom quan danh lai
+	for f in s.town.flags:
+		if had.get(f.name,-1)==t and f.own!=t and f.own>=0 and ct.is_empty() and style()=="ilma" and (zone==Vector3.INF or f.p.distance_to(zone)<=40): ct={f=f,t=s.time+16}; act_("Địch đang gom quân giành lại điểm %s"%f.name,f.p)
+		if f.own>=0: had[f.name]=f.own
+	if ct.is_empty() or s.time<ct.t: return
+	s.pts[t]+=70; for w in groups: if w.st!="assault" and w.st!="flank": w.f=ct.f; w.st="new"
+	ct={}
+func _fist(vs:Array)->void: # Bua Thep: gom xe mot cho roi cung huc
+	if style()!="voss": return
+	if fist.is_empty():
+		if s.time<sig: return
+		var V:=vs.filter(func(v): return not v.ai.has("rest") and not v.ai.has("lift")); if V.size()<2: sig=s.time+12; return
+		var b=null; var bs:=1e9
+		for f in s.town.flags:
+			if zone!=Vector3.INF and f.p.distance_to(zone)>40: continue
+			var x:float=f.p.distance_to(home)+(60.0 if f.own==t else 0.0)+randf()*30; if x<bs: bs=x; b=f
+		if b==null: sig=s.time+60; return
+		var a:=free_(b.p+(home-b.p).limit_length(46)); fist={m=V.slice(0,4),f=b,a=a,t=s.time,go=false}; act_("Tiếng động cơ dồn về %s: xe địch sắp húc vào!"%huong(b.p),a)
+		for v in fist.m:
+			for w in groups: w.m.erase(v)
+			v.ai.fist=1; _to(v,a)
+		return
+	fist.m=fist.m.filter(func(v): return not v.dead)
+	if not fist.go and (s.time-fist.t>30 or s.time-fist.t>9 and fist.m.all(func(v): return v.pos.distance_to(fist.a)<14)):
+		fist.go=true; fist.t=s.time
+		for v in fist.m: _to(v,fist.f.p)
+	elif fist.go and s.time-fist.t>5:
+		for v in fist.m: if v.order=="hold" and v.pos.distance_to(fist.f.p)>14: _to(v,fist.f.p)
+	if fist.m.is_empty() or fist.go and s.time-fist.t>45: for v in fist.m: v.ai.erase("fist")
+	if fist.m.is_empty() or fist.go and s.time-fist.t>45: fist={}; sig=s.time+randf_range(80,115)
+func _barrage()->void: # Nhac Truong: ban vao chỗ quan dong, bao truoc bang vong do
+	for b in bars.duplicate(): if s.time>b[1]+4: bars.erase(b)
+	if style()!="brandt" or s.time<sig or g.war.M.get("shell",false) or s.both_ai and t==0: return
+	var bp:=Vector3.INF; var bs:=2.5
+	for k in mem: if k>=0 and s.time-mem[k][1]<4:
+		var n:=0.0; for j in mem: if j>=0 and mem[j][0].distance_squared_to(mem[k][0])<120: n+=1
+		for u in s.units: if u.team==t and u.st==Unit.ALIVE and u.pos.distance_squared_to(mem[k][0])<200: n=0; break
+		if n>bs: bs=n; bp=mem[k][0]
+	if bp==Vector3.INF: sig=s.time+4; return
+	bp.y=0; sig=s.time+[90.0,82.0,64.0,54.0][lv]*randf_range(.85,1.2); var t1:=s.time+7.0; bars.append([bp,t1]); act_("Pháo địch đang lấy phần tử: rời khỏi vòng đỏ!",bp,Color(1,.4,.3)); g.fx.ui("radio",-2)
+	for i in 4+lv: var a:=randf()*TAU; var q:=bp+Vector3(cos(a),0,sin(a))*sqrt(randf())*8.0; q.y=.1; s.falls.append([t1+i*.55-.32,q]); s.shells.append([t1+i*.55,q,"shell",null,null])
+	s.falls.sort_custom(func(a,b): return a[0]<b[0])
 func P(q)->Vector3: return q.center() if q is Squad else q.pos
 func pw(q)->float: return q.alive().size()*1.0 if q is Squad else {tank=9.0,apc=5.0,hmg=3.0,sph=1.0}.get(q.kind,0.0)*(.3+.7*q.hp/q.mhp)
 func enemy(p:Vector3,r:float)->float: # suc dich quanh p theo tri nho, khong nhin xuyen man suong
@@ -19,7 +89,8 @@ func think()->void:
 	for u in s.units: if u.team!=t and u.st==Unit.ALIVE and u.seen>0: mem[u.id]=[u.pos,s.time,1.0,u.w]
 	for v in s.vehs: if v.team!=t and not v.dead and v.seen>0 and not v.air: mem[-1-v.id]=[v.pos,s.time,{tank=9.0,apc=5.0,hmg=3.0}.get(v.kind,1.0),-1]
 	for k in mem.keys(): if s.time-mem[k][1]>(14.0 if k>=0 else 30.0): mem.erase(k)
-	var sq:=s.squads.filter(func(q): return q.team==t and not q.alive().is_empty() and q.ride==null); var vs:=s.vehs.filter(func(v): return v.team==t and not v.dead and not v.auto and v.kind in ["tank","apc"] and not v.ai.has("hunt"))
+	var sq:=s.squads.filter(func(q): return q.team==t and not q.alive().is_empty() and q.ride==null); var vs:=s.vehs.filter(func(v): return v.team==t and not v.dead and not v.auto and v.kind in ["tank","apc"] and not v.ai.has("hunt") and not v.ai.has("fist"))
+	if cm!="": _adapt(); _ambush(sq); _barrage()
 	_rest(sq,vs)
 	if post=="static": # giu cho, thinh thoang goi them mot doi danh lai
 		if s.pts[t]>170 and s.pop(t)<24:
@@ -27,6 +98,7 @@ func think()->void:
 			if q: var L:=s.town.flags.filter(func(f): return f.name!="C"); s.order_move([q],L.pick_random().p,true)
 		return
 	_engineers(sq.filter(func(q): return q.kind=="eng" and not q.ai.has("rest")))
+	if cm!="": _counter(); _fist(vs); vs=vs.filter(func(v): return not v.ai.has("fist"))
 	_support(); _groups(sq,vs); if s.time>buyt: _buy(sq,vs)
 # ---------- don vi yeu thi lui ve hoi phuc
 func _rest(sq:Array,vs:Array)->void:
@@ -52,7 +124,7 @@ func _pick(p:Vector3)->Dictionary:
 	var best={}; var bs:=1e9
 	for f in s.town.flags:
 		if zone!=Vector3.INF and f.p.distance_to(zone)>40: continue
-		var sc:float=f.p.distance_to(p)*.5+enemy(f.p,30)*(2.2 if lv>1 else 1.2)+randf()*14
+		var sc:float=f.p.distance_to(p)*.5+enemy(f.p,30)*(2.2 if lv>1 else 1.2)+randf()*14-(16.0 if f.name==fav and cm!="" else 0.0)
 		if weak_: sc+=f.p.distance_to(home)*.8
 		if f.own==t: sc+=20 if enemy(f.p,26)>mine(f.p,22) else 75
 		for w in groups: if w.f==f: sc+=34
@@ -101,16 +173,18 @@ func _run(w:Dictionary)->void:
 				if s.time-w.t<70 and lv>0 and pow_<enemy(f.p,30)*.8: return # chua du suc thi cho them
 				w.p0=maxf(1,pow_); w.t=s.time; var d:Vector3=((f.p-w.a)*Vector3(1,0,1)).normalized(); var sd:Vector3=Vector3(d.z,0,-d.x)*w.sd
 				if enemy(f.p+sd*26,18)>enemy(f.p-sd*26,18): sd=-sd # chon suon it dich hon
-				w.st="flank" if lv>0 and inf.size()>1 else "assault"; w.wp=free_(f.p+sd*31-d*4); w.fk=[]; log_.assault+=1
+				w.st="flank" if lv>0 and inf.size()>1 and style()!="voss" else "assault"; w.wq=free_(f.p-sd*33-d*3); w.wp=free_(f.p+sd*31-d*4); w.fk=[]; log_.assault+=1
 				if w.st=="flank":
 					log_.flank+=1; inf.sort_custom(func(a,b): return int(a.kind=="mg" or a.kind=="at")>int(b.kind=="mg" or b.kind=="at"))
 					for i in inf.size():
-						if i<maxi(1,inf.size()/2): _to(inf[i],f.p-d*27,true) # to hoa luc ghim mat truoc
+						if style()=="radek" and inf.size()>1: w.fk.append(inf[i]); _to(inf[i],w.wp if i%2 else w.wq) # hai canh cung luc
+						elif i<maxi(1,inf.size()/2): _to(inf[i],f.p-d*27,true) # to hoa luc ghim mat truoc
 						else: w.fk.append(inf[i]); _to(inf[i],w.wp)
 					for v in veh: _to(v,f.p-d*31,true)
+					if style()=="radek" and s.time>sig: sig=s.time+80; act_("Địch chia làm hai cánh, đang vòng quanh %s"%huong(f.p),f.p)
 				else: for q in w.m: _to(q,f.p,true)
 		"flank":
-			var ready:bool=w.fk.all(func(q): return q.alive().is_empty() or P(q).distance_to(w.wp)<11 or q.order=="hold")
+			var ready:bool=w.fk.all(func(q): return q.alive().is_empty() or P(q).distance_to(w.wp)<11 or P(q).distance_to(w.get("wq",w.wp))<11 or q.order=="hold")
 			if ready or s.time-w.t>34:
 				w.st="assault"; w.t=s.time
 				for q in w.fk: if w.m.has(q): _to(q,f.p,true)
@@ -118,7 +192,7 @@ func _run(w:Dictionary)->void:
 		"assault":
 			if f.own==t and enemy(f.p,24)<=pow_*.5: w.st="hold"; w.t=s.time; log_.take+=1; _garrison(w,inf); return
 			for v in veh: # xe chi tien khi bo binh da o phia truoc
-				if v.ai.get("hold",0.0)<s.time and v.order=="hold": var lead:=inf.any(func(q): return P(q).distance_to(f.p)<P(v).distance_to(f.p)-3) or inf.is_empty() or lv==0; if lead: v.ai.hold=s.time+6; _to(v,P(v).lerp(f.p,.45),true)
+				if v.ai.get("hold",0.0)<s.time and v.order=="hold": var lead:=inf.any(func(q): return P(q).distance_to(f.p)<P(v).distance_to(f.p)-3) or inf.is_empty() or lv==0 or style()=="voss"; if lead: v.ai.hold=s.time+6; _to(v,P(v).lerp(f.p,.45),true)
 			for q in inf: if q.order=="hold" and P(q).distance_to(f.p)>11: _to(q,f.p,true)
 			if pow_<w.p0*(.42 if lv<3 else .5) and enemy(f.p,30)>pow_ or s.time-w.t>110: # thua thi rut, nho cho mat quan, doi huong
 				log_.fail+=1; avoid[f.name]=s.time+75; var d:Vector3=(home-f.p)*Vector3(1,0,1); w.a=free_(c+d.normalized()*34); w.f=_pick(c); w.st="gather"; w.t=s.time; w.sd=-w.sd
@@ -197,6 +271,7 @@ func _buy(sq:Array,vs:Array)->void:
 		if lv>0: L.append(["eng",2.6-n.get("eng",0)*2.6]); L.append(["drone",1.3-n.get("drone",0)*1.6])
 		if lv>0: L.append(["fpv",arm*1.3+sf*.4-n.get("fpv",0)*1.5])
 		if lv>1: L.append(["sph",1.6-n.get("sph",0)*1.7])
+		if cm!="": var B:Dictionary=Tuong.T[stl].buy; for q in L: q[1]+=B.get(q[0],0.0)
 		var best:=-1e9
 		for q in L: var x:float=q[1]+randf()*1.6; if x>best: best=x; want=q[0]
 		if (sq.size()+n.get("eng",0))<3 and want in ["tank","sph","drone"]: want="rifle"

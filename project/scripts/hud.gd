@@ -45,6 +45,7 @@ func _draw()->void:
 	if g.state=="menu": _menu(W,H); return
 	if s.over>=0 and g.page=="camp": st.chapters(W,H); return
 	if s.over>=0 and g.page=="chap": st.chapter(W,H); return
+	if s.over>=0 and g.page=="doi": st.squad_page(W,H); return
 	var me:int=s.me; var CT:=[US,EN] if me==0 else [EN,US]
 	_world(s)
 	if g.drag and g.d0.distance_to(g.mouse)>6: var r:=Rect2(g.d0,g.mouse-g.d0).abs(); draw_rect(r,Color(.4,.65,1,.10)); draw_rect(r,US,false,1)
@@ -57,7 +58,8 @@ func _draw()->void:
 	# --- the bai tieu doi
 	var y:=8.0; var n:=0
 	for q in g.roster():
-		n+=1; var r:=Rect2(8,y,186,34); var on:bool=g.sel.has(q); button(r,"sq:%d"%n,on); icon(q.kind,Vector2(26,y+16),US,1.15); t(Vector2(46,y+14),q.name,TX,11,true); t(Vector2(168,y+14),str(n%10) if n<11 else "",DIM,10,false,2,20)
+		n+=1; var r:=Rect2(8,y,186,34); var on:bool=g.sel.has(q); button(r,"sq:%d"%n,on); icon(q.kind,Vector2(26,y+16),US,1.15); t(Vector2(46,y+14),q.name,TX,11,true); if q.sk>0: st.chev(Vector2(156,y+15),q.sk,Color(1,.84,.42),.8)
+		t(Vector2(168,y+14),str(n%10) if n<11 else "",DIM,10,false,2,20)
 		if q is Squad:
 			for i in q.m.size():
 				var u:Unit=q.m[i]; var c:=Color(.45,.80,.45) if u.st==Unit.ALIVE else Color(.4,.62,.95) if u.st==Unit.RIDE else (Color(1,.62,.15) if u.st==Unit.DOWN else Color(.28,.28,.28)); if u.st==Unit.ALIVE and u.supp>.6: c=Color(.95,.85,.35)
@@ -74,6 +76,7 @@ func _draw()->void:
 	for v in s.vehs: if not v.dead and (v.team==me or v.seen>0): draw_rect(Rect2(O+Vector2(v.pos.x,v.pos.z)*k-Vector2(2.5,2.5),Vector2(5,5)),CT[v.team])
 	for q in g.war.aims(): var mp:Vector2=O+Vector2(q[0].x,q[0].z)*k; var fz:=fmod(s.time*1.1,1); draw_arc(mp,6+6*fz,0,TAU,22,Color(EN if q[1] else Color(.45,.85,1),1-fz),2,true); draw_arc(mp,5,0,TAU,18,EN if q[1] else Color(.45,.85,1),1.6,true)
 	if g.war.tw: for q in g.war.tw.marks(): var mp:Vector2=O+Vector2(q[0].x,q[0].z)*k; draw_arc(mp,maxf(4,q[1]*k),0,TAU,20,q[2],1.8,true)
+	for z in s.ais: for b in z.bars: draw_arc(O+Vector2(b[0].x,b[0].z)*k,10*k+2*fmod(s.time*2,1),0,TAU,20,Color(1,.25,.15),2,true)
 	for id in s.marks: # phao dich da lo: vong do nhap nhay
 		var mk=s.marks[id]; var a:=clampf(1.2-(s.time-mk[1])/60.0,.35,1.0); var mp:Vector2=(O+Vector2(mk[0].x,mk[0].z)*k).clamp(miniR.position+Vector2(6,6),miniR.end-Vector2(6,6)); draw_arc(mp,5+3.5*fmod(s.time*1.3,1),0,TAU,20,Color(1,.25,.15,a),2,true); draw_circle(mp,2.6,Color(1,.25,.15,a))
 	var vp:=PackedVector2Array(); for c in [Vector2(0,0),Vector2(W,0),Vector2(W,H),Vector2(0,H),Vector2(0,0)]: var q:Vector3=g.rig.ground_at(c); vp.append((O+Vector2(q.x,q.z)*k).clamp(miniR.position,miniR.end))
@@ -154,13 +157,14 @@ func _world(s:Sim)->void:
 			draw_colored_polygon(PackedVector2Array([e+dv*13,e-dv*7+n*9,e-dv*7-n*9]),c); t(e-dv*22+Vector2(-50,5),"pháo địch",c,11,true,1,100)
 	if g.war.tw: for q in g.war.tw.marks():
 		ring(q[0],q[1],q[2],2.2); if q[3]!="": t(scr(q[0]+Vector3(0,3.4,0))+Vector2(-70,0),q[3],q[2],12,true,1,140)
+	for z in s.ais: for b in z.bars: ring(b[0],10,Color(1,.25,.16),2.6); t(scr(b[0]+Vector3(0,3,0))+Vector2(-70,0),"đạn pháo sau %d"%ceil(b[1]-s.time) if b[1]>s.time else "đang pháo",Color(1,.4,.3),13,true,1,140)
 	for u in s.units:
 		if u.st==Unit.DOWN and (u.team==me or u.seen>0):
 			var p:=scr(u.pos+Vector3(0,1.2,0)); draw_circle(p,7,Color(0,0,0,.65)); draw_arc(p,7,-PI/2,-PI/2+TAU*clampf(u.bleed/60,0,1),20,Color(1,.6,.15),2,true); draw_line(p-Vector2(3,0),p+Vector2(3,0),Color(1,.3,.25),2); draw_line(p-Vector2(0,3),p+Vector2(0,3),Color(1,.3,.25),2)
 	for q in s.squads+s.vehs:
 		if q is Squad and q.alive().is_empty() or q is Vehicle and (q.dead or (q.team!=me and q.seen<=0) or (q.kind=="hmg" and q.crewed and q.hp>=q.mhp)): continue
 		if q is Squad and q.team!=me and not q.m.any(func(u): return u.st==Unit.ALIVE and u.seen>0): continue
-		var c:=US if q.team==me else EN; var p:=scr((q.center() if q is Squad else q.pos)+Vector3(0,4.2 if q is Squad else (5.0 if not q.air and q.kind!="hmg" else 2.0),0)); var on:bool=g.sel.has(q); draw_rect(Rect2(p-Vector2(14,9),Vector2(28,18)),Color(.05,.06,.07,.82)); draw_rect(Rect2(p-Vector2(14,9),Vector2(28,18)),Color.WHITE if on else c,false,2 if on else 1); icon(q.kind,p,c,.9)
+		var c:=US if q.team==me else EN; var p:=scr((q.center() if q is Squad else q.pos)+Vector3(0,4.2 if q is Squad else (5.0 if not q.air and q.kind!="hmg" else 2.0),0)); var on:bool=g.sel.has(q); draw_rect(Rect2(p-Vector2(14,9),Vector2(28,18)),Color(.05,.06,.07,.82)); draw_rect(Rect2(p-Vector2(14,9),Vector2(28,18)),Color.WHITE if on else c,false,2 if on else 1); icon(q.kind,p,c,.9); if q.sk>0: st.chev(p+Vector2(0,-13),q.sk,Color(1,.84,.42),.9)
 		if q is Squad and q.team==me and q.alive().size()*2<=q.alive().filter(func(u): return u.mags<=1 and u.w!=3 or u.w==3 and u.rock<=0).size()*2+0 and q.kind!="eng": t(p+Vector2(-40,-13),"hết đạn",Color(1,.6,.3),10,true,1,80)
 		if q is Vehicle and q.kind=="hmg" and q.team==me and not q.crewed: t(p+Vector2(-60,-13),"cần lính giữ",Color(1,.7,.35),10,true,1,120)
 		if q is Vehicle and q.cargo.size()>0 and q.team==me: t(p+Vector2(-40,-13),"%d người"%q.aboard(),Color(.6,.8,1),10,true,1,80)
@@ -212,6 +216,7 @@ func _settings(x:float,y:float)->void:
 func _menu(W:float,H:float)->void:
 	if g.page=="camp": st.chapters(W,H); return
 	if g.page=="chap": st.chapter(W,H); return
+	if g.page=="doi": st.squad_page(W,H); return
 	draw_rect(Rect2(0,0,W,H),Color(.03,.05,.08,.35))
 	if g.page=="set": _settings(W/2-330,H/2-250); return
 	if g.page=="main": _main(W,H); return
