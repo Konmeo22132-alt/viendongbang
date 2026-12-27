@@ -67,12 +67,13 @@ func _draw()->void:
 	# --- mini map
 	var ms:=176.0; miniR=Rect2(W-ms-8,8,ms,ms); panel(miniR); var k:=ms/192.0; var O:=miniR.position+Vector2.ONE*ms/2
 	for b in s.town.blds: var rr:Rect2=b.rect(); draw_rect(Rect2(O+rr.position*k,rr.size*k),Color(.52,.52,.50,.9) if not b.collapsed else Color(.28,.22,.19))
-	for z in Biome.plan(Biome.cur).roads: draw_rect(Rect2(O+z[0].position*k,z[0].size*k),Color(.75,.75,.75,.25))
+	st.land(miniR,Biome.P,Color(.75,.75,.75,.25))
 	for it in s.works.items: if it.done and (it.team==me or it.k!="mine"): draw_rect(Rect2(O+Vector2(it.p.x,it.p.z)*k-Vector2.ONE*(1.0 if Works.K[it.k].l>0 else 2.6),Vector2.ONE*(2.0 if Works.K[it.k].l>0 else 5.2)),Color(CT[it.team],.75),Works.K[it.k].l>0)
 	for fl in s.town.flags: var c:=Color(.8,.8,.8) if fl.own<0 else CT[fl.own] as Color; draw_circle(O+Vector2(fl.p.x,fl.p.z)*k,5,Color(0,0,0,.6)); t(O+Vector2(fl.p.x,fl.p.z)*k+Vector2(-6,4),fl.name,c,11,true,1,12)
 	for u in s.units: if u.st==Unit.ALIVE and (u.team==me or u.seen>0): draw_rect(Rect2(O+Vector2(u.pos.x,u.pos.z)*k-Vector2.ONE,Vector2(2.4,2.4)),CT[u.team])
 	for v in s.vehs: if not v.dead and (v.team==me or v.seen>0): draw_rect(Rect2(O+Vector2(v.pos.x,v.pos.z)*k-Vector2(2.5,2.5),Vector2(5,5)),CT[v.team])
 	for q in g.war.aims(): var mp:Vector2=O+Vector2(q[0].x,q[0].z)*k; var fz:=fmod(s.time*1.1,1); draw_arc(mp,6+6*fz,0,TAU,22,Color(EN if q[1] else Color(.45,.85,1),1-fz),2,true); draw_arc(mp,5,0,TAU,18,EN if q[1] else Color(.45,.85,1),1.6,true)
+	if g.war.tw: for q in g.war.tw.marks(): var mp:Vector2=O+Vector2(q[0].x,q[0].z)*k; draw_arc(mp,maxf(4,q[1]*k),0,TAU,20,q[2],1.8,true)
 	for id in s.marks: # phao dich da lo: vong do nhap nhay
 		var mk=s.marks[id]; var a:=clampf(1.2-(s.time-mk[1])/60.0,.35,1.0); var mp:Vector2=(O+Vector2(mk[0].x,mk[0].z)*k).clamp(miniR.position+Vector2(6,6),miniR.end-Vector2(6,6)); draw_arc(mp,5+3.5*fmod(s.time*1.3,1),0,TAU,20,Color(1,.25,.15,a),2,true); draw_circle(mp,2.6,Color(1,.25,.15,a))
 	var vp:=PackedVector2Array(); for c in [Vector2(0,0),Vector2(W,0),Vector2(W,H),Vector2(0,H),Vector2(0,0)]: var q:Vector3=g.rig.ground_at(c); vp.append((O+Vector2(q.x,q.z)*k).clamp(miniR.position,miniR.end))
@@ -83,7 +84,7 @@ func _draw()->void:
 	for i in L.size():
 		var kk:String=L[i]; var B:=Works.K.has(kk); var c:int=Works.K[kk].c if B else s.KIND[kk][2]; var en:bool=s.pts[me]>=c and (B or s.pop(me)<s.limit); var r:=Rect2(x+8,y+48+i*28,160,25); var h:=button(r,("b:" if B else "buy:")+kk,g.mode=="b:"+kk,en); icon(kk,r.position+Vector2(17,12),TX if en else Color(.4,.4,.4)); t(r.position+Vector2(34,17),Works.K[kk].n if B else s.KIND[kk][0],TX if en else Color(.45,.45,.45),11); t(r.position+Vector2(108,17),str(c),ACC if en else Color(.45,.4,.3),11,true,2,46)
 		if h: var tx:String=Works.K[kk].d if B else {rifle="6 người, có quân y và lính cứu thương",mg="2 súng máy, áp chế mạnh",at="2 RPG, diệt xe",eng="Đào hào và xây nhanh gấp đôi",apc="Pháo tự động, chở 8 người",truck="Cấp đạn, sửa xe, chở 10 người",tank="Phá nhà và diệt xe",sph="Bắn cầu vồng, cần người quan sát",drone="Bay cao, soi địch cho pháo",fpv="Lao vào mục tiêu rồi nổ"}[kk]; var tw:=f.get_string_size(tx,0,-1,11).x+16; draw_rect(Rect2(x-tw-6,r.position.y+2,tw,20),BG); t(Vector2(x-tw+2,r.position.y+16),tx,TX,11)
-	_goals(s,W)
+	_goals(s,W); _twist(W,H)
 	# --- nhat ky
 	y=H-16.0
 	for m in range(s.msgs.size()-1,-1,-1):
@@ -98,7 +99,7 @@ func _draw()->void:
 		for j in os.size(): var r:=Rect2(x0+j*(bw+4),H-56,bw,40); button(r,"ord:"+os[j][0],g.mode==os[j][0]); t(r.position+Vector2(0,17),os[j][1],TX,11,true,1,bw); t(r.position+Vector2(0,33),os[j][2],DIM,10,false,1,bw)
 	if g.mode.begins_with("b:") and solid(g.mouse): pass
 	elif g.mode.begins_with("b:"): var K:Dictionary=Works.K[g.mode.substr(2)]; t(g.mouse+Vector2(16,-6),("%s: giữ chuột trái và kéo thành đường" if K.l>0 else "%s: bấm để đặt, giữ và kéo để xoay hướng")%K.n,ACC,12,true)
-	elif g.mode!="": t(g.mouse+Vector2(16,-6),"Chọn mục tiêu bắn" if g.mode=="fire" else "Chọn nơi tiến công",ACC,12,true)
+	elif g.mode!="" and not g.mode.begins_with("tw:"): t(g.mouse+Vector2(16,-6),"Chọn mục tiêu bắn" if g.mode=="fire" else "Chọn nơi tiến công",ACC,12,true)
 	elif g.hover_b and g.sel.size()>0: t(g.mouse+Vector2(16,-6),"Vào nhà · tầng %d/%d  (%s/%s đổi tầng)"%[g.floor_+1,g.hover_b.fl,Cfg.key("up"),Cfg.key("down")],TX,12,true)
 	if g.war.net:
 		var ns:String=g.war.net.status(); if ns!="": panel(Rect2(W/2-270,64,540,30)); t(Vector2(W/2-270,84),ns,ACC,14,true,1,540)
@@ -111,6 +112,15 @@ func _draw()->void:
 		btn.clear(); var win:bool=s.over==me; draw_rect(Rect2(0,H/2-90,W,180),Color(0,0,0,.76)); t(Vector2(0,H/2-34),"CHIẾN THẮNG" if win else "THẤT BẠI",ACC if win else EN,38,true,1,W); t(Vector2(0,H/2-2),"Trận kéo dài %d:%02d · Ta mất %d người, địch mất %d · Cứu sống %d"%[int(s.time)/60,int(s.time)%60,s.lost[me],s.lost[1-me],s.stat.healed],TX,14,false,1,W)
 		var A:=[["menu","Về menu"]]; if g.war.net==null: A.push_front(["again","Đánh lại"])
 		var x2:=W/2-A.size()*85; for q in A: button(Rect2(x2,H/2+24,160,36),q[0]); t(Vector2(x2,H/2+47),q[1],TX,14,true,1,160); x2+=170
+func _twist(W:float,H:float)->void: # nut rieng cua nhiem vu, nam tren thanh lenh
+	var w=g.war.tw; if w==null or g.state!="play" or g.sim.over>=0: return
+	var L:Array=w.btns(); if L.is_empty(): return
+	var bw:=136.0; var x0:=W/2-L.size()*(bw+6)/2; var y:=H-(134.0 if g.sel.size()>0 else 54.0)
+	for i in L.size():
+		var k:String=L[i]; var q:Array=Twist.AB[k]; var r:=Rect2(x0+i*(bw+6),y,bw,40); pans.append(r); draw_rect(r,Color(.05,.06,.07,.92)); var on:bool=g.mode=="tw:"+k; var hv:=button(r,"tw:"+k,on); draw_rect(r,ACC if on or fmod(g.sim.time,1.4)<.7 and g.sim.time<14 else Color(ACC,.55),false,2)
+		var n:int=w.x.ab[k]; t(r.position+Vector2(0,25),q[0]+("  ×%d"%n if n>1 else ""),ACC,13,true,1,bw)
+		if hv: var tw_:=f.get_string_size(q[2],0,-1,12).x+20; draw_rect(Rect2(W/2-tw_/2,y-28,tw_,23),BG); t(Vector2(W/2-tw_/2+10,y-12),q[2],TX,12)
+	if g.mode.begins_with("tw:"): t(g.mouse+Vector2(16,-6),Twist.AB[g.mode.substr(3)][2],ACC,12,true)
 func _goals(s:Sim,W:float)->void: # muc tieu nhiem vu, buoc huan luyen
 	var w:War=g.war; var y:=66.0
 	if w.tut:
@@ -118,9 +128,11 @@ func _goals(s:Sim,W:float)->void: # muc tieu nhiem vu, buoc huan luyen
 		var q:Array=S[w.tut.i]; var tw:=maxf(f.get_string_size(q[1],0,-1,13).x+36,300); panel(Rect2(W/2-tw/2,y,tw,58),Color(.05,.06,.07,.9)); draw_rect(Rect2(W/2-tw/2,y,3,58),ACC); t(Vector2(W/2-tw/2+16,y+23),"%d/%d  %s"%[w.tut.i+1,S.size(),q[0]],ACC,14,true); t(Vector2(W/2-tw/2+16,y+44),q[1],TX,13)
 	elif not w.M.is_empty():
 		var st:=w.status(); var L:Array=w.M.goal; var tw:=250.0; for q in L: tw=maxf(tw,f.get_string_size(q,0,-1,12).x+44)
-		var hh:=12+L.size()*19+(20 if st!="" else 0); panel(Rect2(W/2-tw/2,y,tw,hh))
+		var nt:String=w.tw.note() if w.tw else ""; if nt!="": tw=maxf(tw,bf.get_string_size(nt,0,-1,12).x+34)
+		var hh:=12+L.size()*19+(20 if st!="" else 0)+(20 if nt!="" else 0); panel(Rect2(W/2-tw/2,y,tw,hh))
 		for i in L.size(): var c:=ACC if w.done[i] else TX; draw_rect(Rect2(W/2-tw/2+12,y+11+i*19,9,9),c,w.done[i],1.4 if not w.done[i] else -1.0); t(Vector2(W/2-tw/2+30,y+20+i*19),L[i],c,12)
 		if st!="": t(Vector2(W/2-tw/2,y+20+L.size()*19),st,ACC,13,true,1,tw)
+		if nt!="": t(Vector2(W/2-tw/2,y+20+L.size()*19+(20 if st!="" else 0)),nt,Color(.55,.85,1),12,true,1,tw)
 func _world(s:Sim)->void:
 	var me:int=s.me; _place(s)
 	for q in g.sel:
@@ -140,6 +152,8 @@ func _world(s:Sim)->void:
 		else: # ngoai man hinh: mui ten o mep
 			var o:=R.get_center(); var dv:=(p-o).normalized(); var e:=o+dv*minf(R.size.x*.5/maxf(.001,absf(dv.x)),R.size.y*.5/maxf(.001,absf(dv.y))); var n:=Vector2(-dv.y,dv.x)
 			draw_colored_polygon(PackedVector2Array([e+dv*13,e-dv*7+n*9,e-dv*7-n*9]),c); t(e-dv*22+Vector2(-50,5),"pháo địch",c,11,true,1,100)
+	if g.war.tw: for q in g.war.tw.marks():
+		ring(q[0],q[1],q[2],2.2); if q[3]!="": t(scr(q[0]+Vector3(0,3.4,0))+Vector2(-70,0),q[3],q[2],12,true,1,140)
 	for u in s.units:
 		if u.st==Unit.DOWN and (u.team==me or u.seen>0):
 			var p:=scr(u.pos+Vector3(0,1.2,0)); draw_circle(p,7,Color(0,0,0,.65)); draw_arc(p,7,-PI/2,-PI/2+TAU*clampf(u.bleed/60,0,1),20,Color(1,.6,.15),2,true); draw_line(p-Vector2(3,0),p+Vector2(3,0),Color(1,.3,.25),2); draw_line(p-Vector2(0,3),p+Vector2(0,3),Color(1,.3,.25),2)

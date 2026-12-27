@@ -30,7 +30,7 @@ class Tr:
 	var tl:=0.0
 	var arc:=0.0
 const SUN:=Vector3(.66,0,-.62)
-var puffs:Array[Puff]=[]; var trs:Array[Tr]=[]; var glows:=[]; var mf:MultiMesh; var ms:MultiMesh; var mg:MultiMesh; var md:MultiMesh; var di:=0; var dm:ShaderMaterial; var sm:ShaderMaterial
+var gust:=0.0; var gk:=0.0; var gx:=Vector2.ZERO; var puffs:Array[Puff]=[]; var trs:Array[Tr]=[]; var glows:=[]; var mf:MultiMesh; var ms:MultiMesh; var mg:MultiMesh; var md:MultiMesh; var di:=0; var dm:ShaderMaterial; var sm:ShaderMaterial
 var lights:=[]; var li:=0; var now:=0.0; var town; var rig; var snd:={}; var pool:Array[AudioStreamPlayer]=[]; var pi:=0; var sq:=[]; var shake:=0.0; var fires:=[]; var last:={}; var sparks:=[]; var chunks:=[]; var grade:ColorRect; var q:=1.0; var flakes:MultiMesh; var upool:AudioStreamPlayer
 func mm(me:Mesh,n:int,mat:Material,pr:=0)->MultiMesh:
 	var m:=MultiMesh.new(); m.transform_format=1; m.use_colors=true; m.use_custom_data=true; m.mesh=me; m.instance_count=n; m.custom_aabb=AABB(Vector3(-400,-50,-400),Vector3(800,300,800)); m.visible_instance_count=0
@@ -44,8 +44,8 @@ func _ready()->void:
 	var gm:=ShaderMaterial.new(); gm.shader=load("res://shaders/glow.gdshader"); mg=mm(q,700,gm,3); mr=mm(q,90,gm.duplicate(),0)
 	dm=ShaderMaterial.new(); dm.shader=load("res://shaders/debris.gdshader"); md=mm(BoxMesh.new(),2200,dm); md.visible_instance_count=2200
 	for i in 2200: md.set_instance_transform(i,Transform3D(Basis(),Vector3(0,-90,0))); md.set_instance_custom_data(i,Color(0,0,0,1e6))
-	sm=ShaderMaterial.new(); sm.shader=load("res://shaders/snow.gdshader"); gd=Biome.d().dust; var wx:Dictionary=Biome.d().wx; sm.set_shader_parameter("mode",wx.k); sm.set_shader_parameter("col",wx.c); sm.set_shader_parameter("vel",wx.v); sm.set_shader_parameter("len",wx.len); sm.set_shader_parameter("sz",wx.sz); var fl:=mm(q,420,sm,4); fl.visible_instance_count=420; flakes=fl
-	for i in 420: fl.set_instance_transform(i,Transform3D(Basis(),Vector3(randf(),randf(),randf())))
+	sm=ShaderMaterial.new(); sm.shader=load("res://shaders/snow.gdshader"); gd=Biome.d().dust; var wx:Dictionary=Biome.d().wx; sm.set_shader_parameter("mode",wx.k); sm.set_shader_parameter("col",wx.c); sm.set_shader_parameter("vel",wx.v); sm.set_shader_parameter("len",wx.len); sm.set_shader_parameter("sz",wx.sz); var fl:=mm(q,900,sm,4); fl.visible_instance_count=900; flakes=fl
+	for i in 900: fl.set_instance_transform(i,Transform3D(Basis(),Vector3(randf(),randf(),randf())))
 	for i in 3: var l:=OmniLight3D.new(); l.omni_range=22; l.light_color=Color(1,.62,.28); l.light_energy=0; add_child(l); lights.append([l,0.0,0.0])
 	for i in 28: var a:=AudioStreamPlayer.new(); a.bus="SFX"; add_child(a); pool.append(a)
 	for n in ["rifle0","rifle1","rifle2","mg0","mg1","cannon","boom0","boom1","grenade","rpg","hit0","hit1","hit2","crack","collapse","click","radio","loop_wind","loop_engine"]: snd[n]=AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes("res://assets/%s.wav"%n))
@@ -87,7 +87,7 @@ func sound(n:String,at:Vector3,vol:=0.0,pv:=.07)->void:
 	last[k]=now; var d:=Vector2(at.x-rig.focus.x,at.z-rig.focus.z).length(); var db:float=vol-d*.17-maxf(0,rig.size-26)*.13
 	if db>-38: sq.append([now+d/340.0,n,db,randf_range(1-pv,1+pv)])
 func tone(c:Color)->void: grade.material.set_shader_parameter("tone",c)
-func snow_on(b:bool)->void: flakes.visible_instance_count=420 if b else 0
+func snow_on(b:bool)->void: flakes.visible_instance_count=900 if b else 0
 func ui(n:String,db:=-8.0)->void: upool.stream=snd[n]; upool.volume_db=db; upool.play()
 func _play(n:String,db:float,p:float)->void: var a:=pool[pi]; pi=(pi+1)%pool.size(); a.stream=snd[n]; a.volume_db=db; a.pitch_scale=p; a.play()
 func puff(p:Vector3,s:float,c:Color,life:float,v:=Vector3.ZERO,s0:=.35)->Puff:
@@ -156,7 +156,7 @@ func explosion(p:Vector3,s:float,snow:=true)->void: # s ~ be rong tinh bang met
 func _process(d:float)->void:
 	ambient(d); fl=move_toward(fl,0,d*1.1); if grade: grade.material.set_shader_parameter("fl",fl)
 	pm.set_shader_parameter("sunv",Vector2(rig.right().dot(SUN),.55).normalized()); pm.set_shader_parameter("suncol",rig.sun.light_color)
-	now+=d; dm.set_shader_parameter("now",now); shake=move_toward(shake,0,d*2.2); sm.set_shader_parameter("now",now); sm.set_shader_parameter("focus",rig.focus); sm.set_shader_parameter("span",maxf(24,rig.size*1.9)); sm.set_shader_parameter("px",rig.size/720*3.0)
+	now+=d; gk=move_toward(gk,gust,d*.5); gx+=Vector2(-17,9)*gk*d; sm.set_shader_parameter("gx",gx); sm.set_shader_parameter("gk",gk); dm.set_shader_parameter("now",now); shake=move_toward(shake,0,d*2.2); sm.set_shader_parameter("now",now); sm.set_shader_parameter("focus",rig.focus); sm.set_shader_parameter("span",maxf(24,rig.size*1.9)); sm.set_shader_parameter("px",rig.size/720)
 	var k:=0
 	while k<sq.size():
 		if sq[k][0]<=now: _play(sq[k][1],sq[k][2],sq[k][3]); sq[k]=sq[-1]; sq.pop_back()
@@ -234,7 +234,7 @@ func _process(d:float)->void:
 		var q=embers[k]; q[2]-=d
 		if q[2]<=0: embers[k]=embers[-1]; embers.pop_back(); continue
 		q[1].x+=sin(now*3+q[4])*d*2.2; q[1].y*=1-d*.35; q[0]+=q[1]*d
-		if g<700: var w:float=q[2]/q[3]*(.65+.35*sin(now*17+q[4]*5)); mg.set_instance_transform(g,Transform3D(Basis().scaled(Vector3.ONE*maxf(.16,rig.size*.0052)),q[0])); mg.set_instance_color(g,Color(2.8,.95,.18,w)); mg.set_instance_custom_data(g,Color(1,0,0,0)); g+=1
+		if g<700: var w:float=q[2]/q[3]*(.65+.35*sin(now*17+q[4]*5)); mg.set_instance_transform(g,Transform3D(Basis(q[1]*.05+Vector3(.01,.02,0),Vector3(0,maxf(.035,rig.size*.0014),0),Vector3(0,0,1)),q[0])); mg.set_instance_color(g,Color(2.2,.75,.16,w*.9)); mg.set_instance_custom_data(g,Color(0,0,0,0)); g+=1
 		k+=1
 	k=0
 	while k<chunks.size(): # manh vang keo duoi khoi

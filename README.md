@@ -1,10 +1,10 @@
 # Viễn Đông Băng
 
-Game chiến thuật thời gian thực: năm vùng đất, cốt truyện 25 màn, đánh nhanh và chơi mạng hai người. Viết bằng Godot 4.8 (GDScript). Model, texture, âm thanh và khói lửa đều sinh bằng code trong `tools/gen`.
+Game chiến thuật thời gian thực: năm vùng đất, cốt truyện 25 màn (mỗi màn một bản đồ và một điểm riêng), đánh nhanh và chơi mạng hai người. Viết bằng Godot 4.8 (GDScript). Model, texture, âm thanh và khói lửa đều sinh bằng code trong `tools/gen`.
 
 ## Chạy
 1. Tải Godot **4.8 stable** cho Windows, giải nén vào `tools/godot/` (cần `Godot_v4.8-stable_win64.exe`).
 2. Lần đầu: mở `project/project.godot` bằng Godot một lần để nhập tài nguyên.
 3. Nhấp đúp `Choi game.bat`.
 
-Chi tiết: `docs/03-ban-choi-duoc.md`.
+Chi tiết: `docs/03-ban-choi-duoc.md`. Bản đồ và điểm riêng từng màn: `docs/05-diem-rieng-va-huong-di.md`.

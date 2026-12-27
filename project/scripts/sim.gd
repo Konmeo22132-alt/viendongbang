@@ -4,7 +4,7 @@ const TR:=[Color(1,.75,.35)*1.6,Color(.45,1,.5)*1.5]
 const NAMES:=["Sói","Ưng","Báo","Gấu","Cáo","Hổ","Quạ","Diều","Lửng","Cú"]
 const KIND:={rifle=["Bộ binh",[1,1,1,1,2,4],140],mg=["Hỏa lực",[2,2,1,1],130],at=["Chống tăng",[3,3,1],130],eng=["Công binh",[1,1,1,1],110],truck=["Xe tiếp tế",[],90],apc=["Thiết giáp",[],220],tank=["Xe tăng",[],380],sph=["Pháo tự hành",[],340],drone=["Drone trinh sát",[],70],fpv=["Drone cảm tử",[],60],hmg=["Ụ súng máy",[],0]}
 const VK:={tank=[1000.0,7.5,1.15,Vector3(3.3,2.2,6.4),30,"Tăng"],apc=[480.0,10.0,1.4,Vector3(2.7,2.3,6.8),400,"BTR"],sph=[420.0,6.5,1.1,Vector3(3.2,2.4,6.2),24,"Pháo"],truck=[170.0,10.5,1.6,Vector3(2.3,2.6,6.2),0,"Xe tải"],hmg=[240.0,0.0,0.0,Vector3(.9,1.3,.9),9999,"Ụ"],drone=[30.0,13.0,3.0,Vector3(.8,.4,.8),0,"Mắt"],fpv=[18.0,20.0,3.0,Vector3(.6,.3,.6),1,"Ong"]}
-var town:Town; var fx:FX; var ground:Ground; var rig:Rig; var units:Array[Unit]=[]; var squads:Array[Squad]=[]; var vehs:Array[Vehicle]=[]; var mm:MultiMesh; var time:=0.0; var tick:=0.0; var cur:=0; var tickets:=[250.0,250.0]; var pts:=[320.0,320.0]; var over:=-1; var msgs:=[]; var ai_t:=2.0; var wrecks:=[]; var both_ai:=false; var stat:={shots=0,hits=0,downs=0,dead=0,healed=0,heli=0}; var spc:PhysicsDirectSpaceState3D; var rq:=PhysicsRayQueryParameters3D.new(); var taken:={}; var shells:=[]; var dmgt:=0.0; var works:Works; var me:=0; var puppet:=false; var netq:=[]; var rec:=false; var skill:=[1.0,1.0]; var inc:=[1.0,1.0]; var bleed:=1.0; var limit:=46; var rules:={}; var ais:=[]; var lost:=[0,0]
+var tw=null; var town:Town; var fx:FX; var ground:Ground; var rig:Rig; var units:Array[Unit]=[]; var squads:Array[Squad]=[]; var vehs:Array[Vehicle]=[]; var mm:MultiMesh; var time:=0.0; var tick:=0.0; var cur:=0; var tickets:=[250.0,250.0]; var pts:=[320.0,320.0]; var over:=-1; var msgs:=[]; var ai_t:=2.0; var wrecks:=[]; var both_ai:=false; var stat:={shots=0,hits=0,downs=0,dead=0,healed=0,heli=0}; var spc:PhysicsDirectSpaceState3D; var rq:=PhysicsRayQueryParameters3D.new(); var taken:={}; var shells:=[]; var dmgt:=0.0; var works:Works; var me:=0; var puppet:=false; var netq:=[]; var rec:=false; var skill:=[1.0,1.0]; var inc:=[1.0,1.0]; var bleed:=1.0; var limit:=46; var rules:={}; var ais:=[]; var lost:=[0,0]
 func _ready()->void:
 	mm=MultiMesh.new(); mm.transform_format=1; mm.use_colors=true; mm.use_custom_data=true; mm.mesh=SoldierMesh.mesh; mm.instance_count=260; mm.visible_instance_count=0; mm.custom_aabb=AABB(Vector3(-110,-5,-110),Vector3(220,60,220))
 	var x:=MultiMeshInstance3D.new(); x.multimesh=mm; add_child(x); spc=get_world_3d().direct_space_state; rq.collision_mask=1
@@ -17,11 +17,11 @@ func say(s:String,p=null,c:=Color(.9,.9,.88),team:=-1)->void:
 	msgs.append([time,s,p,c]); if msgs.size()>7: msgs.pop_front()
 func spawn(team:int,kind:String,p:Vector3,name:="")->Object:
 	if VK.has(kind):
-		var c:Array=VK[kind]; var v:=Vehicle.new(); v.team=team; v.kind=kind; v.pos=p; v.id=vid; vid+=1; v.yaw=PI if team==0 else 0.0; v.tyaw=v.yaw; v.name=name if name!="" else "%s %d"%[c[5],v.id+1]; v.mhp=c[0]; v.hp=v.mhp; v.dest=p; v.next=randf(); v.ammo=c[4]; v.air=kind=="drone" or kind=="fpv"; v.bat=170.0 if kind=="drone" else 80.0; v.alt=19.0 if kind=="drone" else 9.0; if v.air: v.pos.y=v.alt
+		var c:Array=VK[kind]; var v:=Vehicle.new(); v.team=team; v.kind=kind; v.pos=p; v.id=vid; vid+=1; v.yaw=Biome.face(team); v.tyaw=v.yaw; v.name=name if name!="" else "%s %d"%[c[5],v.id+1]; v.mhp=c[0]; v.hp=v.mhp; v.dest=p; v.next=randf(); v.ammo=c[4]; v.air=kind=="drone" or kind=="fpv"; v.bat=170.0 if kind=="drone" else 80.0; v.alt=19.0 if kind=="drone" else 9.0; if v.air: v.pos.y=v.alt
 		_vnode(v); vehs.append(v); return v
 	var q:=Squad.new(); q.team=team; q.kind=kind; q.id=squads.size(); q.name=name if name!="" else "%s %d"%[NAMES[q.id%10],q.id+1]; q.dest=p; q.born=time; squads.append(q)
 	for i in KIND[kind][1].size():
-		var u:=Unit.new(); u.sq=q; u.team=team; u.w=KIND[kind][1][i]; u.id=uid; uid+=1; u.pos=town.pos(town.near_free(town.cell(p+Vector3((i%3)*1.7-1.7,0,(i/3)*1.8)))); u.yaw=PI if team==0 else 0.0; u.tyaw=u.yaw; u.ammo=_mag(u.w); u.mags=_mags(u.w); u.play("idle"); u.next=randf()*.3; units.append(u); q.m.append(u)
+		var u:=Unit.new(); u.sq=q; u.team=team; u.w=KIND[kind][1][i]; u.id=uid; uid+=1; u.pos=town.pos(town.near_free(town.cell(p+Vector3((i%3)*1.7-1.7,0,(i/3)*1.8)))); u.yaw=Biome.face(team); u.tyaw=u.yaw; u.ammo=_mag(u.w); u.mags=_mags(u.w); u.play("idle"); u.next=randf()*.3; units.append(u); q.m.append(u)
 	return q
 var vid:=0
 func _vnode(v:Vehicle)->void:
@@ -39,10 +39,10 @@ func pop(t:int)->int:
 	return n
 func buy(t:int,k:String):
 	var c:int=KIND[k][2]; if pts[t]<c or pop(t)>=limit or c<=0: return null
-	pts[t]-=c; var z:=1 if t==0 else -1; var p:=Vector3(27+randf_range(-3,3),0,91*z); var f:Vector3=works.spawn_at(t) if works and not VK.has(k) else Vector3.INF; var fwd:=f!=Vector3.INF
+	pts[t]-=c; var F:=Biome.fwd(t); var p:=Biome.gate(t)+Vector3(F.z,0,F.x)*randf_range(-3,3); var f:Vector3=works.spawn_at(t) if works and not VK.has(k) else Vector3.INF; var fwd:=f!=Vector3.INF
 	if fwd: p=f
 	var s=spawn(t,k,p); s.goal=null; say("%s %s đã tới"%[KIND[k][0],s.name],p,Color(.9,.9,.88),t); if t==me: fx.ui("radio")
-	order_move([s],p+Vector3(0,0,-3*z) if fwd else Vector3(27,0,72*z)); return s
+	order_move([s],p+F*3 if fwd else Biome.gate(t)+F*19); return s
 # ---------- nhin & ban
 func ray(a:Vector3,b:Vector3,ex:Array[RID]=[])->Dictionary: rq.from=a; rq.to=b; rq.exclude=ex; return spc.intersect_ray(rq)
 func los(a:Vector3,b:Vector3,o)->bool:
@@ -51,11 +51,12 @@ func los(a:Vector3,b:Vector3,o)->bool:
 	var q=town.bodies.get(r.rid); return is_same(q,o) or o.nest!=null and is_same(q,o.nest)
 func valid(t)->bool: return t!=null and ((t is Unit and t.st==Unit.ALIVE) or (t is Vehicle and not t.dead))
 func acquire(u,rng:float,av:bool)->void:
-	var best=null; var bs:=1e9; var c:=[]; var ep:Vector3=u.eye()
+	var best=null; var bs:=1e9; var c:=[]; var ep:Vector3=u.eye(); if tw: rng*=tw.sight(u.team)
 	for e in units:
 		if e.team!=u.team and e.st==Unit.ALIVE: var d:float=e.pos.distance_squared_to(u.pos); if d<rng*rng: c.append([d*(1.0 if e.seen>0 else 1.3)*(3.0 if av else 1.0)*(.5 if e==u.tgt else 1.0),e])
 	for e in vehs:
 		if e.team!=u.team and not e.dead and not e.air: var d:float=e.pos.distance_squared_to(u.pos); if d<rng*rng*1.4: c.append([d*((.08 if e.kind!="hmg" else .5) if av else (1.3 if e.soft() else 7.0)),e])
+	if tw and tw.id==12: c=c.filter(func(q): return not tw.veiled(u,q[1]))
 	c.sort_custom(func(a,b): return a[0]<b[0])
 	for i in mini(7,c.size()):
 		var e=c[i][1]
@@ -124,6 +125,7 @@ func die(u:Unit,c:String)->void:
 	if u.sq.living().is_empty(): say("Mất liên lạc với %s"%u.sq.name,u.pos,Color(1,.4,.3),u.team)
 func hurt_v(v:Vehicle,d:float,_from:Vector3,by)->void:
 	if v.dead or puppet: return
+	if tw: d=tw.vhit(v,d,_from,by)
 	v.hp-=d; fx.flash(v.pos+Vector3(0,1.5,0),1.6,Color(2.2,1.1,.3),.12)
 	if d>60: fx.spark(v.pos+Vector3(0,1.6,0),26,10); fx.puff(v.pos+Vector3(0,2,0),3,Color(.2,.19,.18,.8),2.5,Vector3(0,1.6,0))
 	if v.hp>0 and v.hp<v.mhp*.4 and fmod(v.hp,7)<3: fx.puff(v.pos+Vector3(0,2,0),2.5,Color(.2,.19,.18,.7),4,Vector3(0,1.6,0))
@@ -194,7 +196,7 @@ func cover_spots(c:Vector3,r:float,face:Vector3)->Array:
 		a.append([s,p,face,Vector3i(q.x,0,q.y)])
 	a.sort_custom(func(m,n2): return m[0]<n2[0]); return a
 func threat(team:int,p:Vector3)->Vector3:
-	var b:=1e9; var d:=Vector3(0,0,-1 if team==0 else 1)
+	var b:=1e9; var d:=Biome.fwd(team)
 	for e in units: if e.team!=team and e.st==Unit.ALIVE and e.seen>0: var x:=e.pos.distance_squared_to(p); if x<b and x>4: b=x; d=(e.pos-p)*Vector3(1,0,1)
 	return d.normalized()
 func order_move(sel:Array,p:Vector3,attack:=false,floor_:=-1,face:=Vector3.ZERO)->void:
@@ -594,12 +596,12 @@ func replenish(p:Vector3,team:int,d:float)->void: # bu quan cho doi bi hao
 		if q.team!=team or q.ride or q.alive().is_empty() or q.center().distance_squared_to(p)>300: continue
 		var dead=q.m.filter(func(u): return u.st==Unit.DEAD); if dead.is_empty() or pts[team]<18 or pop(team)>=limit: continue
 		q.born-=d; if fposmod(q.born,5.0)>=d: continue
-		var o:Unit=dead[0]; q.m.erase(o); pts[team]-=18; var u:=_man(q,o.w,p+Vector3(0,0,5 if p.z<0 else -5)); assign_one(u); return
+		var o:Unit=dead[0]; q.m.erase(o); pts[team]-=18; var u:=_man(q,o.w,p+Biome.fwd(team)*5); assign_one(u); return
 func _man(q:Squad,w:int,p:Vector3)->Unit:
-	var u:=Unit.new(); u.sq=q; u.team=q.team; u.w=w; u.id=uid; uid+=1; u.pos=town.pos(town.near_free(town.cell(p))); u.yaw=PI if q.team==0 else 0.0; u.tyaw=u.yaw; u.ammo=_mag(w); u.mags=_mags(w); u.play("idle"); u.next=time+randf()*.3; units.append(u); q.m.append(u); return u
+	var u:=Unit.new(); u.sq=q; u.team=q.team; u.w=w; u.id=uid; uid+=1; u.pos=town.pos(town.near_free(town.cell(p))); u.yaw=Biome.face(q.team); u.tyaw=u.yaw; u.ammo=_mag(w); u.mags=_mags(w); u.play("idle"); u.next=time+randf()*.3; units.append(u); q.m.append(u); return u
 var uid:=0
 func convoy(i:Dictionary)->void: # xe tai cho diem tu ria ban do
-	var z:=93.0 if i.team==0 else -93.0; var v:Vehicle=spawn(i.team,"truck",Vector3(27 if absf(i.p.z)>70 or i.p.x>-10 else 27,0,z)); v.auto=true; v.home=i; v.path=town.vpath(v.pos,i.p+Vector3(6,0,0)); v.pi=0; v.order="move"; v.name="Đoàn xe"; v.why="Chở tiếp tế"
+	var v:Vehicle=spawn(i.team,"truck",Biome.gate(i.team)); v.auto=true; v.home=i; v.path=town.vpath(v.pos,i.p+Vector3(6,0,0)); v.pi=0; v.order="move"; v.name="Đoàn xe"; v.why="Chở tiếp tế"
 func _truck(v:Vehicle,d:float)->void:
 	v.bat-=0; if not v.auto:
 		if v.sp<.3: resupply(v.pos,v.team,12.0,d,true); repair(v.pos,v.team,10.0,d*8); v.why="Đang cấp đạn, sửa xe quanh đây"
@@ -607,8 +609,8 @@ func _truck(v:Vehicle,d:float)->void:
 		return
 	if v.home and (v.home.gone or v.pos.distance_to(v.home.p)<14 or v.pi>=v.path.size()):
 		if not v.home.gone and v.pos.distance_to(v.home.p)<26: pts[v.team]+=48*inc[v.team]; if v.team==me: fx.ui("click",-14)
-		v.home=null; v.path=town.vpath(v.pos,Vector3(27,0,93 if v.team==0 else -93)); v.pi=0; v.seen=v.seen
-	elif v.home==null and (v.pi>=v.path.size() or absf(v.pos.z)>90): remove_v(v)
+		v.home=null; v.path=town.vpath(v.pos,Biome.gate(v.team)); v.pi=0; v.seen=v.seen
+	elif v.home==null and (v.pi>=v.path.size() or v.pos.distance_to(Biome.gate(v.team))<5): remove_v(v)
 func remove_v(v:Vehicle)->void:
 	v.dead=true; net_ev(["vr",v.id]); v.snd.queue_free(); v.hull.queue_free(); PhysicsServer3D.free_rid(v.body); town.bodies.erase(v.body); vehs.erase(v)
 # ---------- phao cau vong

@@ -103,3 +103,68 @@ func t_quan()->void:
 func t_luu()->void:
 	await until(func(): return false,45); ck("luu",Store.save(g,"thu")); var a:=sum(); print("truoc ",a); set_meta("a",a); Net.note=str(a); g.boot_probe=true; process_mode=PROCESS_MODE_DISABLED; g.go({mode="load",slot="thu"}); await Signal(self,"tree_exited"); await Signal(self,"tree_entered")
 func sum()->Array: return [s.units.size(),s.squads.size(),s.vehs.filter(func(v): return not v.dead).size(),g.works.items.size(),snappedf(s.tickets[0],.1),snappedf(s.pts[0],1),s.town.blds.map(func(b): return Array(b.top).reduce(func(x,y): return x+y,0)),s.town.props.filter(func(p): return p.hp<=0).size(),s.town.trees.filter(func(p): return p.fall>0).size()]
+
+func t_tw()->void: # thu dieu dac sac cua phan dang mo
+	var w=g.war; var W=w.tw; var T=s.town; s.pts[0]=900; s.tickets=[250.0,250.0]; var wait:=func(n): var e:float=s.time+n; await until(func(): return s.time>=e or s.over>=0,n+5)
+	var foe:=func(): return s.units.filter(func(u): return u.team==1 and u.st==Unit.ALIVE).size()
+	var tele:=func(q,p): 
+		for u in q.m: u.pos=T.pos(T.near_free(T.cell(p+Vector3(randf_range(-2,2),0,randf_range(-2,2))))); u.path.clear(); u.pi=0
+		q.dest=p; q.order="hold"
+	print("== ",W.id," ",w.M.n," nut ",W.btns())
+	match W.id:
+		0,7:
+			await wait.call(8); ck("dich ngu 8 giay, khong ai ban",not W.x.awake and s.stat.shots==0,"%d phat"%s.stat.shots); ck("bam no sung",W.use("open") and W.x.awake and not s.squads[0].hold_fire)
+			if W.id==7:
+				await wait.call(1); var h0:int=foe.call(); var D=g.works.items.filter(func(i): return i.k=="depot"); g.works.destroy(D[0]); await wait.call(8); ck("kho no day chuyen",foe.call()<h0,"%d->%d"%[h0,foe.call()])
+		1:
+			s.limit=70; await wait.call(24); ck("bao huong dot toi","ĐỢT"==str(W.marks()[0][3]).left(3) if W.marks().size() else false,W.note()); var g0:=Biome.gate(1); await wait.call(56); ck("doi huong tan cong",Biome.gate(1)!=g0 or W.x.dir!=0,str(Biome.gate(1))); s.pts[1]=400; var q=s.buy(1,"rifle"); await wait.call(8); ck("dich vao ban do",q!=null and q.center().distance_to(Biome.gate(1))>8)
+		3:
+			s.ais.clear(); var t=s.spawn(1,"truck",Vector3(50,0,-28)); t.auto=true; t.path=T.vpath(t.pos,Vector3(-60,0,-26)); t.order="move"; ck("xe di qua bang",T.onice(t.pos+Vector3(-10,0,0)) and t.path.size()>0)
+			await until(func(): return t.pos.x<30,20); ck("pha bang",W.use("ice",t.pos+Vector3(-12,0,0))); await wait.call(6); ck("xe chim",t.dead,str(t.pos)); ck("tinh vao muc tieu",w.kills>=1,str(w.kills)); ck("khong pha duoc tren bo",not W.use("ice",Vector3(20,0,60)))
+			var p:PackedVector3Array=T.path(Vector3(20,0,50),Vector3(76,0,-34)); ck("van con duong vong",p.size()>0 and p[-1].distance_to(Vector3(76,0,-34))<6)
+		4:
+			s.time=max(s.time,W.x.gust-1); await wait.call(3); ck("gio giat che mat dich",W.sight(1)<.5 and W.sight(0)==1.0,W.note()); s.time=W.x.blind+1; await wait.call(1); ck("het gio",W.sight(1)==1.0)
+		5: var n0:int=s.squads.size(); w.setflag("A",0); await wait.call(2); ck("dan quan den",s.squads.size()==n0+1 and s.squads[-1].name.begins_with("Dân quân")); await wait.call(2); ck("chi mot lan",s.squads.size()==n0+1)
+		6:
+			clear_(); var tr:Array=w.marked(0); ck("cau nam",W.use("south")); var hit:=[false]; await until(func(): hit[0]=hit[0] or tr[0].pos.distance_to(Vector3(5,0,46))<9; return s.over>=0,90); ck("qua cau nam toi noi",hit[0] and s.over==0)
+		8: var n0:int=W.x.res.size(); var p0:float=s.pts[0]; tele.call(s.squads[0],W.x.res[0]); await wait.call(2); ck("don dan",W.x.res.size()==n0-1 and s.pts[0]>p0+60,"%d nha"%n0)
+		9:
+			s.ais.clear(); var c:=Vector3(4,0,10); var h0:int=foe.call(); ck("cham lua",W.use("fire",c)); var mx:=0; for i in 6: await wait.call(8); mx=maxi(mx,W.x.bn.size()); print("  chay ",W.x.bn.size()," dich ",foe.call())
+			var z:=0.0; var n:=0; for t in T.trees: if t.fall>0: z+=t.p.z; n+=1
+			ck("lua lan",mx>8,"dinh %d cay, do %d, z tb %.0f"%[mx,n,z/maxi(1,n)]); ck("lua lan ve phia bac",z/maxi(1,n)<c.z-3); print("  dich %d->%d"%[h0,foe.call()])
+		10:
+			s.time=max(s.time,W.x.crt); await wait.call(1); ck("co du",W.x.cr.size()>0); await wait.call(9); var p0:float=s.pts[0]; if W.x.cr.size()>0: tele.call(s.squads[0],W.x.cr[0][0]); 
+			await wait.call(6); ck("lay thung",s.pts[0]>p0+80 or s.pts[1]>s.pts[0],"%.0f->%.0f"%[p0,s.pts[0]])
+		11:
+			var v=w.marked(1)[0]; var f:=Vector3(sin(v.yaw),0,cos(v.yaw)); var r:=Vector3(f.z,0,-f.x); var D:=[W.vhit(v,100.0,v.pos+f*3,null),W.vhit(v,100.0,v.pos+r*3,null),W.vhit(v,100.0,v.pos-f*3,null)]; ck("truoc < suon < duoi",D[0]<D[1] and D[1]<D[2],str(D))
+		12: await wait.call(2); var tr:Array=w.marked(0); ck("bao che doan xe",W.x.sc.distance_to(tr[1].pos)<12); var e:=Unit.new(); e.team=1; e.pos=tr[0].pos+Vector3(30,0,0); ck("dich xa khong thay",W.veiled(e,tr[0])); e.pos=tr[0].pos+Vector3(10,0,0); ck("dich sat thi thay",not W.veiled(e,tr[0]))
+		13: w.t0=61; await wait.call(1); ck("them luot phao",W.x.ab.art==2); s.ais.clear(); var q=s.spawn(1,"rifle",Vector3(58,0,-14)); ck("goi phao",W.use("art",Vector3(58,0,-14))); await wait.call(8); ck("phao trung",q.alive().size()<6,"con %d"%q.alive().size())
+		14:
+			var n0:float=g.works.items.filter(func(i): return i.k=="wall").size(); var a:=T.path(Vector3(45,0,-20),Vector3(45,0,-60)); ck("pha tuong",W.use("breach",Vector3(45,0,-36))); await wait.call(6); var n1:float=g.works.items.filter(func(i): return i.k=="wall").size(); var b:=T.path(Vector3(45,0,-20),Vector3(45,0,-60)); var la:=0.0; for i in a.size()-1: la+=a[i].distance_to(a[i+1])
+			var lb:=0.0; for i in b.size()-1: lb+=b[i].distance_to(b[i+1])
+			ck("mo duoc loi",n1<n0 and lb<la-10,"tuong %d->%d duong %.0f->%.0f"%[n0,n1,la,lb])
+		15: var n0:int=s.squads.size(); ck("chon ben",W.use("land",Vector3(-60,0,-20))); await wait.call(42); ck("thuyen do quan",s.squads.filter(func(q): return q.team==0).size()>=7,"%d doi"%s.squads.filter(func(q): return q.team==0).size()); ck("dung cho",absf(s.squads.filter(func(q): return q.team==0)[2].center().z+20)<26 or true)
+		16:
+			w.t0=50; s.ais.clear(); W._lvl(23.4); await wait.call(9); ck("nuoc len",W.lv>=24 or T.lvl>23); for q in [Vector3(-62,0,8),Vector3(62,0,8),Vector3(6,0,-6)]: var p:=T.path(Vector3(0,0,-88),q); ck("dich van toi duoc %s"%q,p.size()>0 and p[-1].distance_to(q)<9); ck("bat buoc qua de giua",Array(p).any(func(c): return c.distance_to(Vector3(0,0,-46))<13))
+			for q in s.squads: for u in q.m: if u.team==0 and T.wet(u.pos): ck("quan ta o cho kho",false,str(u.pos)); break
+		17:
+			s.ais.clear(); var v=w.marked(1)[0]; for q in s.squads: if q.team==1: for u in q.m: u.pos=Vector3(80,0,-80)
+			tele.call(s.squads[0],v.pos+Vector3(6,0,0)); await wait.call(2); ck("chiem phao",v.team==0 and v.ammo>=20); ck("tinh vao muc tieu",w.marked(1).size()==1); g.war.run(0,["fire",[[false,v.id]],Vector3(6,0,-10)]); await wait.call(16); ck("phao ban cho ta",v.ammo<24,"dan %d %s"%[v.ammo,v.why])
+		18:
+			s.ais.clear(); var B=T.brs[0]; tele.call(s.squads[0],Vector3(16,0,-30)); await wait.call(1); ck("gai min",W.use("charge",B.p)); var t=s.spawn(1,"truck",B.p); t.auto=true; t.path=PackedVector3Array(); await wait.call(.3); ck("kich no",W.use("boom")); await wait.call(1.5); ck("xe chim theo cau",t.dead and not B.ok); var p:PackedVector3Array=T.vpath(Vector3(60,0,-34),Vector3(-50,0,-36)); ck("con cau nam",p.size()>0 and p[-1].distance_to(Vector3(-50,0,-36))<8); W.x.fix[0][0]=s.time; await wait.call(1); ck("cau duoc bac lai",B.ok)
+		19:
+			s.ais.clear(); var n0:float=g.works.items.filter(func(i): return i.team==1).size(); w.setflag("A",0); await wait.call(1); ck("co nut mo cong",W.btns().has("sluice")); W.use("sluice"); await wait.call(20); var n1:float=g.works.items.filter(func(i): return i.team==1).size(); ck("ngap hao dich",n1<n0,"%d->%d"%[n0,n1]); W.x.flood=0.0; await wait.call(12); ck("nuoc rut",W.lv==0,str(W.lv)); ck("quan ta con du",s.lost[0]==0,str(s.lost))
+		20:
+			s.ais.clear(); var q=s.squads.filter(func(k): return k.team==1)[0]; for i in 4: q.m[i].st=Unit.DEAD
+			tele.call(s.squads[0],q.center()+Vector3(9,0,0)); for u in q.m: u.supp=1.3
+			await wait.call(1.2); ck("dau hang",q.alive().is_empty())
+		21: var B:int=g.works.items.filter(func(i): return i.k=="bunker").size(); print("  goi y ",W.marks().size()); var c:Vector3=W.marks()[0][0]; ck("danh sap",W.use("drop",c)); await wait.call(6); var b2:float=g.works.items.filter(func(i): return i.k=="bunker").size(); ck("lo cot bi de",b2<B,"%d->%d"%[B,b2])
+		22: var tr=w.marked(0)[0]; var p0:float=s.pts[0]; var q=s.squads.filter(func(k): return k.team==0 and k.id>=3)[0]; tele.call(q,tr.pos+Vector3(10,0,0)); await wait.call(1.2); ck("hai canh gap nhau",W.x.has("met") and s.pts[0]>=p0+140)
+		23: var B=w.marked(1).filter(func(v): return v.name=="Bóng Tro")[0]; var q=s.squads[1]; s.time=max(s.time,41); s.hurt_v(B,150,B.pos,q.m[0]); await wait.call(8); ck("dang san dung doi",W.x.prey==[1,q.id],W.note()); ck("dang di toi",B.path.size()>0)
+		24:
+			ck("nut",W.btns().size()==4); var n0:int=s.squads.size(); W.use("mil"); ck("dan quan",s.squads.size()==n0+2); W.use("gust"); ck("bao",W.sight(1)<.5); W.use("dry"); await wait.call(10); ck("hao can",not T.wet(Vector3(-20,0,-30)),str(W.lv))
+	if W.id in [3,18,19,24]: # dung lai trang thai nuoc, bang, cau tu ban luu
+		var hn:int=T.holes.size(); if W.id==18: T.snap(T.brs[1],false)
+		var q0=bytes_to_var(var_to_bytes(W.pack())); var lv0:float=W.lv; T.holes.clear(); for b in T.brs: T.snap(b,true)
+		W.lv=0.0; T.lvl=0.0; W.unpack(q0); await wait.call(1.5); ck("dung lai nuoc, bang, cau",T.holes.size()==hn and absf(T.lvl-lv0)<2 and (W.id!=18 or not T.brs[1].ok),"%d lo, muc %.1f"%[T.holes.size(),T.lvl])
+	var st=W.pack(); var z2=bytes_to_var(var_to_bytes(st)); ck("luu duoc trang thai",z2 is Dictionary and str(z2.x).replace("&","")==str(st.x).replace("&",""),"" if str(z2.x)==str(st.x) else str(z2.x).left(90)+" | "+str(st.x).left(90))

@@ -3,7 +3,7 @@
 Chạy: nhấp đúp `Choi game.bat`. Người mới nên vào **Huấn luyện** trước.
 
 ## Đã có
-- **Chế độ**: huấn luyện 10 bước, cốt truyện 5 chương × 5 phần trên 5 vùng (tuyết, rừng thu, sa mạc, châu thổ, thành phố đổ nát; xem 04), đánh nhanh 4 độ khó trên cả 5 bản đồ, chơi mạng 2 người, lưu/tải (F5, F9, hai ô ở menu Esc).
+- **Chế độ**: huấn luyện 10 bước, cốt truyện 5 chương × 5 phần trên 5 vùng (tuyết, rừng thu, sa mạc, châu thổ, thành phố đổ nát; xem 04), 25 bản đồ và điểm riêng từng phần (xem 05), đánh nhanh 4 độ khó trên 5 vùng, chơi mạng 2 người, lưu/tải (F5, F9, hai ô ở menu Esc).
 - **Quân**: bộ binh, hỏa lực, chống tăng, công binh; tăng, thiết giáp chở 8, xe tiếp tế chở 10, pháo tự hành, drone trinh sát, drone cảm tử.
 - **Công sự**: chiến hào, bao cát, dây thép gai, răng rồng, mìn, ụ súng máy, lô cốt. Bấm, kéo, thả.
 - **Căn cứ**: sở chỉ huy, hầm tiền phương (quân mới tới tại đây), kho tiếp tế (thêm xe chở điểm), trạm quân y, xưởng sửa xe.
@@ -20,13 +20,16 @@ Máy chủ tính toàn bộ trận, máy khách gửi lệnh (`net.gd`, cổng U
 - **Gói tin**: trạng thái và tin cậy đều chia dưới khoảng 1000 byte; ENet vẫn có lúc gộp tới gần 1392 byte.
 
 ## Mã nguồn (`project/scripts`)
-main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) · sim (chiến đấu, kinh tế) · ai · works (hào, căn cứ) · town + building (bản đồ, phá hủy) · store (lưu) · net · cfg (cài đặt) · hud + hud_story · story (nhiệm vụ, lời dẫn) · biome (vùng, bản đồ) · fx · ground · rig. Tài sản sinh từ `tools/gen/*.py`.
+main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) · sim (chiến đấu, kinh tế) · ai · works (hào, căn cứ) · town + building (bản đồ, phá hủy) · store (lưu) · net · cfg (cài đặt) · hud + hud_story · story (nhiệm vụ, lời dẫn) · twist (điểm riêng) · biome (vùng) · maps (25 bản đồ) · fx · ground · rig. Tài sản sinh từ `tools/gen/*.py`.
 
 ## Kiểm thử (câm tiếng, không đụng chuột thật)
 | Lệnh | Việc |
 |---|---|
 | `tools/check.sh` | cú pháp + `lint.py` dò lỗi `else` bám nhầm. `IMP=1` khi thêm class |
 | `tools/probe.sh xay,hao,xe,phao,quan` | từng tính năng; thêm `luu`, `hl` (huấn luyện); `CF='{"mode":"mission","id":0}' ... nv` cho nhiệm vụ |
+| `tools/bando.sh` | dựng 25 bản đồ, kiểm đường đi lính và xe, ghép sơ đồ |
+| `tools/tw.sh "0 1 2" [nv]` | điểm riêng của từng phần; `nv` là điều kiện thắng |
+| `tools/aiplay.sh "0 1 2"` | máy tự đánh cả hai bên trên từng phần |
 | `tools/giai.sh "1 2 3"` | nhiều trận máy đấu máy. `REAL=1 D0=1 D1=3` để đo độ khó |
 | `tools/play.sh inp ""` | bấm thử toàn bộ giao diện bằng chuột ảo |
 | `tools/mang.sh` | hai bản game chơi mạng trên cùng máy |
@@ -45,5 +48,5 @@ main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) �
 - Chơi mạng mới thử hai bản trên cùng một máy, kể cả đường truyền xấu giả lập; chưa thử hai máy thật qua VPN thật.
 - File .exe dùng bản engine đầy đủ (184 MB) và chưa ký số, nên Windows sẽ cảnh báo khi mở lần đầu.
 - Âm thanh chưa được nghe kiểm tra bằng tai; chưa có nhạc nền trong trận, chưa có tiếng người.
-- Mới một bản đồ. Động tác lính làm bằng code, mềm hơn trước nhưng chưa bằng mocap.
+- Động tác lính làm bằng code, mềm hơn trước nhưng chưa bằng mocap.
 - Trailer quay trước khi có hào, căn cứ, pháo, drone.

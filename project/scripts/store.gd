@@ -69,7 +69,10 @@ static func raze(T:Town,p:Dictionary)->void:
 static func save(g,slot:String)->bool:
 	if g.war.net or g.state=="menu" or g.sim.over>=0: return false
 	var f:=FileAccess.open(path(slot),FileAccess.WRITE); if f==null: return false
-	f.store_var({title=g.war.title(),when=Time.get_datetime_string_from_system(false,true).substr(0,16)}); f.store_var({v=1,cf=g.war.cf,war=g.war.pack(),st=pack(g)}); f.close(); return true
+	f.store_var({title=g.war.title(),when=Time.get_datetime_string_from_system(false,true).substr(0,16)}); f.store_var({v=2,cf=g.war.cf,war=g.war.pack(),st=pack(g)}); f.close(); return true
 static func read(slot:String):
 	var f:=FileAccess.open(path(slot),FileAccess.READ); if f==null: return null
-	f.get_var(); var d=f.get_var(); return d if d is Dictionary and d.get("v",0)==1 else null
+	f.get_var(); var d=f.get_var(); if not d is Dictionary: return null
+	if d.get("v",0)==1: # ban do da ve lai: chi giu ban luu tren thi tran tuyet cu
+		if d.cf.get("mode","")=="mission" or d.cf.get("map","bang")!="bang": return null
+	return d

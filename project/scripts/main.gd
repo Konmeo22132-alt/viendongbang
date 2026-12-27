@@ -64,7 +64,7 @@ func pick_e(s:Vector2):
 func pick_w(s:Vector2): # cong trinh dich duoi chuot
 	var h:Vector3=rig.ground_at(s)
 	for i in works.items:
-		if i.team==sim.me or not i.done or i.v!=null or Works.K[i.k].l>0: continue
+		if i.team==sim.me or not i.done or i.v!=null or Works.K[i.k].l>0 and i.k!="wall": continue
 		var r:float=maxf(Works.K[i.k].s.x,Works.K[i.k].s.y)*.5+1.0; if Vector2(h.x-i.p.x,h.z-i.p.z).length()<r or hud.scr(i.p+Vector3(0,1.6,0)).distance_to(s)<34: return i
 	return null
 func pick_v(s:Vector2): # xe cho linh cua ta
@@ -118,6 +118,10 @@ func act(id:String,r:=Rect2())->void:
 			Cfg.save()
 		"tab": tab=int(a[1])
 		"b": mode="" if mode==id else id
+		"tw":
+			if war.tw==null or sim.over>=0: return
+			if Twist.AB[a[1]][1]: mode="" if mode==id else id
+			else: mode=""; war.tw.use(a[1])
 		"sq":
 			var R:=roster(); var i:=int(a[1])-1
 			if i>=R.size(): return
@@ -182,6 +186,9 @@ func _input(e:InputEvent)->void:
 			if hud.miniR.has_point(mouse): mini_go(); return
 			if hud.solid(mouse): return
 			if mode.begins_with("b:"): bpress=true; ba=rig.ground_at(mouse); return
+			if mode.begins_with("tw:"):
+				if war.tw and war.tw.use(mode.substr(3),rig.ground_at(mouse)): mode=""
+				return
 			if mode!="":
 				if mode=="fire":
 					if not sel.any(func(q): return q is Vehicle and q.kind!="truck"): sim.say("Lệnh bắn vào điểm chỉ dành cho xe có pháo và drone cảm tử",null,Color(1,.6,.4))
@@ -250,6 +257,8 @@ func _auto()->void:
 	for q in sim.ais: print("AI%d "%q.t,q.log_," nhom ",q.groups.map(func(w): return w.st+w.f.name))
 	var wk:={}; for i in works.items: var k:String="%d%s%s"%[i.team,i.k,"" if i.done else "?"]; wk[k]=wk.get(k,0)+1
 	print("cong trinh ",wk," mat ",sim.lost)
+	var kk:=[]; for o in sim.units+sim.vehs: if o.kills>0: kk.append([o.kills,o.team,o.sq.kind+str(o.w) if o is Unit else o.kind,o.pos.round(),"nha" if o is Unit and o.bld else ""])
+	kk.sort_custom(func(m,n): return m[0]>n[0]); print("ha nhieu nhat ",kk.slice(0,8))
 	var w:={}; for u in sim.units: if u.st==Unit.ALIVE: w[u.why]=w.get(u.why,0)+1
 	print(w); get_tree().quit()
 func _click(p:Vector2,b:int,q:=Vector2.INF)->void:
@@ -348,6 +357,12 @@ func _cmd(c:String)->void:
 		"thu":
 			for q in sel: print("t=%.0f %s con %d tai %s lenh %s vi %s raze %s"%[sim.time,q.kind,q.alive().size() if q is Squad else int(q.hp),(q.center() if q is Squad else q.pos).round(),q.order,(q.alive()[0].why if q is Squad and q.alive().size()>0 else ""),sim.raze.has(q)]," ",q.alive().map(func(u): return [u.w,u.rock,snappedf(u.cd,.1),snappedf(u.rel,.1),snappedf(u.supp,.1)]) if q is Squad else "")
 		"nohud": shown=not shown
+		"tw": war.tw.x.ab[a[1]]=maxi(1,war.tw.x.ab.get(a[1],0)); print("dung ",a[1]," ",war.tw.use(a[1],Vector3(float(a[2]),0,float(a[3])) if a.size()>3 else Vector3.INF))
+		"conv":
+			var tr:=war.marked(0); print("doan xe di, con ",tr.size()," o ",tr.map(func(v): return [v.pos.round(),int(v.hp)])); 
+			if war.tw.id==6: war.tw.use("south")
+			else: war.run(0,["move",ids(tr),war.dest(),false,-1,Vector3.ZERO])
+		"truck": var v=sim.spawn(1,"truck",Vector3(float(a[1]),0,float(a[2]))); v.auto=true; v.path=town.vpath(v.pos,Vector3(float(a[3]),0,float(a[4]))); v.order="move"
 		"wipev": for v in sim.vehs.duplicate(): if v.team==1: sim.hurt_v(v,99999,v.pos,null)
 		"wipe": for u in sim.units: if u.team==1 and u.st<=Unit.DOWN: u.st=Unit.DEAD
 		"hq": for i in works.items: if i.k=="hq" and i.team==1: print("t=%.0f so chi huy %d/%d ket qua %d"%[sim.time,i.hp,i.mhp,sim.over])

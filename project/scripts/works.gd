@@ -14,6 +14,7 @@ const K:={
 	depot={n="Kho tiếp tế",c=130,w=90.0,hp=520.0,l=0.0,s=Vector2(7.4,5.8),g="cc",d="Thêm đoàn xe chở điểm, cấp đạn"},
 	medic={n="Trạm quân y",c=90,w=65.0,hp=360.0,l=0.0,s=Vector2(6.8,7.0),g="cc",d="Chữa thương quanh trạm"},
 	repair={n="Xưởng sửa xe",c=130,w=90.0,hp=520.0,l=0.0,s=Vector2(6.8,8.0),g="cc",d="Sửa và nạp đạn cho xe"},
+	wall={n="Tường thành",c=0,w=1.0,hp=520.0,l=3.0,s=Vector2(3.0,1.1),g="",d=""},
 	hq={n="Sở chỉ huy",c=0,w=1.0,hp=3000.0,l=0.0,s=Vector2(9.6,8.0),g="",d=""}}
 var sim; var town:Town; var fx:FX; var ground:Ground; var items:Array[Dictionary]=[]; var fd:={}; var tm:={}; var segs:=[]; var mask:Image; var mtex:ImageTexture; var md:=false; var rt:={}; var tk:=0.0; var ghost:StandardMaterial3D; var nid:=1; var bad:StandardMaterial3D
 func _ready()->void:
@@ -22,13 +23,13 @@ func _ready()->void:
 # ---------- dat cong trinh
 func pieces(k:String,a:Vector3,b:Vector3)->Array: # [[p,yaw]]
 	var d:Vector3=(b-a)*Vector3(1,0,1); var L:=d.length(); var c:Dictionary=K[k]; a.y=0
-	if c.l<=0: return [[a,atan2(d.x,d.z) if L>1.5 else (0.0 if a.z<0 else PI)]]
+	if c.l<=0: return [[a,atan2(d.x,d.z) if L>1.5 else Biome.face(Biome.near(a))]]
 	var n:=clampi(int(round(L/c.l)),1,24); var yw:float=(atan2(d.x,d.z) if L>.5 else PI/2); var u:=Vector3(sin(yw),0,cos(yw)); var o:=[]
 	for i in n: o.append([a+u*c.l*(i+.5),yw if k=="trench" else yw-PI/2])
 	return o
 func ok(team:int,k:String,p:Vector3,yaw:float)->bool:
 	var s:Vector2=K[k].s; var b:=Basis(Vector3.UP,yaw)
-	if absf(p.x)>93 or absf(p.z)>93: return false
+	if absf(p.x)>93 or absf(p.z)>93 or town.onice(p) and k in ["trench","nest","bunker","rally","depot","medic","repair"]: return false
 	var x:=-s.x*.5
 	while x<=s.x*.5+.01:
 		var z:=-s.y*.5
@@ -78,6 +79,7 @@ func finish(i:Dictionary)->void:
 			m=_wire(); n.cast_shadow=0; for x in range(-3,4): for z in [-.4,.2]: _flag(i.p+b*Vector3(x*.55,0,z),2,true)
 		"teeth":
 			m=_teeth(); i.body=town.solid(i.p+Vector3(0,.5,0),Vector3(3.3,1,.8),i.yaw,i); for x in [-1.2,0.0,1.2]: town.block(i.p+b*Vector3(x,0,0),.5,.5,i.yaw,1.2)
+		"wall": m=_wall(i.id%3); h=3.0; i.body=town.solid(i.p+Vector3(0,1.6,0),Vector3(3.02,3.2,.9),i.yaw,i); town.block(i.p,3.0,.4,i.yaw,3.0)
 		"mine": m=_mine(); n.visible=i.team==sim.me
 		"nest","bunker":
 			m=MB.msh(i.k); if i.k=="bunker": i.body=town.solid(i.p+Vector3(0,1,0),Vector3(4.6,2,4.2),i.yaw,i); town.block(i.p,4.4,4.0,i.yaw,3.0)
@@ -107,6 +109,7 @@ func destroy(i:Dictionary)->void:
 		"bags": town.block(i.p,3.2,.0,i.yaw,0.0); fx.debris(i.p+Vector3(0,.4,0),Vector3.ZERO,24,Color(.5,.45,.34),.3)
 		"teeth": town.block(i.p,3.2,.6,i.yaw,0.0); fx.debris(i.p+Vector3(0,.4,0),Vector3.ZERO,24,Color(.6,.6,.58),.4)
 		"mine": pass
+		"wall": town.block(i.p,3.0,.4,i.yaw,0.0); fx.debris(i.p+Vector3(0,1.4,0),Vector3.ZERO,46,Color(.72,.56,.38),.5,6); fx.plume(i.p,6,5,Color(.80,.66,.46,.85)); fx.sound("collapse",i.p,-2)
 		_:
 			town.block(i.p,s.x,s.y,i.yaw,0.0); fx.explosion(i.p+Vector3(0,.8,0),12 if i.k in ["hq","depot"] else 7); fx.sound("boom0",i.p,2); fx.debris(i.p+Vector3(0,1,0),Vector3.ZERO,70,Color(.36,.34,.28),.5,7); ground.scorch(i.p,5); ground.crater(i.p,2.6); fx.burn(i.p+Vector3(0,.6,0),3.4,40)
 			sim.say("Mất %s!"%K[i.k].n,i.p,Color(1,.4,.3),i.team); sim.say("Đã phá %s của địch"%K[i.k].n,i.p,Color(.6,.9,.6),1-i.team); if not sim.puppet: sim.lose(i.team,40.0 if i.k=="hq" else 6.0)
@@ -214,6 +217,14 @@ func _wire()->Mesh:
 		for x in [-1.75,0.0,1.75]: m.box(Vector3(x,.55,0),Vector3(.09,1.1,.09),Color(.36,.26,.18,0),1); m.box(Vector3(x,.95,0),Vector3(.05,.05,.7),Color(.36,.26,.18,0),1)
 		MB.cache["w_wire"]=m.mesh()
 	return MB.cache["w_wire"]
+func _wall(v:int)->Mesh: # tuong dat nung co lo chau mai
+	var k:="w_wall%d"%v
+	if not MB.cache.has(k):
+		var m:=MB.new(); var c:=Color(.86,.70,.50,.35).darkened(v*.05); m.box(Vector3(0,1.45,0),Vector3(3.02,2.9,.8),c,3); m.box(Vector3(0,.35,0),Vector3(3.02,.7,1.15),c.darkened(.12),3)
+		for x in [-1.0,0.0,1.0]: m.box(Vector3(x,3.15,0),Vector3(.62,.55,.8),c.lightened(.06),3)
+		if v==0: m.box(Vector3(1.2,1.7,0),Vector3(.7,3.6,1.3),c.darkened(.08),3)
+		MB.cache[k]=m.mesh()
+	return MB.cache[k]
 func _teeth()->Mesh:
 	if not MB.cache.has("w_teeth"):
 		var m:=MB.new(); var c:=Color(.60,.59,.56,0)

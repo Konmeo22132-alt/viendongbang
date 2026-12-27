@@ -1,59 +1,52 @@
-# Điểm riêng từng màn và hướng đi
-
-## Hiện trạng
-
-25 màn đang dùng 7 kiểu luật (chiếm và giữ, cầm cự, săn mục tiêu, phục kích xe, phá công trình, hộ tống, phá sở chỉ huy). Trong một chương, cả 5 màn chung một bản đồ và cùng hướng nam đánh lên bắc. Khác nhau chủ yếu ở thời tiết, quân và lời thoại. Chưa đủ.
+# Điểm riêng từng phần và hướng đi
 
 ## Nguyên tắc
 
-Mỗi màn có đúng một thứ mà không màn nào khác có, và nó phải đổi cách chơi chứ không chỉ đổi cảnh. Người chơi kể lại được màn đó bằng một câu.
+Mỗi phần có một bản đồ riêng và một điểm riêng. Điểm riêng phải là món đồ chơi mới, hoặc một sự kiện thấy trước và tránh được. Nó không được làm chậm lệnh, giấu giao diện, làm súng bắn kém đi hay phạt người chơi vì lý do họ không thấy.
 
-## Chốt cho từng màn
+## Đã làm
 
-| Màn | Điểm riêng | Cần làm mới |
+| Phần | Bản đồ | Điểm riêng |
 |---|---|---|
-| I.1 Đặt chân | Địch đang ngủ. Chưa nổ súng thì chưa ai biết, tự chọn lúc bắt đầu | báo động |
-| I.2 Giữ ngã tư | Có 60 giây dựng trận địa trước khi địch tới, có vạch báo hướng đánh | hướng tiến của đợt |
-| I.3 Tiếng gầm phía bắc | Săn pháo bằng tiếng nổ và vệt đạn (đã có) | đã có |
-| I.4 Cắt đường tiếp tế | Tối đen, chỉ thấy trong đèn pha và pháo sáng | đèn, pháo sáng |
-| I.5 Trạm số một | Bão tuyết lên xuống theo đợt: lúc mù thì áp sát, lúc quang thì nấp | tầm nhìn đổi |
-| II.1 Mưa đầu mùa | Bùn: xe rời đường là chậm hẳn, có thể sa lầy | mặt đất ảnh hưởng xe |
-| II.2 Đoàn xe trong bùn | Chọn một trong hai tuyến, mỗi tuyến một kiểu phục kích | nhiều tuyến |
-| II.3 Kho giữa rừng | Lẻn vào bằng 2 đội công binh, không có tiếp viện | báo động |
-| II.4 Làng không ngủ | Sơ tán dân từng nhà trong lúc giữ làng, cứu được bao nhiêu tính bấy nhiêu | dân thường |
-| II.5 Cổng rừng | Cháy rừng lan theo gió, đốt để mở đường hoặc để chặn địch | lửa lan |
-| III.1 Vạch cát | Nắng gắt: chỉ người trong nhà mới bắn chuẩn, nhà là tài nguyên | say nắng |
-| III.2 Săn thép | Tăng địch mạnh gấp bội khi đối đầu, chỉ chết từ sườn và lưng | giáp theo hướng |
-| III.3 Trong lòng bão | Không thấy bản đồ nhỏ, đi theo tiếng còi và cọc tiêu | tầm nhìn đổi |
-| III.4 Trạm số ba | Công binh phải đứng tại chỗ dựng ăng ten, rút họ ra là ngừng tiến độ | việc tại điểm |
-| III.5 Pháo đài cát | Tường thành thật, phải phá một lỗ rồi tràn qua | tường |
-| IV.1 Đổ bộ | Vào trận bằng xuồng từ phía tây, không có hậu phương cho tới khi chiếm bến | nước, xuồng |
-| IV.2 Hai đầu con đê | Nước dâng dần, hào ngập, quân phải lùi lên chỗ cao | nước dâng |
-| IV.3 Pháo trong rặng dừa | Chiếm pháo thay vì phá, rồi dùng nó bắn trả | chiếm xe địch |
-| IV.4 Đường xe đêm | Phá cầu đúng lúc xe đang qua | cầu |
-| IV.5 Trạm số bốn | Mở cống xả nước vào trận địa địch | nước dâng |
-| V.1 Vào thành phố | Không có xe, đánh từng tầng, từng phòng | đánh trong nhà |
-| V.2 Từng căn nhà | Đánh sập nhà để bịt đường hoặc mở đường | đã có một phần |
-| V.3 Đường sống | Hai cánh quân, một cánh bị vây không có tiếp viện | hai cánh |
-| V.4 Kẻ săn sói | Bóng Tro săn lại bạn: nó nhớ và lùng đội gây hại nhiều nhất | trùm có cách nghĩ riêng |
-| V.5 Tín hiệu cuối | Ba giai đoạn, quân sống sót từ các chương trước quay lại | cựu binh |
+| I.1 Đặt chân | Xóm nhỏ, đường chữ S | Địch đang ngủ, tự chọn lúc bấm Nổ súng |
+| I.2 Giữ ngã tư | Quảng trường ngã sáu | Đợt tấn công đổi hướng bắc, đông, tây, báo trước 24 giây |
+| I.3 Tiếng gầm phía bắc | Đèo núi, pháo sau dãy đá | Săn pháo theo vết đạn |
+| I.4 Cắt đường tiếp tế | Hồ băng có đường xe chạy tắt | Phá băng cho xe chìm |
+| I.5 Trạm số một | Khu trạm, đường chéo | Gió giật làm địch mù theo đợt |
+| II.1 Mưa đầu mùa | Làng hai bên suối, ba cầu | Chiếm điểm nào được dân quân ở đó |
+| II.2 Đoàn xe trong bùn | Sông, hai cầu | Chọn đường cho đoàn xe, trinh sát soi trước |
+| II.3 Kho giữa rừng | Rừng sâu, khoảng trống nhỏ | Lẻn vào, kho nổ dây chuyền |
+| II.4 Làng không ngủ | Làng vòng quanh ao | Đón dân lấy thêm điểm, bỏ qua cũng không sao |
+| II.5 Cổng rừng | Rừng rậm chắn giữa | Châm lửa, gió thổi về phía địch |
+| III.1 Vạch cát | Phố cổ ngõ hẹp | Tranh thùng tiếp tế thả dù |
+| III.2 Săn thép | Hẻm núi đá | Giáp theo hướng: sườn ×1,5, đuôi ×2,3 |
+| III.3 Trong lòng bão | Đường lữ hành uốn khúc | Bão đi theo che đoàn xe |
+| III.4 Trạm số ba | Vòng đá ba lối vào | Ăng ten xong từng phần thì thêm lượt gọi pháo |
+| III.5 Pháo đài cát | Pháo đài có tường | Phá tường ở chỗ tùy chọn |
+| IV.1 Đổ bộ | Bờ sông lớn | Thuyền chở quân, tự chọn bến |
+| IV.2 Hai đầu con đê | Đê và ruộng | Nước lên dồn địch vào đê giữa |
+| IV.3 Pháo trong rặng dừa | Bãi dừa giữa khúc sông | Chiếm pháo địch rồi bắn trả |
+| IV.4 Đường xe đêm | Sông, hai cầu lớn | Gài mìn cầu, kích nổ khi xe đang qua |
+| IV.5 Trạm số bốn | Đập nước và hạ lưu | Chiếm cống, xả nước vào hào địch |
+| V.1 Vào thành phố | Đại lộ chéo | Lính bị vây và áp chế sẽ đầu hàng |
+| V.2 Từng căn nhà | Ô phố vuông, nhà cao | Đánh sập nhà đè lô cốt |
+| V.3 Đường sống | Kênh qua phố, ba cầu | Hai cánh quân gặp nhau thì hồi sức |
+| V.4 Kẻ săn sói | Ga hàng hóa | Trùm săn đội làm nó đau nhất, có báo |
+| V.5 Tín hiệu cuối | Hào nước quanh sở chỉ huy | Bốn trạm cũ giúp: bão, dân quân, pháo, rút nước |
 
-## Thứ tự làm
+Đánh nhanh trên bốn vùng mới dùng bản đồ II.5, III.1, IV.4 và V.5. Vùng tuyết giữ thị trấn gốc, cũng là bản đồ của huấn luyện và chơi mạng.
 
-Bảy hệ thống phủ được phần lớn bảng trên, làm theo thứ tự lợi nhiều nhất:
+## Đã bỏ vì gây khó chịu
 
-1. **Tầm nhìn đổi và báo động** (I.1, I.4, I.5, II.3, III.3)
-2. **Mặt đất: bùn, nước, cầu** (II.1, IV.1, IV.2, IV.4, IV.5)
-3. **Giáp theo hướng, trùm biết săn, chiếm xe địch** (III.2, IV.3, V.4)
-4. **Dân thường và việc tại điểm** (II.4, III.4)
-5. **Lửa lan** (II.5)
-6. **Mỗi màn một góc bản đồ, hướng đánh và điểm xuất phát riêng** (mọi màn, làm dần theo từng hệ thống)
-7. **Cựu binh đi theo suốt cốt truyện** (V.5)
+Bùn làm xe sa lầy, nắng làm bắn trượt, mất bản đồ nhỏ, chỉ thấy trong đèn pha, công binh phải đứng yên, cấm mua quân, và nước ngập hào của người chơi. Riêng con đê đổi ngược lại: nước chặn đường của địch.
 
-## Hướng đi của game
+## Mã
 
-- **Trọng tâm:** thị trấn phá được, đào hào được, lính tự biết nấp và cứu nhau. Mọi thứ mới phải làm ba điều đó hay hơn.
-- **Chiều sâu:** đội sống sót lên cấp, có tên, đi cùng từ chương này sang chương khác. Mất họ thì tiếc.
-- **Chơi lại:** ba sao mỗi màn, sau này thêm trận ngẫu nhiên hằng ngày trên năm vùng.
-- **Chơi mạng:** mở cả năm bản đồ cho chơi hai người, rồi hai người cùng phe chống máy.
-- **Chưa làm:** bản web, nhiều phe, xây nhà máy và khai thác tài nguyên. Những thứ này kéo game ra khỏi trọng tâm.
+`maps.gd` là số liệu 25 bản đồ, `town.gd` (`_map`) dựng chúng, `twist.gd` là các điểm riêng. Kiểm tra: `tools/bando.sh` (đường đi và sơ đồ), `tools/tw.sh "0 1 2"` (điểm riêng), `tools/tw.sh "0 1 2" nv` (điều kiện thắng), `tools/aiplay.sh` (máy tự đánh), `tools/anh.sh` (chụp trong màn).
+
+## Hướng đi tiếp
+
+- Đội sống sót lên cấp, có tên, đi cùng từ chương này sang chương khác.
+- Mở các bản đồ mới cho chơi mạng, rồi hai người cùng phe chống máy.
+- Trận ngẫu nhiên trên năm vùng.
+- Chưa làm: bản web, nhiều phe, khai thác tài nguyên.

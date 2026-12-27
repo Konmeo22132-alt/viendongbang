@@ -1,7 +1,7 @@
 class_name AI
 # Tuong may: gom quan, ghim mat truoc, danh vong suon, xe di cung bo binh, rut khi yeu, dao hao giu diem
 var g; var s:Sim; var t:int; var lv:=1; var post:="war"; var groups:=[]; var mem:={}; var avoid:={}; var nxt:=0.0; var buyt:=0.0; var btm:=0.0; var side:=1.0; var home:Vector3; var weak_:=false; var dig:=-99.0; var log_:={flank=0,retreat=0,assault=0,fail=0,take=0,build=0,regroup=0,ride=0}; var want:=""; var waves:=0.0; var zone:=Vector3.INF
-func setup(g_,team:int,level:int,posture:="war")->void: g=g_; s=g.sim; t=team; lv=level; post=posture; home=Vector3(27,0,80 if t==0 else -80); side=1.0 if randf()<.5 else -1.0
+func setup(g_,team:int,level:int,posture:="war")->void: g=g_; s=g.sim; t=team; lv=level; post=posture; home=Biome.gate(t)+Biome.fwd(t)*11; side=1.0 if randf()<.5 else -1.0
 func P(q)->Vector3: return q.center() if q is Squad else q.pos
 func pw(q)->float: return q.alive().size()*1.0 if q is Squad else {tank=9.0,apc=5.0,hmg=3.0,sph=1.0}.get(q.kind,0.0)*(.3+.7*q.hp/q.mhp)
 func enemy(p:Vector3,r:float)->float: # suc dich quanh p theo tri nho, khong nhin xuyen man suong
@@ -19,7 +19,7 @@ func think()->void:
 	for u in s.units: if u.team!=t and u.st==Unit.ALIVE and u.seen>0: mem[u.id]=[u.pos,s.time,1.0,u.w]
 	for v in s.vehs: if v.team!=t and not v.dead and v.seen>0 and not v.air: mem[-1-v.id]=[v.pos,s.time,{tank=9.0,apc=5.0,hmg=3.0}.get(v.kind,1.0),-1]
 	for k in mem.keys(): if s.time-mem[k][1]>(14.0 if k>=0 else 30.0): mem.erase(k)
-	var sq:=s.squads.filter(func(q): return q.team==t and not q.alive().is_empty() and q.ride==null); var vs:=s.vehs.filter(func(v): return v.team==t and not v.dead and not v.auto and v.kind in ["tank","apc"])
+	var sq:=s.squads.filter(func(q): return q.team==t and not q.alive().is_empty() and q.ride==null); var vs:=s.vehs.filter(func(v): return v.team==t and not v.dead and not v.auto and v.kind in ["tank","apc"] and not v.ai.has("hunt"))
 	_rest(sq,vs)
 	if post=="static": # giu cho, thinh thoang goi them mot doi danh lai
 		if s.pts[t]>170 and s.pop(t)<24:
@@ -73,7 +73,7 @@ func _groups(sq:Array,vs:Array)->void:
 		var ws:=weak_; weak_=a<b*(.92 if weak_ else .66)
 		if weak_ and not ws and s.time>dig+70 and post=="war": # lui han ve gan so chi huy, bu quan, cho du luc
 			dig=s.time+100; log_.pull=log_.get("pull",0)+1; groups=[]; busy={}
-			for q in sq+vs: if not q.ai.has("rest") and q.kind!="eng": q.ai.erase("guard"); _to(q,home*Vector3(1,0,.80)+Vector3(randf_range(-20,20),0,0))
+			for q in sq+vs: if not q.ai.has("rest") and q.kind!="eng": q.ai.erase("guard"); _to(q,home*.8+Vector3(randf_range(-16,16),0,randf_range(-10,10)))
 		if dig>s.time:
 			if weak_: return
 			dig=s.time-30
@@ -175,7 +175,7 @@ func _engineers(en:Array)->void:
 				pl=s.works.place(t,"trench",o-sd*7,o+sd*7); if pl.is_empty(): pl=s.works.place(t,"bags",o-sd*5.4-d*3,o+sd*5.4-d*3)
 			elif cnt.get("nest",0)<lv+1 and s.pts[t]>130: pl=_try("nest",fr.p+d*8+sd*randf_range(-8,8),10,d)
 			elif lv>1 and cnt.get("wire",0)<9 and s.pts[t]>90: pl=s.works.place(t,"wire",o+d*7-sd*7,o+d*7+sd*7)
-			elif lv>1 and cnt.get("mine",0)<8 and s.pts[t]>120: pl=s.works.place(t,"mine",Vector3(27-3,0,fr.p.z+d.z*16),Vector3(27+3,0,fr.p.z+d.z*16))
+			elif lv>1 and cnt.get("mine",0)<8 and s.pts[t]>120: pl=s.works.place(t,"mine",fr.p+d*17-sd*4,fr.p+d*17+sd*4)
 			elif cnt.get("medic",0)<1 and s.pts[t]>240: pl=_try("medic",fr.p.lerp(home,.5),18)
 			elif cnt.get("repair",0)<1 and s.pts[t]>280: pl=_try("repair",home+Vector3(18,0,0),24)
 		if pl.size()>0: log_.build+=1; s.build_order([q],t,pl)

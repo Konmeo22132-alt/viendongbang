@@ -117,19 +117,46 @@ func chapter(W:float,H:float)->void:
 		h.btn.append([r,"mi:%d"%id,op])
 	btn(Rect2(60,H-56,150,36),"pg:camp","Các chương",WH,15)
 	if g.info!="": t(Vector2(230,H-32),g.info,14,Color(1,.7,.4),false)
+var lc:={}
+func land(r:Rect2,D:Dictionary,rc:Color)->void: # duong, nuoc, da, tuong, cau
+	var k:=r.size.x/192.0; var O:=r.get_center()
+	if D.is_empty():
+		for z in Biome.TUYET.roads: h.draw_rect(Rect2(O+z[0].position*k,z[0].size*k),rc)
+		return
+	var key:=str(D.g0,D.g1,D.f)
+	if not lc.has(key):
+		var c:={riv=[],road=[],rid=[]}; for n in c: for q in D.get(n,[]): c[n].append([Town.curve(q[0]),float(q[1])])
+		lc[key]=c
+	var C:Dictionary=lc[key]; var T:=func(p): return (O+p*k).clamp(r.position,r.end)
+	var wc:=Color(.26,.46,.62,.60) if not D.get("ice",false) else Color(.66,.84,.95,.42)
+	for q in D.get("lak",[]):
+		var P:=PackedVector2Array(); for i in 28: P.append(T.call(Vector2(q[0]+cos(i*TAU/28)*q[2],q[1]+sin(i*TAU/28)*q[3])))
+		h.draw_colored_polygon(P,wc)
+	for q in C.riv: h.draw_polyline(PackedVector2Array(Array(q[0]).map(T)),wc,q[1]*k)
+	for q in C.road: h.draw_polyline(PackedVector2Array(Array(q[0]).map(T)),rc,q[1]*k)
+	for q in C.rid: h.draw_polyline(PackedVector2Array(Array(q[0]).map(T)),Color(.50,.44,.38,.85),q[1]*1.4*k)
+	for q in D.get("rk",[]): h.draw_circle(T.call(Vector2(q[0],q[1])),q[2]*k,Color(.50,.44,.38,.85))
+	for q in D.get("br",[]): var s:=Vector2(q[2],q[3]) if q[4]==0 else Vector2(q[3],q[2]); h.draw_rect(Rect2(O+(Vector2(q[0],q[1])-s*.5)*k,s*k),Color(.80,.66,.44,.95))
+	for q in D.get("wall",[]): h.draw_line(T.call(Vector2(q[0],q[1])),T.call(Vector2(q[2],q[3])),Color(.92,.76,.50),2)
 func map(r:Rect2,M:Dictionary,bk:String,ac:Color)->void: # ban do tac chien ve tu so do that
-	var D:Dictionary=Biome.plan(bk); var k:=r.size.x/192.0; var O:=r.get_center(); var V:=func(x,z): return O+Vector2(x,z)*k
+	var D:Dictionary=Biome.layout(mi); var k:=r.size.x/192.0; var O:=r.get_center(); var V:=func(x,z): return O+Vector2(x,z)*k
 	h.draw_rect(r,Color(.035,.05,.06,.90)); for i in 9: var u:=r.size.x*i/8; h.draw_line(r.position+Vector2(u,0),r.position+Vector2(u,r.size.y),Color(1,1,1,.05),1); h.draw_line(r.position+Vector2(0,u),r.position+Vector2(r.size.x,u),Color(1,1,1,.05),1)
-	for f in D.fields: h.draw_rect(Rect2(V.call(f[0].position.x,f[0].position.y),f[0].size*k).intersection(r),Color(ac,.10))
-	for q in D.roads: h.draw_rect(Rect2(V.call(q[0].position.x,q[0].position.y),q[0].size*k).intersection(r),Color(1,1,1,.17))
-	for b in D.apts+D.houses: h.draw_rect(Rect2(V.call(b[0],b[1]),Vector2(b[2],b[3])*3*k),Color(.78,.80,.80,.55))
+	for f in D.get("fld",[]): h.draw_rect(Rect2(V.call(f[0],f[1]),Vector2(f[2],f[3])*k).intersection(r),Color(ac,.10))
+	for f in D.get("wood",[]):
+		var P:=PackedVector2Array(); for i in 20: P.append(V.call(clampf(f[0]+cos(i*TAU/20)*f[2],-96,96),clampf(f[1]+sin(i*TAU/20)*f[3],-96,96)))
+		h.draw_colored_polygon(P,Color(ac.r*.5,ac.g*.6,ac.b*.45,.20))
+	land(r,D,Color(1,1,1,.20))
+	for f in D.get("lots",[]): # khu nha: cham o theo mat do
+		var nx:=int(f[2]/(13.0 if f[4]!=1 else 24.0)); var nz:=int(f[3]/(13.0 if f[4]!=1 else 20.0))
+		for i in maxi(1,nx): for j in maxi(1,nz): if fposmod(i*7.31+j*3.17+f[0],1.0)<f[5]: h.draw_rect(Rect2(V.call(f[0]+2+i*f[2]/maxi(1,nx),f[1]+2+j*f[3]/maxi(1,nz)),Vector2(8,7)*k*(1.0 if f[4]!=1 else 1.7)),Color(.78,.80,.80,.42))
+	for b in D.get("apt",[]): h.draw_rect(Rect2(V.call(b[0],b[1]),Vector2(b[2],b[3])*3*k),Color(.78,.80,.80,.55))
 	var sw:=fposmod((now-miT)*.45,1.6); if sw<1: h.draw_rect(Rect2(r.position+Vector2(0,r.size.y*(1-sw)),Vector2(r.size.x,2)),Color(ac,.35*(1-sw)))
 	var wn:PackedStringArray=M.win.split(":"); var tg:=[]
 	for i in 3:
-		var f:Vector3=D.flags[i]; var c:Vector2=V.call(f.x,f.z); var on:bool=wn[0] in ["hold","defend","convoy"] and "ABC"[i] in wn[1]; if on: tg.append(c)
+		var f:Array=D.f[i]; var c:Vector2=V.call(f[0],f[1]); var on:bool=wn[0] in ["hold","defend","convoy"] and "ABC"[i] in wn[1]; if on: tg.append(c)
 		h.draw_circle(c,9,Color(.05,.06,.07,.95)); h.draw_arc(c,9,0,TAU,24,ac if on else Color(.75,.76,.76,.7),1.8,true); t(c+Vector2(-9,5),"ABC"[i],14,ac if on else GR,true,1,18)
 	if wn[0]=="convoy" and "," in wn[1]: var z:=wn[1].split(","); tg.append(V.call(float(z[0]),float(z[1])))
-	if wn[0]=="hq": tg.append(V.call(12,-86))
+	if wn[0]=="hq": tg.append(V.call(D.h1[0],D.h1[1]))
 	for q in M.get("works",[]): if q[0]==(wn[1] if wn[0]=="raze" else ("depot" if wn[0]=="trucks" else "")): tg.append(V.call(q[1],q[2]))
 	for q in M.en: if q.size()>3 or wn[0]=="kill" and q[0]==wn[1]: tg.append(V.call(q[1],q[2]))
 	var me:=Vector2.ZERO; for q in M.me: me+=V.call(q[1],q[2])/M.me.size()

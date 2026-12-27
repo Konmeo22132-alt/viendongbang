@@ -11,9 +11,9 @@ Giọng bộ đàm: **Vy** (trinh sát, bình tĩnh), **Đại tá Lâm** (sở 
 | IV. Châu Thổ | ruộng nước, rặng dừa | mưa lớn, bình minh | di chuyển trên bờ đê, chống tăng, giữ hai đầu |
 | V. Thành Phố Tro | đô thị đổ nát | tro rơi, tàn lửa | đánh từng nhà, trận cuối với Korvin |
 
-Mỗi chương 5 phần, phần cuối là trận phá sở chỉ huy. Mỗi vùng có bản đồ, bảng màu đất, cây, vật liệu nhà, thời tiết, màu bụi và quân phục riêng.
+Mỗi chương 5 phần, phần cuối là trận phá sở chỉ huy. Mỗi phần có bản đồ và điểm riêng (xem 05). Mỗi vùng có bảng màu đất, cây, vật liệu nhà, thời tiết, màu bụi và quân phục riêng.
 
-Mã: `biome.gd` (vùng và bản đồ), `story.gd` (chương, nhiệm vụ, lời dẫn), `hud_story.gd` (giao diện).
+Mã: `biome.gd` (vùng), `maps.gd` (25 bản đồ), `twist.gd` (điểm riêng), `story.gd` (chương, nhiệm vụ, lời dẫn), `hud_story.gd` (giao diện).
 
 ## Cây 3D
 
