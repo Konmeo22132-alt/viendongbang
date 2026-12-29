@@ -322,7 +322,7 @@ func _auto()->void:
 	for q in a: # t|x,z,co|ten  ; x="b" bam theo giao tranh ; lenh: !ham
 		var z:=q.split("|"); var tm:=float(z[0])
 		while sim.time<tm and sim.over<0: await get_tree().process_frame; perf.append(get_process_delta_time()/Engine.time_scale)
-		if z[1]=="-": print("moc %.0f ve %d/%d diem %d/%d quan %d/%d mat %s co %s that %.0fs khung %.0fms prof %s"%[sim.time,sim.tickets[0],sim.tickets[1],sim.pts[0],sim.pts[1],sim.pop(0),sim.pop(1),sim.lost,town.flags.map(func(f): return f.own),Time.get_ticks_msec()/1000.0,get_process_delta_time()/Engine.time_scale*1000,sim.prof]); continue
+		if z[1]=="-": print("moc nv [%s] thang=%d"%[war.status(),sim.over]," %.0f ve %d/%d diem %d/%d quan %d/%d mat %s co %s that %.0fs khung %.0fms prof %s"%[sim.time,sim.tickets[0],sim.tickets[1],sim.pts[0],sim.pts[1],sim.pop(0),sim.pop(1),sim.lost,town.flags.map(func(f): return f.own),Time.get_ticks_msec()/1000.0,get_process_delta_time()/Engine.time_scale*1000,sim.prof]); continue
 		if z[1].begins_with("!"): _cmd(z[1].substr(1)); continue
 		var v:=z[1].split(",")
 		if v[0]=="b":
@@ -552,6 +552,13 @@ func _cdui()->void: # chup cac trang cua chien dich
 		stage=2; war.end(0); await _w(2.0); await _snap("g7"); print(Cdich.rep); await _click(_btn("cd:ve"),1); await _w(6); print("khong ve duoc"); get_tree().quit()
 	else: await _w(1.2); await _snap("g8"); print("ve trang ",page," cho thuong ",Cdich.S().pend," quan ",Cdich.S().r0.size(),"/",Cdich.S().r2.size()); get_tree().quit()
 func _truyen()->void: # thu giao dien cot truyen bang chuot ao
+	if OS.has_environment("SAU"): # chuong VI, vao thang tu tien trinh da xong 25 phan cu
+		if stage==0:
+			get_tree().paused=true; Cfg.v.camp=25; await _w(.5); await _click(_btn("pg:camp"),1); await _w(1.5); await _snap("s1"); await _click(_btn("ch:5"),1); await _w(2.2); await _snap("s4"); print("trang chuong: ",page," phan ",hud.st.mi)
+			stage=1; await _click(_btn("doi:25"),1); await _w(.8); await _snap("s5a"); await _click(_btn("go:camp:25"),1); await _w(8); print("khong nap duoc"); get_tree().quit()
+		else:
+			print("vao tran: ",war.cf," vung ",Biome.cur," ",state); await _w(7); await _snap("s7"); war.cf.id=29; war.M=Story.M[29]; sim.lost=[20,90]; war.end(0); await _w(3.6); await _snap("s10"); print("camp ",Cfg.v.camp," tong ",Story.total()); page="camp"; get_tree().paused=true; await _w(1.5); await _snap("s12"); get_tree().quit()
+		return
 	if stage==0:
 		get_tree().paused=true; Cfg.v.camp=int(OS.get_environment("N")) if OS.has_environment("N") else 7; Cfg.v.star={0:3,1:2,2:3,3:1,4:2,5:3}; await _w(.5); await _snap("s0"); await _click(_btn("pg:camp"),1); await _w(1.2); await _snap("s1")
 		await _mv(_btn("ch:0")+Vector2(10,0)); await _w(1.2); await _snap("s2"); await _mv(_btn("ch:3")); await _w(1.2); await _snap("s3"); var pc:=page; await _click(_btn("ch:3"),1); print("chuong khoa bam khong vao: ",page==pc)

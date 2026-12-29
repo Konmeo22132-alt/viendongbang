@@ -3,7 +3,7 @@
 Chạy: nhấp đúp `Choi game.bat`. Người mới nên vào **Huấn luyện** trước.
 
 ## Đã có
-- **Chế độ**: huấn luyện 10 bước, cốt truyện 5 chương × 5 phần trên 5 vùng (tuyết, rừng thu, sa mạc, châu thổ, thành phố đổ nát; xem 04), 25 bản đồ và điểm riêng từng phần (xem 05), đánh nhanh 4 độ khó trên 5 vùng, chơi mạng 2 người, lưu/tải (F5, F9, hai ô ở menu Esc).
+- **Chế độ**: huấn luyện 10 bước, cốt truyện 6 chương × 5 phần trên 5 vùng (tuyết, rừng thu, sa mạc, châu thổ, thành phố đổ nát; xem 04), 30 bản đồ và điểm riêng từng phần (xem 05); chiến dịch hai người 10 vùng (`cdich.gd`, `hud_cdich.gd`), giữ quân sống sót, thắng vùng thì chọn một phần thưởng, đánh nhanh 4 độ khó trên 5 vùng, chơi mạng 2 người, lưu/tải (F5, F9, hai ô ở menu Esc).
 - **Quân**: bộ binh, hỏa lực, chống tăng, công binh; tăng, thiết giáp chở 8, xe tiếp tế chở 10, pháo tự hành, drone trinh sát, drone cảm tử.
 - **Công sự**: chiến hào, bao cát, dây thép gai, răng rồng, mìn, ụ súng máy, lô cốt. Bấm, kéo, thả.
 - **Căn cứ**: sở chỉ huy, hầm tiền phương (quân mới tới tại đây), kho tiếp tế (thêm xe chở điểm), trạm quân y, xưởng sửa xe.
@@ -36,7 +36,7 @@ main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) �
 |---|---|
 | `tools/check.sh` | cú pháp + `lint.py` dò lỗi `else` bám nhầm. `IMP=1` khi thêm class |
 | `tools/probe.sh xay,hao,xe,phao,quan` | từng tính năng; thêm `CF='{"mode":"skirmish","diff":1}' ... luu` (không chạy hai lượt `luu` cùng lúc, chúng chung một tệp); `CF='{"mode":"mission","id":0}' ... nv` cho nhiệm vụ |
-| `tools/bando.sh` | dựng 25 bản đồ, kiểm đường đi lính và xe, ghép sơ đồ |
+| `tools/bando.sh` | dựng 30 bản đồ, kiểm đường đi lính và xe, ghép sơ đồ |
 | `tools/tw.sh "0 1 2" [nv]` | điểm riêng của từng phần; `nv` là điều kiện thắng |
 | `tools/aiplay.sh "0 1 2"` | máy tự đánh cả hai bên trên từng phần |
 | `tools/giai.sh "1 2 3"` | nhiều trận máy đấu máy. `REAL=1 D0=1 D1=3` để đo độ khó |

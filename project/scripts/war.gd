@@ -113,6 +113,7 @@ func put(t:int,L:Array,lo:=[])->void:
 func names(t:int)->Array: # ten cac xe dac biet cua nhiem vu
 	return M.get("me" if t==0 else "en",[]).filter(func(q): return q.size()>3).map(func(q): return q[3])
 func marked(t:int)->Array: var N:=names(t); return s.vehs.filter(func(v): return v.team==t and not v.dead and v.name in N)
+var _tdt:=20.0
 func _tudanh()->void: # chi dung khi may tu danh de do do kho: dua quan toi muc tieu nhu nguoi choi binh thuong
 	var k:String=M.win.split(":")[0]; var G:=[]; var per:=2
 	match k:
@@ -121,12 +122,12 @@ func _tudanh()->void: # chi dung khi may tu danh de do do kho: dua quan toi muc 
 		"push","sig","hunt": G=aims().slice(0,1).map(func(m): return m[0]); per=6
 		"out": G=[dest()]; per=20
 		"boss": G=aims().slice(0,1).map(func(m): return m[0]); per=7
-	if s.time<20: return
+	if s.time<20 or k=="hunt" and s.time<60: return
 	var B:=s.squads.filter(func(q): return q.team==0 and q.alive().size()>1 and q.kind!="mortar")+(s.vehs.filter(func(v): return v.team==0 and not v.dead and v.kind in ["tank","apc"]) if per>3 else [])
 	var P:=func(q)->Vector3: return q.center() if q is Squad else q.pos
 	for p in G:
 		B.sort_custom(func(a,b): return P.call(a).distance_to(p)<P.call(b).distance_to(p))
-		for i in mini(per,B.size()): var q=B.pop_front(); if P.call(q).distance_to(p)>6: s.order_move([q],p+Vector3(randf_range(-4,4),0,randf_range(-4,4)),true)
+		for i in mini(per,B.size()): var q=B.pop_front(); q.ai.viec=s.time+11; if P.call(q).distance_to(p)>6: s.order_move([q],p+Vector3(randf_range(-4,4),0,randf_range(-4,4)),k!="out")
 func dest()->Vector3: # noi doan xe can toi
 	var k:String=M.win.split(":")[1]
 	for f in s.town.flags: if f.name==k: return f.p
@@ -135,7 +136,7 @@ func aims()->Array: # muc tieu can khoanh tren ban do: [vi tri, dich?]
 	if M.is_empty(): return []
 	match M.win.split(":")[0]:
 		"boss": return marked(1).map(func(v): return [v.pos,true])
-		"hunt": return marked(1).slice(0,1).map(func(v): return [v.pos,true])+[[dest(),true]]
+		"hunt": return (marked(1).slice(0,1).map(func(v): return [v.pos,true]) if s.time>60 else [])+[[dest(),true]]
 		"convoy","out": return [[dest(),false]]
 		"sig": for f in s.town.flags: if f.name==tw.lit(): return [[f.p,false]]
 		"push": for f in s.town.flags: if kills<3 and f.name==M.win.split(":")[1][kills]: return [[f.p,false]]
@@ -147,7 +148,8 @@ func sky(k:String)->void:
 func pack()->Dictionary: return {t0=t0,hold=hold,bad=bad,step=step,done=done,wave=wave,kills=kills,ti=ti,tut=tut.i if tut else 0,tw=tw.pack() if tw else null,bro=bro}
 func unpack(d:Dictionary)->void:
 	for k in ["t0","hold","bad","step","done","wave","kills"]: set(k,d[k])
-	ti=d.get("ti",99); bro=d.get("bro",[]); said=true
+	ti=d.get("ti",99); bro=d.get("bro",[]); said=true; done.resize(M.goal.size() if M.has("goal") else done.size())
+	for i in done.size(): if done[i]==null: done[i]=false
 	if tut: tut.i=d.tut
 # ---------- lenh
 func pick(t:int,a:Array)->Array:
@@ -251,19 +253,21 @@ func _process(d:float)->void:
 		"rescue":
 			wave-=.5; if wave<=0: wave=52; step+=1; s.pts[1]+=100+step*35; s.say("Địch tăng quân vào làng",null,Color(1,.6,.35))
 			if kills>=int(w[1]): done[0]=true; end(0)
-			elif tw.x.res.size()+kills<int(w[1]): end(1)
+			elif tw.x.res.size()+tw.x.nx.size()+kills<int(w[1]): end(1)
 		"crate":
 			if kills>=int(w[1]): done[0]=true; end(0)
 			elif tw.x.get("ec",0)>=int(w[1]): end(1)
 		"push":
-			var k:int=mini(kills,w[1].length()-1); if F[w[1][k]]==0: done[k]=true; kills+=1; tw.pushed(k,w[1])
+			var k:int=mini(kills,w[1].length()-1); hold=minf(hold+.5,15) if F[w[1][k]]==0 else maxf(hold-.5,0)
+			if hold==.5 and F[w[1][k]]==0 and tw.x.get("pk",-1)<k: tw.x.pk=k; tw.pushed(k,w[1])
+			if hold>=15: done[k]=true; kills+=1; hold=0
 			if kills>=w[1].length(): end(0)
 		"sig":
 			if hold>=float(w[1]): done[0]=true; end(0)
 			elif bad>=float(w[1]): end(1)
 		"out":
 			var p:=dest(); kills=s.squads.filter(func(q): return q.team==0 and not q.alive().is_empty() and q.center().distance_to(p)<15).size()+s.vehs.filter(func(v): return v.team==0 and not v.dead and not v.air and v.kind!="hmg" and v.pos.distance_to(p)<15).size()
-			hold=hold+.5 if kills>=int(w[2]) else 0.0; if hold>=3: done[0]=true; end(0)
+			hold=hold+.5 if kills>=int(w[2]) and s.time>100 else 0.0; if hold>=3: done[0]=true; end(0)
 		"hunt":
 			var L:=s.vehs.filter(func(v): return v.name==names(1)[0] and not v.dead); if L.is_empty(): done[0]=true; end(0)
 			elif L[0].pos.distance_to(dest())<9: s.say("Xe chỉ huy đã thoát khỏi rừng",L[0].pos,Color(1,.4,.3)); end(1)
@@ -283,13 +287,13 @@ func _process(d:float)->void:
 			kills=0; for v in s.vehs: kills+=int(v.kind=="truck" and v.team==1 and v.dead)
 			if kills>=int(w[1]) or not g.works.items.any(func(i): return i.k=="depot" and i.team==1): done[0]=true; end(0)
 		"hq": if not g.works.items.any(func(i): return i.k=="hq" and i.team==1): done[0]=true; end(0)
+	if g.auto=="ai" and cf.mode=="mission" and s.time>_tdt: _tdt=s.time+10; _tudanh()
 	if s.over<0 and (not g.works.items.any(func(i): return i.k=="hq" and i.team==0) or (g.roster().is_empty() and s.pts[0]<140 if not co else s.time>5 and s.pop(0)+s.pop(2)<=0 and s.pts[0]<140 and s.pts[2]<140)): end(1)
 var cdr:=false; var hz:=25.0
 func _cd(d:float)->void: # viec rieng cua chien dich
 	if s.over>=0:
 		if not cdr: cdr=true; Cdich.finish(self,s.over==0)
 		return
-	if g.auto=="ai" and cf.mode=="mission" and int(s.time*2)%20==0: _tudanh()
 	if g.auto=="ai" and M.win.begins_with("convoy") and s.time>90: for v in marked(0): if v.sp<.1 and v.pos.distance_to(dest())>14: s.order_move([v],dest())
 	if net!=null and not s.ais.any(func(a): return a.n==2): return
 	hz-=d; if hz>0: return # dong doi may cung danh vao muc tieu
@@ -342,7 +346,8 @@ func status()->String:
 		"boss": return "Đã diệt %d / %d"%[kills,names(1).size()]
 		"raze": return "Đã phá %d / %s"%[maxi(kills,0),w[2]]
 		"convoy": return "Đã tới nơi %d / %s  ·  còn %d xe"%[kills,w[2],marked(0).size()]
-		"rescue": return "Đã đón %d / %s  ·  còn %d nhà"%[kills,w[1],tw.x.res.size()]
+		"push": return "Giữ %s thêm %d giây"%[w[1][mini(kills,2)],ceil(15-hold)] if hold>0 else "Chiếm %s"%w[1][mini(kills,2)]
+		"rescue": return "Đã đón %d / %s  ·  còn %d nhà"%[kills,w[1],tw.x.res.size()+tw.x.nx.size()]
 		"crate": return "Ta %d  ·  Địch %d  ·  cần %s thùng"%[kills,tw.x.get("ec",0),w[1]]
 		"sig": return "Ta %d giây  ·  Địch %d giây  ·  cần %s"%[int(hold),int(bad),w[1]]
 		"out": return "%d / %s đội đã tới bãi rút"%[kills,w[2]]

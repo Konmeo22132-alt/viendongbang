@@ -1,6 +1,6 @@
 # Salient
 
-Game chiến thuật thời gian thực: năm vùng đất, cốt truyện 25 màn (mỗi màn một bản đồ và một điểm riêng), đánh nhanh và chơi mạng hai người. Chạy trên Windows, trình duyệt và điện thoại, chung một phòng được (`docs/07`). Viết bằng Godot 4.8 (GDScript). Model, texture, âm thanh và khói lửa đều sinh bằng code trong `tools/gen`.
+Game chiến thuật thời gian thực: năm vùng đất, cốt truyện 30 màn (mỗi màn một bản đồ và một điểm riêng), đánh nhanh, chiến dịch hai người và chơi mạng. Chạy trên Windows, trình duyệt và điện thoại, chung một phòng được (`docs/07`). Viết bằng Godot 4.8 (GDScript). Model, texture, âm thanh và khói lửa đều sinh bằng code trong `tools/gen`.
 
 ## Chạy
 1. Tải Godot **4.8 stable** cho Windows, giải nén vào `tools/godot/` (cần `Godot_v4.8-stable_win64.exe`).

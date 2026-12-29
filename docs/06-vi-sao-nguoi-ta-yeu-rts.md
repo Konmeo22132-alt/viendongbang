@@ -53,7 +53,7 @@ Trang Steam ngày 27/12/2026: "Very Positive", 4.333 đánh giá tiếng Anh. T�
 | Lính ra vào hào liên tục rồi chết | Chưa đo riêng |
 | Không lưu được game lúc ra mắt | Đã có |
 | Trận lớn giật | Đã giới hạn quân số. Máy yếu vẫn 20-30 FPS khi giao tranh |
-| Chưa có chiến dịch | **Lợi thế của ta**: 25 màn, năm chỉ huy, tiểu đoàn đi cùng |
+| Chưa có chiến dịch | **Lợi thế của ta**: 30 màn, năm chỉ huy, tiểu đoàn đi cùng |
 
 ## Những phần của Defilade tôi chưa ghi ở tài liệu 01
 

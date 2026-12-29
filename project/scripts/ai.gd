@@ -90,7 +90,7 @@ func think()->void:
 	for u in s.units: if u.team!=t and u.st==Unit.ALIVE and u.seen>0: mem[u.id]=[u.pos,s.time,1.0,u.w]
 	for v in s.vehs: if v.team!=t and not v.dead and v.seen>0 and not v.air: mem[-1-v.id]=[v.pos,s.time,{tank=9.0,apc=5.0,hmg=3.0}.get(v.kind,1.0),-1]
 	for k in mem.keys(): if s.time-mem[k][1]>(14.0 if k>=0 else 30.0): mem.erase(k)
-	var sq:=s.squads.filter(func(q): return q.seat==n and not q.alive().is_empty() and q.ride==null); var vs:=s.vehs.filter(func(v): return v.seat==n and not v.dead and not v.auto and v.kind in ["tank","apc"] and not v.ai.has("hunt") and not v.ai.has("fist"))
+	var sq:=s.squads.filter(func(q): return q.seat==n and not q.alive().is_empty() and q.ride==null and q.ai.get("viec",0.0)<s.time); var vs:=s.vehs.filter(func(v): return v.seat==n and not v.dead and not v.auto and v.kind in ["tank","apc"] and not v.ai.has("hunt") and v.ai.get("viec",0.0)<s.time and not v.ai.has("fist"))
 	if cm!="": _adapt(); _ambush(sq); _barrage()
 	_rest(sq,vs)
 	if post=="static": # giu cho, thinh thoang goi them mot doi danh lai

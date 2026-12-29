@@ -24,7 +24,7 @@ func begin()->void: # chi goi khi vao tran moi
 		8:
 			x.res=[]; var L:=T.blds.duplicate(); L.sort_custom(func(a,b): return hash(a.id*7919)<hash(b.id*7919))
 			for b in L: if x.res.size()<7 and x.res.all(func(p): return p.distance_to(b.center())>22) and b.center().distance_to(Biome.gate(1))>34: x.res.append(_out(b))
-			x.kn={}
+			x.kn={}; x.res.sort_custom(func(m,n): return m.distance_to(Biome.gate(0))<n.distance_to(Biome.gate(0))); x.nx=x.res.slice(3); x.res=x.res.slice(0,3); x.nt=34.0
 		10: x.crt=30.0; x.cr=[]
 		12: x.storm=true
 		15: x.lz=30.0; x.boats=[[3.0,["rifle"]],[9.0,["rifle"]],[17.0,["mg","eng"]],[27.0,["at","rifle"]]]
@@ -33,7 +33,8 @@ func begin()->void: # chi goi khi vao tran moi
 func _out(b)->Vector3: var r:Rect2=b.rect(); return T.pos(T.near_free(T.cell(Vector3(r.get_center().x,0,r.end.y+2.5))))
 func pack()->Dictionary: return {x=x,lv=lv,holes=T.holes.duplicate(true),br=T.brs.map(func(b): return b.ok),g1=Biome.P.get("g1")}
 func unpack(d:Dictionary)->void:
-	x=d.x; lv=d.lv; seenlv=lv; T.lvl=lv; Biome.P.g1=d.g1; for h in d.holes: T.crack(Vector3(h[0],0,h[1]),h[2])
+	for k in d.x: x[k]=d.x[k] # ban luu cu thieu khoa moi thi giu gia tri dau tran
+	lv=d.lv; seenlv=lv; T.lvl=lv; Biome.P.g1=d.g1; for h in d.holes: T.crack(Vector3(h[0],0,h[1]),h[2])
 	for i in T.brs.size(): T.snap(T.brs[i],d.br[i])
 	if not T.wf.is_empty(): T.ground.mat.set_shader_parameter("lvl",lv); T.soak(0,T.N)
 	for v in s.vehs: if v.dead and T.wet(v.pos): v.hull.visible=false
@@ -215,6 +216,8 @@ func _depots(E:Array)->void:
 	if x.has("dep") and L.size()<x.dep.size(): s.say("Đạn trong kho nổ dây chuyền, lùi ra!",null,Color(1,.7,.35))
 	x.dep=L
 func _rescue(P:Array,E:Array)->void: # ai o gan mot minh thi go cua duoc; hai ben cung co mat thi khong ai duoc
+	if s.time>x.nt and x.nx.size()>0: # cac nha sang den dan, moi 30 giay mot nha
+		x.nt=s.time+30; var h2:Vector3=x.nx.pop_front(); x.res.append(h2); s.say("Thêm một nhà vừa thắp đèn cầu cứu",h2,Color(.6,.9,1)); g.fx.ui("radio",-4)
 	for p in x.res.duplicate():
 		var a:=P.any(func(u): return u.pos.distance_squared_to(p)<81); var b:=E.any(func(u): return u.pos.distance_squared_to(p)<81); var k:float=x.kn.get(p,0.0)
 		k=k+.5 if a and not b else (k-.2 if b and not a else (k if a else move_toward(k,0,.25))); x.kn[p]=k
@@ -222,24 +225,26 @@ func _rescue(P:Array,E:Array)->void: # ai o gan mot minh thi go cua duoc; hai be
 		elif k<=-5: x.res.erase(p); s.say("Địch đã bắt một gia đình",p,Color(1,.5,.35)); g.fx.ui("radio",-2)
 	if s.time>x.get("rn",75.0) and x.res.size()>0: # dich lung nha, moi lan mot doi, co bao
 		x.rn=s.time+32; var Q:=s.squads.filter(func(q): return q.team==1 and q.alive().size()>2 and not q.ai.has("nha")); if Q.is_empty(): return
-		var h:=Biome.gate(1); var q=Q[0]; var L:Array=x.res.duplicate(); L.sort_custom(func(m,n): return m.distance_to(h)<n.distance_to(h)); q.ai.nha=1; q.ai.rest=s.time+60; s.order_move([q],L[0],true); s.say("Địch đang tới một căn nhà",L[0],Color(1,.7,.35))
+		var h:=Biome.gate(1); var q=Q[0]; var L:Array=x.res.duplicate(); L.sort_custom(func(m,n): return m.distance_to(h)<n.distance_to(h)); q.ai.nha=1; q.ai.viec=s.time+60; s.order_move([q],L[0],true); s.say("Địch đang tới một căn nhà",L[0],Color(1,.7,.35))
 func pushed(k:int,L:String)->void: # lay duoc mot khoi pho: tiep vien ra tan noi, dich phan cong mot lan
 	var f=T.flags["ABC".find(L[k])]; s.pts[0]+=110; g.fx.ui("radio",0); if k>=L.length()-1: return
 	var p:Vector3=f.p-(Biome.gate(1)-Biome.gate(0)).normalized()*9; for i in 2: var q=s.spawn(0,["rifle","mg","at"][(k+i)%3],T.pos(T.near_free(T.cell(p+Vector3(i*5-2,0,i*3))))); q.order="hold"
-	s.say("Đã chiếm %s: hai đội tiếp viện và 110 điểm. Tiếp theo là %s."%[L[k],L[k+1]],f.p,Color(.6,.95,.6))
-	for kk in ["rifle","rifle","mg"]: var q=s.spawn(1,kk,T.pos(T.near_free(T.cell(Biome.gate(1)+Vector3(randf_range(-6,6),0,randf_range(-4,4)))))); s.order_move([q],T.flags["ABC".find(L[k+1])].p,true)
+	s.say("Đã vào %s: giữ 15 giây. Hai đội tiếp viện tới nơi, sau đó là %s."%[L[k],L[k+1]],f.p,Color(.6,.95,.6))
+	for kk in ["rifle","rifle","mg","at"]: var q=s.spawn(1,kk,T.pos(T.near_free(T.cell(Biome.gate(1)+Vector3(randf_range(-6,6),0,randf_range(-4,4)))))); s.order_move([q],T.flags["ABC".find(L[k+1])].p,true)
 func _chase(P:Array)->void: # vong vay khep dan: cu 38 giay hai doi lao vao cho dong quan nhat
 	if s.time<x.get("cn",48.0) or P.is_empty(): return
 	x.cn=s.time+38; x.ck=x.get("ck",0)+1; var c:=Vector3.ZERO; for u in P: c+=u.pos/P.size()
 	var G:=[Vector3(-90,0,-18),Vector3(0,0,-90),Vector3(-90,0,-18),Vector3(9,0,90)]; var p:Vector3=G[x.ck%4]; if s.pop(1)>38: return
-	for i in 2: var q=s.spawn(1,["rifle","mg","rifle","at"][(x.ck+i)%4],T.pos(T.near_free(T.cell(p*.97+Vector3(i*6-3,0,0))))); q.ai.rest=s.time+45; s.order_move([q],c,true)
+	for i in 2: var q=s.spawn(1,["rifle","mg","rifle","at"][(x.ck+i)%4],T.pos(T.near_free(T.cell(p*.97+Vector3(i*6-3,0,0))))); q.ai.viec=s.time+45; s.order_move([q],c,true)
 	s.say("Quân Radek ập vào từ phía %s"%["tây","bắc","tây","nam"][x.ck%4],p,Color(1,.65,.35)); g.fx.ui("radio",-4)
 const WAY:=[[56,-60],[14,-44],[-34,-28],[-34,22],[-4,48],[8,88]]
 func _flee()->void: # xe chi huy chay tung chang, dung lai o moi moc
 	var V:Array=w.marked(1); if x.has("bn"): _fire()
-	for v in V: v.ai.hunt=1; v.seen=maxf(v.seen,1.2)
+	for v in V: v.ai.hunt=1; v.seen=maxf(v.seen,1.2 if s.time>60 else v.seen)
 	if V.is_empty() or V[0].name!="Xe chỉ huy Ilma": return
 	var B=V[0]; if not x.has("wy"): x.wy=0; x.wt=60.0
+	if B.hp<B.mhp*.55 and not x.has("kh"): # trung don nang: tha khoi, bo cho dung va chay tiep
+		x.kh=1; x.wt=s.time; s.cover_back(B); s.say("Xe chỉ huy thả khói và bỏ chạy",B.pos,Color(1,.65,.35)); g.fx.ui("radio",-2)
 	if s.time<x.wt or x.wy>=WAY.size(): return
 	var p:=Vector3(WAY[x.wy][0],0,WAY[x.wy][1])
 	if B.pos.distance_to(p)<9:
@@ -257,7 +262,7 @@ func _lamp()->void: # den hieu doi cho moi 45 giay
 		elif f.own==1: w.bad+=.5
 		if s.time>x.ln: # dich cung chay theo den
 			x.ln=s.time+18; var Q:=(s.squads.filter(func(q): return q.team==1 and q.alive().size()>1)+s.vehs.filter(func(v): return v.team==1 and not v.dead and v.kind in ["tank","apc"])).filter(func(q): return (q.center() if q is Squad else q.pos).distance_to(f.p)>14)
-			for q in Q.slice(0,5): q.ai.rest=s.time+15; s.order_move([q],f.p+Vector3(randf_range(-7,7),0,randf_range(-7,7)),true)
+			for q in Q.slice(0,5): q.ai.viec=s.time+15; s.order_move([q],f.p+Vector3(randf_range(-7,7),0,randf_range(-7,7)),true)
 func _four()->void: # ha tuong nao thi dung duoc bai cua tuong do
 	for n in ["Radek","Ilma","Voss","Brandt"]: if not x.get("dn",[]).has(n) and not s.vehs.any(func(v): return v.name==n and not v.dead):
 		x.get_or_add("dn",[]).append(n); g.fx.ui("radio",0); s.pts[0]+=80
@@ -295,7 +300,7 @@ func _crates()->void:
 		x.crt=s.time+34; var p:=Vector3.ZERO
 		for i in 40: p=Vector3(randf_range(-40,48),0,randf_range(-40,40)); if T.free_at(p) and T.bld_at(p)==null and T._open(p,2.5) and x.cr.all(func(c): return c[0].distance_to(p)>20): break
 		x.cr.append([p,s.time+12.0]); s.say("Dù tiếp tế sắp rơi, tới trước địch!",p,Color(.6,.9,1)); g.fx.ui("radio",-4)
-		var a:=s.squads.filter(func(q): return q.team==1 and q.alive().size()>2 and q.kind=="rifle"); if a.size()>0: a.sort_custom(func(m,n): return m.center().distance_to(p)<n.center().distance_to(p)); s.order_move([a[0]],p,true)
+		var a:=s.squads.filter(func(q): return q.team==1 and q.alive().size()>2 and q.kind=="rifle"); if a.size()>0: a.sort_custom(func(m,n): return m.center().distance_to(p)<n.center().distance_to(p)); a[0].ai.viec=s.time+40; s.order_move([a[0]],p,true)
 	for c in x.cr.duplicate():
 		if not nodes.has(c[0]): nodes[c[0]]=_crate(); s.add_child(nodes[c[0]])
 		var h:=maxf(0,c[1]-s.time)*2.6; var n:Node3D=nodes[c[0]]; n.position=c[0]+Vector3(sin(s.time)*h*.05,h,0); n.get_child(1).visible=h>0
@@ -369,7 +374,7 @@ func marks()->Array:
 			o.append([w.dest(),8.0,Color(1,.4,.3),"lối thoát của địch"]); for b in T.brs: o.append([b.p,6.0,O if x.get("chg",[]).has(T.brs.find(b)) else B,"đã gài mìn" if x.get("chg",[]).has(T.brs.find(b)) else ("cầu" if b.ok else "cầu gãy")])
 		27: for f in T.flags: if f.name==lit(): o.append([f.p,8.0,Color(1,.85,.35),"đang sáng: %d giây"%(45-int(s.time)%45)])
 		28: if w.wave<=20 and w.step<6: o.append([Biome.gate(1)*.93,5.0,Color(1,.35,.25),"ĐỢT TỚI"])
-		29: for v in w.marked(1): if v.name!="Vệ binh 1": o.append([v.pos,6.0,Color(1,.4,.3),v.name])
+		29: for v in w.marked(1): o.append([v.pos,6.0,Color(1,.4,.3),v.name])
 		23: if x.prey.size()>0: var q=_who(x.prey); if q!=null: o.append([q.center() if q is Squad else q.pos,5.0,Color(1,.35,.25),"đang bị săn"])
 	for q in x.get("ic",[]): o.append([q[1],7.5,Color(1,.4,.3),"băng sắp vỡ"])
 	return o
@@ -383,6 +388,7 @@ func note()->String:
 	match id:
 		4: return "Gió giật sau %d giây"%ceil(x.gust-s.time) if x.gust>s.time else ""
 		6: return "Chọn đường cho đoàn xe" if not x.has("way") else {north="Đoàn xe: cầu bắc",south="Đoàn xe: cầu nam",halt="Đoàn xe đang chờ"}[x.way]
+		25: return "Xe đón tới bãi rút sau %d giây"%ceil(100-s.time) if s.time<100 else "Xe đón đang chờ ở bãi rút"
 		26: return "Xe chỉ huy xuất phát sau %d giây"%ceil(60-s.time) if s.time<60 else ("Xe chỉ huy đang dừng: %d giây"%ceil(x.wt-s.time) if x.get("wt",0.0)-s.time>4 else "Xe chỉ huy đang chạy")
 		27: return "Đèn %s đang sáng, đổi sau %d giây"%[lit(),45-int(s.time)%45]
 		12: return "Bão cát che đoàn xe: địch chỉ thấy ta khi ở sát"

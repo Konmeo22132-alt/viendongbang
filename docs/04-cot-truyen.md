@@ -10,10 +10,11 @@ Giọng bộ đàm: **Vy** (trinh sát, bình tĩnh), **Đại tá Lâm** (sở 
 | III. Biển Cát | phố đất nung mái bằng | nắng gắt, bão cát | nhà dày, tầm bắn xa, thiết giáp |
 | IV. Châu Thổ | ruộng nước, rặng dừa | mưa lớn, bình minh | di chuyển trên bờ đê, chống tăng, giữ hai đầu |
 | V. Thành Phố Tro | đô thị đổ nát | tro rơi, tàn lửa | đánh từng nhà, trận cuối với Korvin |
+| VI. Vòng Lửa | mỗi phần một vùng cũ | đủ loại | phá vây, săn xe chỉ huy, truyền tín hiệu, pháo binh của ta, hạ bốn tướng |
 
-Mỗi chương 5 phần, phần cuối là trận phá sở chỉ huy. Mỗi phần có bản đồ và điểm riêng (xem 05). Mỗi vùng có bảng màu đất, cây, vật liệu nhà, thời tiết, màu bụi và quân phục riêng.
+Mỗi chương 5 phần, phần cuối của năm chương đầu là trận phá sở chỉ huy; chương VI kết bằng trận hạ bốn tướng. Ai đã xong 25 phần cũ thì chương VI tự mở. Mỗi phần có bản đồ và điểm riêng (xem 05). Mỗi vùng có bảng màu đất, cây, vật liệu nhà, thời tiết, màu bụi và quân phục riêng.
 
-Mã: `biome.gd` (vùng), `maps.gd` (25 bản đồ), `twist.gd` (điểm riêng), `story.gd` (chương, nhiệm vụ, lời dẫn), `hud_story.gd` (giao diện).
+Mã: `biome.gd` (vùng), `maps.gd` (30 bản đồ), `twist.gd` (điểm riêng), `story.gd` (chương, nhiệm vụ, lời dẫn), `hud_story.gd` (giao diện).
 
 ## Cây 3D
 

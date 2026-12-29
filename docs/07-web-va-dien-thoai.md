@@ -23,6 +23,7 @@
 
 ## Riêng cho điện thoại
 - Trang Cài đặt có bản nút to (`Hud._set_touch`), bỏ cột phím.
+- Đường hầm tạm của Cloudflare (`cloudflared tunnel --url http://127.0.0.1:8080`) chạy được: tên miền mới có thể mất vài phút mới phân giải được, và đổi tên mỗi lần mở lại. Bản br bị bỏ, trình duyệt nhận bản gzip 9,6 MB.
 - Chế độ hai người có nút "Chỉ chỗ" thay phím Z.
 - Độ nét màn hình giới hạn 2x để nhẹ máy. Màn hình không tự tắt khi chơi (cần https). Trình duyệt thu hồi bộ nhớ đồ họa thì hiện nút tải lại.
 - iPhone không cho trang web toàn màn hình: trang tải nhắc thêm vào màn hình chính.

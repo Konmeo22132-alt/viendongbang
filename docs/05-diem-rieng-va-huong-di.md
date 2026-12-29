@@ -16,9 +16,9 @@ Mỗi phần có một bản đồ riêng và một điểm riêng. Điểm riê
 | II.1 Mưa đầu mùa | Làng hai bên suối, ba cầu | Chiếm điểm nào được dân quân ở đó |
 | II.2 Đoàn xe trong bùn | Sông, hai cầu | Chọn đường cho đoàn xe, trinh sát soi trước |
 | II.3 Kho giữa rừng | Rừng sâu, khoảng trống nhỏ | Lẻn vào, kho nổ dây chuyền |
-| II.4 Làng không ngủ | Làng vòng quanh ao | Đón dân lấy thêm điểm, bỏ qua cũng không sao |
+| II.4 Làng không ngủ | Làng vòng quanh ao | Đón 5 trong 7 gia đình trước khi địch tới bắt |
 | II.5 Cổng rừng | Rừng rậm chắn giữa | Châm lửa, gió thổi về phía địch |
-| III.1 Vạch cát | Phố cổ ngõ hẹp | Tranh thùng tiếp tế thả dù |
+| III.1 Vạch cát | Phố cổ ngõ hẹp | Đua lấy 5 thùng tiếp tế trước địch |
 | III.2 Săn thép | Hẻm núi đá | Giáp theo hướng: sườn ×1,5, đuôi ×2,3 |
 | III.3 Trong lòng bão | Đường lữ hành uốn khúc | Bão đi theo che đoàn xe |
 | III.4 Trạm số ba | Vòng đá ba lối vào | Ăng ten xong từng phần thì thêm lượt gọi pháo |
@@ -28,11 +28,16 @@ Mỗi phần có một bản đồ riêng và một điểm riêng. Điểm riê
 | IV.3 Pháo trong rặng dừa | Bãi dừa giữa khúc sông | Chiếm pháo địch rồi bắn trả |
 | IV.4 Đường xe đêm | Sông, hai cầu lớn | Gài mìn cầu, kích nổ khi xe đang qua |
 | IV.5 Trạm số bốn | Đập nước và hạ lưu | Chiếm cống, xả nước vào hào địch |
-| V.1 Vào thành phố | Đại lộ chéo | Lính bị vây và áp chế sẽ đầu hàng |
+| V.1 Vào thành phố | Đại lộ chéo | Lấy từng khối phố A, C, B, có tiếp viện tại chỗ; lính bị vây sẽ đầu hàng |
 | V.2 Từng căn nhà | Ô phố vuông, nhà cao | Đánh sập nhà đè lô cốt |
 | V.3 Đường sống | Kênh qua phố, ba cầu | Hai cánh quân gặp nhau thì hồi sức |
 | V.4 Kẻ săn sói | Ga hàng hóa | Trùm săn đội làm nó đau nhất, có báo |
 | V.5 Tín hiệu cuối | Hào nước quanh sở chỉ huy | Bốn trạm cũ giúp: bão, dân quân, pháo, rút nước |
+| VI.1 Phá vây | Khe núi tuyết | Đưa 4 đội tới bãi rút khi vòng vây khép dần |
+| VI.2 Chặn xe chỉ huy | Rừng thu, hai cầu | Xe Ilma chạy từng chặng, gài mìn cầu và phục kích |
+| VI.3 Đèn hiệu | Sa mạc, hai đường vòng | Điểm sáng đổi mỗi 45 giây, truyền đủ 120 giây |
+| VI.4 Dàn pháo | Ruộng, sông, ba cầu | Hai pháo tự hành của ta chống sáu đợt |
+| VI.5 Bốn tướng | Phố ô vuông | Hạ tướng nào được dùng bài của tướng đó |
 
 Đánh nhanh trên bốn vùng mới dùng bản đồ II.5, III.1, IV.4 và V.5. Vùng tuyết giữ thị trấn gốc, cũng là bản đồ của huấn luyện và chơi mạng.
 
@@ -42,7 +47,7 @@ Bùn làm xe sa lầy, nắng làm bắn trượt, mất bản đồ nhỏ, ch�
 
 ## Mã
 
-`maps.gd` là số liệu 25 bản đồ, `town.gd` (`_map`) dựng chúng, `twist.gd` là các điểm riêng. Kiểm tra: `tools/bando.sh` (đường đi và sơ đồ), `tools/tw.sh "0 1 2"` (điểm riêng), `tools/tw.sh "0 1 2" nv` (điều kiện thắng), `tools/aiplay.sh` (máy tự đánh), `tools/anh.sh` (chụp trong màn).
+`maps.gd` là số liệu 30 bản đồ, `town.gd` (`_map`) dựng chúng, `twist.gd` là các điểm riêng. Kiểm tra: `tools/bando.sh` (đường đi và sơ đồ), `tools/tw.sh "0 1 2"` (điểm riêng), `tools/tw.sh "0 1 2" nv` (điều kiện thắng), `tools/aiplay.sh` (máy tự đánh), `tools/anh.sh` (chụp trong màn).
 
 ## Hướng đi tiếp
 
