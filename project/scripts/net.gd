@@ -179,7 +179,7 @@ func cdset()->void: if host and other and co(): rpc_id(other,"cdst",Cdich.S(),Cd
 func tolob()->void: # het tran, ca phong quay ve ban do chien dich
 	if not host: return
 	if linked and other: cdset(); rpc_id(other,"lobby_")
-	Cdich.fix(); map=mkey("") if camp or Cdich.on(map) else map; if Cdich.on(map): map="cd%d"%Cdich.sel
+	Cdich.fix(); if Cdich.on(map): map="cd%d"%Cdich.sel
 	_home(); if other==0: inlob=false; pname=""; peer.refuse_new_connections=false
 	elif Cdich.on(map): rpc_id(other,"set_map",map)
 @rpc("authority","call_remote","reliable") func lobby_()->void: if not host: inlob=true; _home()

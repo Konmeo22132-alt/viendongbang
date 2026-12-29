@@ -418,6 +418,7 @@ func _w(x:float)->void: await get_tree().create_timer(x,true,false,true).timeout
 func _mv(p:Vector2)->void: var m:=InputEventMouseMotion.new(); m.position=p; m.global_position=p; Input.parse_input_event(m); await _w(.15)
 func _nett()->void: # hai ban chay tren cung may, chi nghe 127.0.0.1
 	var h:=OS.get_environment("ROLE")=="host"; Cfg.v.ip=OS.get_environment("JOIN") if OS.has_environment("JOIN") else "127.0.0.1"
+	if state=="menu" and stage==5: _netcd2(h); return
 	if state=="menu":
 		var wb:=OS.get_environment("SV"); Cfg.v.sv=wb; mapk=OS.get_environment("MAPK") if OS.has_environment("MAPK") else "bang"
 		await _w(.5 if h else 3.0)
@@ -433,6 +434,7 @@ func _nett()->void: # hai ban chay tren cung may, chi nghe 127.0.0.1
 			print("khach vao phong cho: ",Net.live.pname); Net.live.pick(mapk); await _w(.3); Net.live.begin_()
 		return
 	var n=war.net; var W:=func(t:float): while is_inside_tree() and sim.time<t and sim.over<0: await get_tree().process_frame
+	if war.co and Cdich.on(n.map): await _netcd(h,n); return
 	if war.co: await _netco(h,n,W); return
 	await W.call(3.0)
 	if not h:
@@ -460,6 +462,31 @@ func _nett()->void: # hai ban chay tren cung may, chi nghe 127.0.0.1
 func _sum()->String: # tom tat de so hai may
 	var f:=func(n): return "%d/%d/%d"%[sim.pop(n),sim.squads.filter(func(q): return q.seat==n and not q.living().is_empty()).size(),sim.vehs.filter(func(v): return v.seat==n and not v.dead).size()]
 	return "t%.0f ghe %s diem %s ve %s co %s ct %d ke chet %d"%[sim.time,range(4).map(f),sim.pts.map(func(x): return int(x)),sim.tickets.map(func(x): return int(x)),town.flags.map(func(q): return q.own),works.items.size(),sim.units.filter(func(u): return u.st==Unit.DEAD).size()]
+func _netcd(h:bool,n)->void: # chien dich qua mang: nut rieng, ket thuc, ve ban do, tran sau
+	var R:=func(s:String): print("CHU   " if h else "KHACH ",s," | ",_sum()," | ",war.M.n," xong ",war.done," ",war.status()," nut ",war.tw.x.ab," thuc ",war.tw.x.awake," cap ",sim.squads.map(func(q): return q.sk))
+	var t0:=Time.get_ticks_msec(); while Time.get_ticks_msec()-t0<12000: await get_tree().process_frame
+	if stage==6: # tran thu hai: chi can vao duoc va dung quan cu
+		R.call("tran hai"); await _w(3); get_tree().quit(); return
+	R.call("dau"); print("ghe ",sim.seat," quan minh ",roster().map(func(q): return q.name)," muc tieu tren ban do ",war.aims().size())
+	if not h and stage==0 and OS.has_environment("VANG"): stage=1; print("khach tu ngat mang"); n._left(n.other); n.peer.close(); n.ct=float(OS.get_environment("VANG")); return
+	if h and OS.has_environment("VANG"):
+		var tv:=sim.time; while sim.time<tv+60 and not (n.rejoin>1 and n.ready_): await _w(.5); if int(sim.time)%6==0: print("  t%.0f may thay %s xe cua khach %d"%[sim.time,sim.ais.any(func(a): return a.n==2),sim.vehs.filter(func(v): return v.seat==2 and v.kind=="truck").size()])
+	if not h: cmd(["tw","open",Vector3.ZERO]); await _w(1.5); print("khach no sung -> ",war.tw.x.awake); cmd(["retreat",ids(roster().slice(0,1))]); await _w(1.5); print("khoi thay o khach ",sim.smokes.size())
+	else: await _w(4)
+	R.call("giua")
+	if h: await _w(3); print("khoi o chu ",sim.smokes.size()); war.end(0); await _w(4); print("ket qua ",Cdich.rep," cho thuong ",Cdich.S().pend); stage=5; act("cd:ve")
+	else:
+		var a:=0; while sim.over<0 and a<400: a+=1; await _w(.1)
+		await _w(2); print("khach thay het tran ",sim.over," ",Cdich.rep," so doi ",Cdich.S().r2.size()); stage=5
+func _netcd2(h:bool)->void:
+	await _w(3.0); var L=Net.live; print("CHU   " if h else "KHACH ","ve phong: trang ",page," noi ",L!=null and L.linked," ban do ",L.map if L else ""," cho thuong ",Cdich.S().pend," da chiem ",Cdich.S().own," quan ",Cdich.S().r0.size(),"/",Cdich.S().r2.size())
+	if DisplayServer.get_name()!="headless": await _snap("q1")
+	if h: act("cd:w:"+Cdich.opts()[0]); await _w(2)
+	else: await _w(3.5)
+	print("CHU   " if h else "KHACH ","sau thuong: map ",L.map," cho ",Cdich.S().pend," pw ",Cdich.S().pw," quan ",Cdich.S().r2.map(func(q): return q.n)); stage=6
+	if DisplayServer.get_name()!="headless": await _snap("q2")
+	if h: await _w(3); act("net:go")
+	await _w(25); print("khong vao tran hai"); get_tree().quit()
 func _netco(h:bool,n,W:Callable)->void: # hai nguoi chong hai may
 	await W.call(3.0); var R:=func(s:String): print("CHU   " if h else "KHACH ",s," | ",_sum())
 	if h: war.ai(0,1); print("may dich ",sim.ais.map(func(a): return [a.n,a.cm,a.lv]))
