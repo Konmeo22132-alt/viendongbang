@@ -644,7 +644,7 @@ func gain(o,x:float,kill:=false)->void:
 	var q=o.sq if o is Unit else o
 	if q is Vehicle and not q.kind in Doi.VEH: return
 	q.xp+=x; q.kl+=int(kill); var l:int=Doi.lv(q.xp); if l<=q.sk: return
-	q.sk=l; var p:Vector3=q.center() if q is Squad else q.pos; say("%s lên cấp %s: %s"%[q.name,Doi.RANK[l],Doi.SK[q.kind][l-1][0]],p,Color(1,.84,.42)); fx.ui("radio",-3)
+	q.sk=l; net_ev(["rk",q is Squad,q.id,l]); var p:Vector3=q.center() if q is Squad else q.pos; say("%s lên cấp %s: %s"%[q.name,Doi.RANK[l],Doi.SK[q.kind][l-1][0]],p,Color(1,.84,.42)); fx.ui("radio",-3)
 func taken_by(f:Dictionary,t:int)->void:
 	if vet and t==0: for q in squads: if q.team==0 and not q.alive().is_empty() and q.center().distance_squared_to(f.p)<200: gain(q,10)
 func ranked(u,k:String,l:int)->bool: return u is Unit and u.sq.sk>=l and u.sq.kind==k

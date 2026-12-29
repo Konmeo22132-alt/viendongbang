@@ -7,10 +7,15 @@ const AB:={ # ten, can chi diem, huong dan
 	charge=["Gài mìn cầu",true,"Bấm vào một cây cầu, cần có quân ở gần"],boom=["KÍCH NỔ",false,"Sập mọi cầu đã gài, kéo theo xe ở trên"],sluice=["MỞ CỐNG",false,"Nước đập tràn vào chiến hào địch bên sông"],
 	drop=["Đánh sập nhà",true,"Bấm vào nhà có vòng cam, nhà đổ đè lô cốt"],gust=["Gọi bão",false,"Địch gần như không thấy gì trong 25 giây"],mil=["Gọi dân quân",false,"Hai đội dân quân tới cửa vào"],dry=["Rút nước hào",false,"Hào cạn, quân qua được ở mọi chỗ"]}
 const START:={0:{open=1},3:{ice=3},6:{north=1,south=1,halt=1},7:{open=1},9:{fire=2},13:{art=1},14:{breach=2},15:{land=1},18:{charge=2},21:{drop=3},24:{gust=1,mil=1,art=2,dry=1}}
-var g; var s:Sim; var w; var T:Town; var id:=0; var x:={}; var tk:=0.0; var nodes:={}; var lv:=0.0; var seenlv:=0.0; var nb:={}
-func setup(war)->void: w=war; g=war.g; s=g.sim; T=s.town; id=int(w.cf.id); s.tw=self; T.flooded=repath
+var st:=0; var g; var s:Sim; var w; var T:Town; var id:=0; var x:={}; var tk:=0.0; var nodes:={}; var lv:=0.0; var seenlv:=0.0; var nb:={}
+func setup(war)->void: w=war; g=war.g; s=g.sim; T=s.town; id=int(w.cf.get("id",-1)); s.tw=self; T.flooded=repath
 func begin()->void: # chi goi khi vao tran moi
 	x={ab=START.get(id,{}).duplicate(),t=0.0,awake=not id in [0,7]}
+	if w.co:
+		if w.M.get("dem",false): x.awake=false; x.ab.open=1
+		var pw:Dictionary=Cdich.S().pw; if pw.get("phao",0)>0: x.ab.art=int(pw.phao)
+		if pw.get("dan",0)>0: x.ab.mil=int(pw.dan)
+		if w.M.get("dem",false): for q in s.squads+s.vehs: q.hold_fire=true
 	match id:
 		0,7:
 			for q in s.squads+s.vehs: q.hold_fire=true
@@ -32,7 +37,7 @@ func unpack(d:Dictionary)->void:
 	if not T.wf.is_empty(): T.ground.mat.set_shader_parameter("lvl",lv); T.soak(0,T.N)
 	for v in s.vehs: if v.dead and T.wet(v.pos): v.hull.visible=false
 # ---------- moc noi vao mo phong
-func sight(t:int)->float: return .42 if t==1 and x.get("blind",0.0)>s.time else 1.0
+func sight(t:int)->float: return .60 if t==1 and x.get("dem",0.0)>s.time else .42 if t==1 and x.get("blind",0.0)>s.time else 1.0
 func veiled(u,e)->bool: return u.team==1 and x.get("storm",false) and e.pos.distance_squared_to(x.get("sc",Vector3.INF))<780 and e.pos.distance_squared_to(u.pos)>200
 func vhit(v,d:float,from:Vector3,by)->float:
 	if id==11 and v.name.begins_with("Bọ Cạp") and d>40:
@@ -46,7 +51,7 @@ func quiet()->bool: return not x.get("awake",true) or id==1 and w.t0<43 or w.M.p
 func on_cmd(c:Array)->void: if not x.get("awake",true) and (c[0] in ["atk","fire","raze"] or c[0]=="hold" and not c[2]): wake()
 func wake()->void:
 	if x.awake: return
-	x.awake=true; x.ab.erase("open"); s.say("Nổ súng! Địch bị bất ngờ.",null,Color(1,.8,.4)); g.fx.ui("radio",-2)
+	x.awake=true; x.ab.erase("open"); if w.co: x.dem=s.time+210; s.say("Nổ súng! Địch bị bất ngờ.",null,Color(1,.8,.4)); g.fx.ui("radio",-2)
 	for q in s.squads+s.vehs: q.hold_fire=false
 	for u in s.units: if u.team==1 and u.st==Unit.ALIVE: u.supp=1.25
 # ---------- nut bam
@@ -88,13 +93,13 @@ func use(k:String,p:=Vector3.INF)->bool: # false: chua dung duoc, da bao ly do
 			if b==null or b.fl<3: return no.call("Hãy bấm vào một toà nhà cao")
 			topple(b)
 		"gust": x.blind=s.time+25; s.say("Bão nổi lên, địch mù trong 25 giây",null,Color(.7,.9,1))
-		"mil": for i in 2: militia(Biome.gate(0)+Biome.fwd(0)*(6+i*5))
+		"mil": for i in 2: militia(Biome.gate(st)+Biome.fwd(st)*(6+i*5))
 		"dry": x.dryt=1; s.say("Hào quanh sở chỉ huy đang cạn",null,Color(.6,.85,1))
 	x.ab[k]-=1; return true
 func strike(p:Vector3,n:int,r:float)->void:
 	s.say("Pháo ta đang bắn",p,Color(.6,.85,1)); g.fx.ui("radio",-4)
 	for i in n: var a:=randf()*TAU; var q:=p+Vector3(cos(a),0,sin(a))*sqrt(randf())*r; q.y=.1; var t:=s.time+2.4+i*.45; s.falls.append([t-.32,q]); s.shells.append([t,q,"arty",null,null])
-func militia(p:Vector3)->void: s.spawn(0,"rifle",T.pos(T.near_free(T.cell(p))),"Dân quân %d"%(x.get_or_add("mn",0)+1)); x.mn+=1
+func militia(p:Vector3)->void: s.spawn(st,"rifle",T.pos(T.near_free(T.cell(p))),"Dân quân %d"%(x.get_or_add("mn",0)+1)); x.mn+=1
 func near_br(p:Vector3):
 	var b=null
 	for q in T.brs: if q.p.distance_to(p)<q.len*.5+3 and (b==null or q.p.distance_to(p)<b.p.distance_to(p)): b=q
@@ -309,6 +314,7 @@ func marks()->Array:
 	return o
 func note()->String:
 	if x.is_empty(): return ""
+	if w.M.get("dem",false): return "Địch đang ngủ. Vào vị trí rồi bấm NỔ SÚNG" if not x.get("awake",true) else ("Đêm tối, địch nhìn gần: còn %d giây"%int(x.dem-s.time) if x.get("dem",0.0)>s.time else "Trời đã sáng: địch nhìn rõ trở lại")
 	match id:
 		0,7: return "Địch đang ngủ. Vào vị trí rồi bấm NỔ SÚNG" if not x.awake else ""
 		1: return "Chuẩn bị: đợt đầu sau %d giây"%int(w.wave) if w.step==0 else ("Đợt tới từ phía %s sau %d giây"%[["bắc","đông","tây"][x.dir],int(w.wave)] if w.wave<24 else "")

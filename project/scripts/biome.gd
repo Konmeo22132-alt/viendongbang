@@ -18,8 +18,9 @@ static func pick(c:Dictionary)->void: # chon vung theo tran sap dung
 		"": mi=clampi(Cfg.v.camp,0,24) if cur!="bang" else -1
 	if coop(c): mi=Maps.HAI
 	P=layout(mi)
-static func coop(c:Dictionary)->bool: return str(c.get("map","")).begins_with("hai") and c.get("mode","") in ["net","hai"]
-static func seats()->int: return 4 if P.has("g2") else 2 # ghe: so chan la phe ta, so le la phe dich
+	if coop(c) and Cdich.on(c.map): var r:=Cdich.rid(c.map); mi=200+r; cur=rg(Cdich.R[r].mp); P=Cdich.layout(r)
+static func coop(c:Dictionary)->bool: return (str(c.get("map","")).begins_with("hai") or Cdich.on(c.get("map",""))) and c.get("mode","") in ["net","hai"]
+static func seats()->Array: return [0,1,2,3] if P.has("g3") else ([0,1,2] if P.has("g2") else [0,1]) # ghe: so chan la phe ta, so le la phe dich
 static func rg(i:int)->String: return "bang" if i==Maps.HAI else ORDER[i/5]
 static var mi:=-1; static var P:={} # so do dang dung; rong = thi tran tuyet goc
 const W0:={bang=Color(.10,.17,.23),thu=Color(.13,.15,.11),cat=Color(.07,.27,.28),lua=Color(.24,.24,.15),tro=Color(.09,.11,.12)}

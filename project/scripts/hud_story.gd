@@ -371,12 +371,13 @@ func maps_row(p:Vector2,w0:float,sel_:String,en:bool)->void:
 	var cw:=(w0-32)/5.0
 	for i in 5: var k:String=Biome.ORDER[i]; var r:=Rect2(p+Vector2(i*(cw+8),0),Vector2(cw,58)); var on:=sel_==k; cover(k,r,Color.WHITE if on else Color(.42,.42,.42)); h.draw_rect(r,YL if on else Color(1,1,1,.2),false,3 if on else 1); t(Vector2(r.position.x,r.end.y+18),Biome.NAME[k],13,WH if on else GR,on,1,cw); if en: h.btn.append([r,"mpn:"+k,true])
 func mode_row(p:Vector2,w0:float,m:String,en:bool)->void: # chon kieu choi, roi ban do hoac do kho
-	var co:=m.begins_with("hai"); var L:=[["nm:1","2 NGƯỜI CHỐNG 2 MÁY",co],["nm:0","1 CHỌI 1",not co]]; var bw:=(w0-10)/2
-	for i in 2:
+	var cp:=Cdich.on(m); var co:=m.begins_with("hai") or cp; var L:=[["nm:2","CHIẾN DỊCH",cp],["nm:1","2 CHỐNG 2 MÁY",co and not cp],["nm:0","1 CHỌI 1",not co]]; var bw:=(w0-20)/3
+	for i in 3:
 		var r:=Rect2(p+Vector2(i*(bw+10),0),Vector2(bw,40)); rr(r,Color(YL,.95) if L[i][2] else Color(.09,.10,.11),6,Color(1,1,1,.2),1); t(r.position+Vector2(0,26),L[i][1],16,Color(.06,.06,.07) if L[i][2] else (WH if en else GR),true,1,bw)
 		if en and not L[i][2]: h.btn.append([r,L[i][0],true])
 	if not co: maps_row(p+Vector2(0,50),w0,m,en); return
-	var q:=Rect2(p+Vector2(0,50),Vector2(w0*.34,76)); cover("hai",q,Color.WHITE); h.draw_rect(q,YL,false,3); quad(Rect2(q.position.x,q.end.y-30,q.size.x,30),Color(0,0,0,0),Color(0,0,0,0),Color(0,0,0,.85),Color(0,0,0,.85)); t(Vector2(q.position.x+10,q.end.y-9),"Bốn Cửa Ô",15)
+	var q:=Rect2(p+Vector2(0,50),Vector2(w0*.34,76)); cover("hai" if not cp else Biome.rg(Cdich.R[Cdich.rid(m)].mp),q,Color.WHITE); h.draw_rect(q,YL,false,3); quad(Rect2(q.position.x,q.end.y-30,q.size.x,30),Color(0,0,0,0),Color(0,0,0,0),Color(0,0,0,.85),Color(0,0,0,.85)); t(Vector2(q.position.x+10,q.end.y-9),"Bốn Cửa Ô" if not cp else Cdich.R[Cdich.rid(m)].n,15)
+	if cp: var z:=q.end.x+14; t(Vector2(z,q.position.y+20),"Đã chiếm %d / 10 vùng"%Cdich.S().own.size(),18,YL); para(Vector2(z,q.position.y+42),"Hai bạn cùng chiếm dần một vành đai, quân sống sót đi tiếp. Bạn vào phòng rồi mới chọn vùng trên bản đồ lớn.",p.x+w0-z,14); return
 	var x:=q.end.x+14; var dw:=(p.x+w0-x-18)/4; t(Vector2(x,q.position.y+14),"Hai máy địch đánh ở mức",14,GR,false); var lv:=int(m.substr(3))
 	for i in 4: var r:=Rect2(x+i*(dw+6),q.position.y+26,dw,50); rr(r,Color(YL,.22) if i==lv else Color(.09,.10,.11),6,YL if i==lv else Color(1,1,1,.2),2 if i==lv else 1); t(r.position+Vector2(0,31),War.DIFF[i],15 if W_()>1200 else 13,WH if i==lv or en else GR,i==lv,1,dw); if en: h.btn.append([r,"nd:%d"%i,true])
 func W_()->float: return h.size.x
@@ -392,7 +393,7 @@ func net_page(W:float,H:float)->void:
 		h.btn.append([Rect2(pr.position,Vector2(330,28)),"net:pub",true]); t(pr.position+Vector2(38,20),"Hiện phòng trong danh sách chung",15,WH,false)
 		var hw:=(cw-54)*(.62 if Net.coop else 1.0)+(0.0 if Net.coop else 10.0)
 		if not Net.web(): btn(Rect2(x0+22,y+312,hw,48),"net:host","TẠO PHÒNG CÙNG MẠNG (LAN)",YL if U=="" else WH,17,true,U==""); t(Vector2(x0+22,y+382),"Cùng Wi-Fi, cùng dây mạng, hoặc cùng VPN như Radmin, Tailscale.",14,GR,false)
-		if Net.coop: btn(Rect2(x0+cw-22-(cw-54)*.38,y+312,(cw-54)*.38,48) if not Net.web() else Rect2(x0+22,y+312,cw-44,48),"go:hai","Đồng đội là máy",WH,16)
+		if Net.coop: btn(Rect2(x0+cw-22-(cw-54)*.38,y+312,(cw-54)*.38,48) if not Net.web() else Rect2(x0+22,y+312,cw-44,48),"pg:cd" if Net.camp else "go:hai","Mở bản đồ" if Net.camp else "Đồng đội là máy",WH,16)
 		y-=46
 		card_(Rect2(x1,y,cw,ch_),"Vào phòng"); h.field("ip",Rect2(x1+22,y+58,cw-44-152,48)); btn(Rect2(x1+cw-22-142,y+58,142,48),"net:join","Vào phòng",YL,18,true,true)
 		t(Vector2(x1+22,y+140),"Phòng đang chờ",18,YL); var yy:=y+154; var R:=[]

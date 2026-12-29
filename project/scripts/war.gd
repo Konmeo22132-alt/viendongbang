@@ -31,6 +31,12 @@ func start(c:Dictionary)->void:
 		"tutorial":
 			s.bleed=0; s.pts=[420.0,0.0]; s.inc=[1.0,0.0]; s.skill=[1.3,.3]; if data==null: put(0,[["rifle",20,72],["eng",32,74],["apc",27,66]])
 			tut=Tutor.new(); tut.w=self; tut.g=g
+		"net","hai" when co and Cdich.on(cf.map):
+			net=Net.live if md=="net" else null; M=Cdich.mission(Cdich.rid(cf.map)); sky(M.sky); done.resize(M.goal.size()); done.fill(false); s.bleed=0.0; s.vet=true; s.limit=30; s.tmax=900.0; s.tickets=[900.0,900.0]; s.pts=[0.0,0.0,0.0,0.0]; s.inc=[1.0,1.0,1.0,1.0]
+			if OS.has_environment("CDT"): Cdich.gia(int(OS.get_environment("CDT")))
+			Cdich.common(self); if net==null or net.host: Cdich.start(self,clampi(int(Cdich.S().d),0,3))
+			tw=Twist.new(); tw.setup(self)
+			if net: net.begin(self)
 		"net","hai" when co: _coop()
 		"net":
 			net=Net.live; s.pts=[320.0,320.0]
@@ -54,10 +60,13 @@ func start(c:Dictionary)->void:
 	elif md=="mission":
 		var c0:=Vector3.ZERO; for q in g.roster(): c0+=(q.center() if q is Squad else q.pos)/g.roster().size()
 		look(c0)
+	elif co and M.size()>0:
+		var L:Array=g.roster(); var c0:=Vector3.ZERO; for q in L: c0+=(q.center() if q is Squad else q.pos)/L.size()
+		look(c0 if L.size()>0 else Biome.gate(s.seat)+Biome.fwd(s.seat)*20)
 	else: look(Biome.gate(s.seat)+Biome.fwd(s.seat)*29)
-	if md=="mission" and M.win=="hq": for i in g.works.items: if i.k=="hq" and i.team==1: i.mhp=1500.0; i.hp=minf(i.hp,1500.0)
+	if M.size()>0 and M.win=="hq": for i in g.works.items: if i.k=="hq" and i.team==1: i.mhp=1500.0; i.hp=minf(i.hp,1500.0)
 	if md=="menu": g.rig.tf=Vector3(6,0,6); g.rig.focus=g.rig.tf; g.rig.tsize=64; g.rig.size=64
-	elif data==null: s.say({mission="Nhiệm vụ: "+M.get("n",""),tutorial="Huấn luyện bắt đầu"}.get(md,"Cùng đồng đội giữ nhiều cờ hơn địch để rút cạn quân lực của chúng" if co else "Giữ A, B, C để rút cạn quân lực của địch"),null,Color(.95,.72,.30))
+	elif data==null: s.say({mission="Nhiệm vụ: "+M.get("n",""),tutorial="Huấn luyện bắt đầu"}.get(md,"Chiến dịch, vùng "+M.n if co and M.size()>0 else "Cùng đồng đội giữ nhiều cờ hơn địch để rút cạn quân lực của chúng" if co else "Giữ A, B, C để rút cạn quân lực của địch"),null,Color(.95,.72,.30))
 func home(t:int)->Array: # doi hinh mac dinh, dat theo cua vao cua ban do
 	if Biome.P.is_empty(): return START[t]
 	var F:=Biome.fwd(t); var R:=Vector3(-F.z,0,F.x); return START[t].map(func(q): var p:Vector3=Biome.gate(t)+F*(91-absf(q[2]))+R*(q[1]-27); return [q[0],p.x,p.z])
@@ -79,12 +88,13 @@ func _coop()->void:
 func buddy(on:bool)->void: # may giu quan thay khi ban choi cung mat ket noi
 	for a in s.ais.duplicate(): if a.n==2: s.ais.erase(a)
 	if on: ai(2,1)
+	if on and M.size()>0: for v in marked(0): v.seat=0 # may khong biet lai xe ho tong: giao het cho nguoi o lai
 func mate()->String: return net.pname if net and net.pname!="" else "Đồng đội"
 func wall(a:Vector3,b:Vector3)->void:
 	var L:=a.distance_to(b); var n:=int(round(L/3.0)); var y:=atan2(b.x-a.x,b.z-a.z)-PI/2
 	for i in n: g.works.add(1,"wall",a.lerp(b,(i+.5)/n),y,true)
 func look(p:Vector3)->void: g.rig.tf=p*Vector3(1,0,1); g.rig.focus=g.rig.tf
-func title()->String: return "Chương %s, phần %d: %s"%[Story.CH[Story.ch(cf.id)].r,int(cf.id)%5+1,M.n] if cf.get("mode","")=="mission" else ("Huấn luyện" if cf.get("mode","")=="tutorial" else ("Hai người chống hai máy" if co else "Đánh nhanh, %s"%DIFF[cf.get("diff",1)]))
+func title()->String: return "Chương %s, phần %d: %s"%[Story.CH[Story.ch(cf.id)].r,int(cf.id)%5+1,M.n] if cf.get("mode","")=="mission" else ("Huấn luyện" if cf.get("mode","")=="tutorial" else (("Chiến dịch: "+M.n if M.size()>0 else "Hai người chống hai máy") if co else "Đánh nhanh, %s"%DIFF[cf.get("diff",1)]))
 func ai(t:int,lv:int,post:="war")->void:
 	var a:=AI.new(); a.setup(g,t,lv,post); s.ais.append(a); if t&1 and foe!="": a.lead(foe if t==1 else foe2)
 	if post=="hold": var zz:Array=M.get("zone",[30,0]); a.zone=Vector3(zz[0],0,zz[1]); a.post="static" if lv==0 else "hold"
@@ -133,7 +143,7 @@ func run(t:int,c:Array)->bool: # t la ghe ra lenh
 	var T:=t&1
 	var L:Array=pick(t,c[1]) if c.size()>1 and c[1] is Array else []
 	if c[0]!="hold": for q in L: s.raze.erase(q)
-	if tw and t==0: tw.on_cmd(c)
+	if tw and T==0: tw.on_cmd(c)
 	match c[0]:
 		"raze":
 			var i=g.works.by_id(c[2]); if i==null or i.team==T or not i.done or i.gone: return false
@@ -182,6 +192,7 @@ func run(t:int,c:Array)->bool: # t la ghe ra lenh
 				elif not q.air: q.gp=c[2]; q.salvo=0
 		"buy": return s.buy(t,c[1])!=null
 		"ping": ping(c[1],t)
+		"tw": if tw and co: tw.st=t; return tw.use(c[1],c[2])
 		"gift":
 			if not co or T==1 or s.pts[t]<50: return false
 			s.pts[t]-=50; s.pts[t^2]+=50; s.say("Đồng đội gửi bạn 50 điểm",null,Color(.45,.9,.75),10+(t^2)); s.say("Đã gửi 50 điểm cho đồng đội",null,Color(.45,.9,.75),10+t)
@@ -202,14 +213,15 @@ func _process(d:float)->void:
 	if g.state=="menu" or s.puppet: return
 	d=s.time-lt if lt>=0 else 0.0; lt=s.time # tinh theo gio cua tran
 	if tw and s.over<0: tw.tick(d)
-	for a in s.ais: if s.over<0 and not (tw and tw.quiet() and a.t==1): a.think()
+	for a in s.ais: if s.over<0 and not (tw and (tw.quiet() and a.t==1 or not tw.x.get("awake",true))): a.think()
 	if tut and (g.auto!="ft" or OS.get_environment("PLAN")=="hl"): tut.tick(d)
-	if s.over==0 and M.size()>0 and Cfg.v.camp<=cf.id: Cfg.v.camp=cf.id+1; Cfg.save() # thang vi dich can quan luc cung tinh
-	if s.over>=0 and M.size()>0 and rep.is_empty(): rep=Doi.settle(self) if s.over==0 else {lose=1}; Cfg.save()
+	if co and M.size()>0: _cd(d)
+	if s.over==0 and M.size()>0 and not co and Cfg.v.camp<=cf.id: Cfg.v.camp=cf.id+1; Cfg.save() # thang vi dich can quan luc cung tinh
+	if s.over>=0 and M.size()>0 and not co and rep.is_empty(): rep=Doi.settle(self) if s.over==0 else {lose=1}; Cfg.save()
 	if s.over<0 and foe!="" and not said and s.time>(38.0 if M.size()>0 else 9.0) and not s.ais.is_empty(): said=true; speak(foe,Tuong.T[foe].say.pick_random())
 	if M.is_empty() or s.over>=0: return
 	t0+=d; var K:Array=M.get("talk",[])
-	if ti<K.size() and t0>=K[ti][0]: line=[K[ti][1],K[ti][2],Time.get_ticks_msec()]; ti+=1; g.fx.ui("radio",-6)
+	if ti<K.size() and t0>=K[ti][0]: line=[K[ti][1],K[ti][2],Time.get_ticks_msec()]; s.net_ev(["sp",K[ti][1],K[ti][2]]); ti+=1; g.fx.ui("radio",-6)
 	chk-=d; if chk>0: return
 	chk=.5; var w:PackedStringArray=M.win.split(":"); var F:={}; for f in s.town.flags: F[f.name]=f.own
 	match w[0]:
@@ -218,6 +230,7 @@ func _process(d:float)->void:
 			wave-=.5; bad=bad+.5 if Array(w[1].split("")).any(func(k): return F[k]==1) else maxf(0,bad-.25); if bad>=40: end(1)
 			if wave<=0: wave=52; step+=1; s.pts[1]+=110+step*45; s.say("Đợt tấn công %d"%step,null,Color(1,.6,.35))
 			if t0>=float(w[2]): done[0]=true; done[1]=true; end(0)
+		"wave": _wv(w,F)
 		"boss":
 			if M.get("shell",false): shelling()
 			var L:=marked(1).size(); kills=names(1).size()-L; if L==0: done[0]=true; end(0)
@@ -234,7 +247,44 @@ func _process(d:float)->void:
 			kills=0; for v in s.vehs: kills+=int(v.kind=="truck" and v.team==1 and v.dead)
 			if kills>=int(w[1]) or not g.works.items.any(func(i): return i.k=="depot" and i.team==1): done[0]=true; end(0)
 		"hq": if not g.works.items.any(func(i): return i.k=="hq" and i.team==1): done[0]=true; end(0)
-	if s.over<0 and (not g.works.items.any(func(i): return i.k=="hq" and i.team==0) or g.roster().is_empty() and s.pts[0]<140): end(1)
+	if s.over<0 and (not g.works.items.any(func(i): return i.k=="hq" and i.team==0) or (g.roster().is_empty() and s.pts[0]<140 if not co else s.time>5 and s.pop(0)+s.pop(2)<=0 and s.pts[0]<140 and s.pts[2]<140)): end(1)
+var cdr:=false; var hz:=25.0
+func _cd(d:float)->void: # viec rieng cua chien dich
+	if s.over>=0:
+		if not cdr: cdr=true; Cdich.finish(self,s.over==0)
+		return
+	if g.auto=="ai" and M.win.begins_with("convoy") and s.time>90: for v in marked(0): if v.sp<.1 and v.pos.distance_to(dest())>14: s.order_move([v],dest())
+	if net!=null and not s.ais.any(func(a): return a.n==2): return
+	hz-=d; if hz>0: return # dong doi may cung danh vao muc tieu
+	hz=22.0
+	if M.win.begins_with("kill"):
+		var G:Array=s.vehs.filter(func(v): return v.kind=="sph" and v.team==1 and not v.dead); var B:=s.squads.filter(func(q): return q.seat==2 and q.alive().size()>1 and q.kind in ["at","rifle","eng"] and not q.ai.has("rest"))
+		if G.size()>0 and s.time>90: for q in B.slice(0,2): run(2,["move",[[true,q.id]],G[0].pos+Vector3(4,0,4),true,-1,Vector3.ZERO])
+	var k:String={raze=M.win.split(":")[1] if ":" in M.win else "",hq="hq"}.get(M.win.split(":")[0],""); if k=="" or tw.x.get("awake",true)==false: return
+	var L:Array=g.works.items.filter(func(i): return i.team==1 and i.k==k); var Q:=s.squads.filter(func(q): return q.seat==2 and q.alive().size()>1 and q.kind in ["eng","at","rifle"] and not q.ai.has("rest")); if L.is_empty(): return
+	for q in Q.slice(0,2): L.sort_custom(func(a,b): return a.p.distance_to(q.center())<b.p.distance_to(q.center())); run(2,["raze",[[true,q.id]],L[0].id])
+const WVS:=[["rifle","rifle"],["rifle","mg","rifle"],["rifle","rifle","at","apc"],["rifle","mg","rifle","eng","apc"],["rifle","rifle","mg","at","tank"],["rifle","rifle","mg","at","apc","tank"]]
+var wn:=[]
+func _wv(w:PackedStringArray,F:Dictionary)->void: # thu theo dot: het dot nay nghi mot luc roi moi toi dot sau
+	bad=bad+.5 if F[w[1]]==1 else maxf(0,bad-.25); if bad>=40: end(1); return
+	var N:=int(w[2]); if step==0 and wave==0: wave=55.0
+	var liv:=wn.filter(func(q): return q is Squad and q.alive().size()>1 or q is Vehicle and not q.dead).size(); kills=step-int(liv>0)
+	if step>=N:
+		if liv*4<=wn.size() or t0>9999: done[0]=true; done[1]=true; end(0)
+		return
+	if step>0 and liv*3>wn.size() and wave<=22 and t0-hold<95: wave=22 # con dong dich thi cho them, toi da 95 giay
+	wave-=.5; var D:Array=M.wv[step%M.wv.size()]
+	if wave<=20 and not said_: said_=true; Biome.P.g1=D; s.say("Đợt %d sắp tới từ phía %s"%[step+1,"bắc" if D[1]<-80 else ("đông" if D[0]>80 else ("tây" if D[0]<-80 else "nam"))],Biome.gate(1),Color(1,.7,.35)); g.fx.ui("radio",-4)
+	if wave>0: return
+	said_=false; step+=1; hold=t0; wave=48.0; wn=[]; var d:int=clampi(int(Cdich.S().d),0,3); var L:Array=WVS[mini(step-1+int(d>2),5)].duplicate(); if d==0: L.erase("tank")
+	for i in [0,1,3,4][d]+int(Cdich.S().own.size()/3): L.append(["rifle","mg","rifle","at"][(i+step)%4])
+	var fl=null; for f in s.town.flags: if f.name==w[1]: fl=f
+	var R:=Vector3(-Biome.fwd(1).z,0,Biome.fwd(1).x)
+	for i in L.size():
+		var q=s.spawn(1,L[i],Cdich.spot(s.town,Biome.gate(1)+Biome.fwd(1)*(5+(i/4)*7)+R*((i%4)*7-10),Sim.VK.has(L[i]))); wn.append(q); s.order_move([q],fl.p+Vector3(randf_range(-9,9),0,randf_range(-9,9)),true)
+	for n in [0,2]: s.pts[n]+=[90,75,60,45][d]
+	s.say("Đợt %d / %d đang tiến vào! Mỗi người thêm điểm tiếp viện"%[step,N],Biome.gate(1),Color(1,.6,.35))
+var said_:=false
 func shelling()->void: # hai khau thay nhau ban quay roi, moi loat 3 qua, lech de nguoi choi kip tan ra
 	if t0<wave or t0<15: return
 	var G:=s.vehs.filter(func(v): return v.kind=="sph" and v.team==1 and not v.dead); var Q:=s.squads.filter(func(q): return q.team==0 and not q.alive().is_empty())
@@ -251,6 +301,7 @@ func status()->String:
 	match w[0]:
 		"hold": return "Đã giữ %d / %s giây"%[int(hold),w[2]] if hold>0 else ""
 		"defend": return "Còn %d:%02d"%[int(float(w[2])-t0)/60,int(float(w[2])-t0)%60]+("  ·  ĐANG MẤT ĐIỂM: %d giây nữa là thua"%int(40-bad) if bad>0 else "")
+		"wave": return ("Đợt %d / %s"%[step,w[2]] if step>0 else "Chuẩn bị: %d giây"%int(maxf(0,wave)))+("  ·  đợt sau %d giây"%int(wave) if step>0 and step<int(w[2]) else "")+("  ·  ĐANG MẤT ĐIỂM: %d giây nữa là thua"%int(40-bad) if bad>0 else "")
 		"boss": return "Đã diệt %d / %d"%[kills,names(1).size()]
 		"raze": return "Đã phá %d / %s"%[maxi(kills,0),w[2]]
 		"convoy": return "Đã tới nơi %d / %s  ·  còn %d xe"%[kills,w[2],marked(0).size()]

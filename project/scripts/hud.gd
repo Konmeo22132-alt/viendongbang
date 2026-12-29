@@ -1,8 +1,8 @@
 class_name Hud extends Control
 const BG:=Color(.055,.065,.075,.80); const BD:=Color(.42,.45,.46,.55); const TX:=Color(.88,.88,.84); const DIM:=Color(.60,.62,.61); const US:=Color(.36,.60,1); const EN:=Color(1,.38,.30); const ALLY:=Color(.30,.86,.72); const EN2:=Color(1,.62,.22); const ACC:=Color(.95,.72,.30)
-var g; var f:Font; var btn:=[]; var bf:FontVariation; var tip:=""; var miniR:=Rect2(); var pans:=[]; var eds:={}; var clip:={}; var bk:=Sach.new(); const LS:=[["rifle","mg","at","eng"],["apc","truck","tank","sph","drone","fpv"],["trench","bags","wire","teeth","mine","nest","bunker"],["rally","depot","medic","repair"]]; var ghosts:=[]; var st:HudStory; var gkey:=""
+var g; var f:Font; var btn:=[]; var bf:FontVariation; var tip:=""; var miniR:=Rect2(); var pans:=[]; var eds:={}; var clip:={}; var bk:=Sach.new(); var cd:=HudCdich.new(); const LS:=[["rifle","mg","at","eng"],["apc","truck","tank","sph","drone","fpv"],["trench","bags","wire","teeth","mine","nest","bunker"],["rally","depot","medic","repair"]]; var ghosts:=[]; var st:HudStory; var gkey:=""
 func _ready()->void:
-	set_anchors_preset(PRESET_FULL_RECT); f=ThemeDB.fallback_font; bf=FontVariation.new(); bf.base_font=f; bf.variation_embolden=.7; bf.spacing_glyph=1; mouse_filter=MOUSE_FILTER_IGNORE; st=HudStory.new(); st.setup(self); bk.h=self; bk.g=g; bk.st=st
+	set_anchors_preset(PRESET_FULL_RECT); f=ThemeDB.fallback_font; bf=FontVariation.new(); bf.base_font=f; bf.variation_embolden=.7; bf.spacing_glyph=1; mouse_filter=MOUSE_FILTER_IGNORE; st=HudStory.new(); st.setup(self); bk.h=self; bk.g=g; bk.st=st; cd.setup(st)
 	for k in EDS:
 		var e:=LineEdit.new(); e.visible=false; e.placeholder_text=EDS[k][0]; e.max_length=EDS[k][1]; e.add_theme_font_override("font",st.fb); e.add_theme_font_size_override("font_size",20); var bx:=StyleBoxFlat.new(); bx.bg_color=Color(.07,.08,.09,.96); bx.set_corner_radius_all(6); bx.set_border_width_all(1); bx.border_color=Color(1,1,1,.35); bx.content_margin_left=12; bx.content_margin_right=8; var bf_:=bx.duplicate(); bf_.border_color=ACC; e.add_theme_stylebox_override("normal",bx); e.add_theme_stylebox_override("focus",bf_); add_child(e); eds[k]=e; e.text_changed.connect(func(x): Cfg.v[k]=x); e.focus_exited.connect(Cfg.save)
 const EDS:={ip=["Mã phòng, đường dẫn hoặc IP",120],name=["Tên của bạn",16],sv=["vd: game.tenmien.com hoặc 1.2.3.4:20123",120]}
@@ -139,6 +139,7 @@ func _draw()->void:
 	if not clip.is_empty(): st.pointer(clip)
 	if g.state=="pause": btn.clear(); draw_rect(Rect2(0,0,W,H),Color(0,0,0,.55)); _pause(W,H)
 	elif s.over>=0 and g.war.cf.get("mode","")=="mission": btn.clear(); st.finish(W,H)
+	elif s.over>=0 and g.war.co and g.war.M.size()>0: btn.clear(); cd.finish(W,H)
 	elif s.over>=0 and g.war.tut: btn.clear(); st.tut_done(W,H)
 	elif s.over>=0:
 		btn.clear(); var win:bool=s.over==me; draw_rect(Rect2(0,H/2-90,W,180),Color(0,0,0,.76)); t(Vector2(0,H/2-34),"CHIẾN THẮNG" if win else "THẤT BẠI",ACC if win else EN,38,true,1,W); t(Vector2(0,H/2-2),"Trận kéo dài %d:%02d · Ta mất %d người, địch mất %d · Cứu sống %d"%[int(s.time)/60,int(s.time)%60,s.lost[me],s.lost[1-me],s.stat.healed],TX,14,false,1,W)
@@ -163,7 +164,7 @@ func _twist(W:float,H:float)->void: # nut rieng cua nhiem vu, nam tren thanh len
 		if hv: var tw_:=f.get_string_size(q[2],0,-1,12).x+20; draw_rect(Rect2(W/2-tw_/2,y-28,tw_,23),BG); t(Vector2(W/2-tw_/2+10,y-12),q[2],TX,12)
 	if g.mode.begins_with("tw:") and not g.touch: t(g.mouse+Vector2(16,-6),Twist.AB[g.mode.substr(3)][2],ACC,12,true)
 func _goals(s:Sim,W:float)->void: # muc tieu nhiem vu, buoc huan luyen
-	var w:War=g.war; var y:=66.0
+	var w:War=g.war; var y:=66.0 if not w.co else (114.0 if g.touch else 90.0)
 	if w.tut: return
 	elif not w.M.is_empty():
 		var st:=w.status(); var L:Array=w.M.goal; var tw:=250.0; for q in L: tw=maxf(tw,f.get_string_size(q,0,-1,12).x+44)
@@ -280,6 +281,7 @@ func _menu(W:float,H:float)->void:
 	if g.page=="camp": st.chapters(W,H); return
 	if g.page=="chap": st.chapter(W,H); return
 	if g.page=="doi": st.squad_page(W,H); return
+	if g.page=="cd" or g.page=="net" and Net.live and Net.live.inlob and Cdich.on(Net.live.map): cd.draw(W,H); return
 	draw_rect(Rect2(0,0,W,H),Color(.03,.05,.08,.35))
 	if g.page=="set": _settings(W/2-330,H/2-250); return
 	if g.page=="main": _main(W,H); return
@@ -305,9 +307,9 @@ func _main(W:float,H:float)->void: # menu chinh, cung kieu voi cot truyen
 	var c:=st.cur(); var C:Dictionary=Story.CH[c/5]; st.quad(Rect2(0,0,W*.72,H),Color(.02,.03,.04,.95),Color(.02,.03,.04,0),Color(.02,.03,.04,0),Color(.02,.03,.04,.95)); st.fall(Biome.cur,Rect2(0,0,W,H),40,.6)
 	st.t(Vector2(72,74),st.ls("TIỂU ĐOÀN SÓI"),16,C.ac); st.t(Vector2(68,164),"SALIENT",76); draw_rect(Rect2(72,180,90,4),C.ac)
 	st.btn(Rect2(72,214,400,72),"pg:camp","",C.ac,20,true,true); st.t(Vector2(96,247),"CỐT TRUYỆN",26,Color(.05,.05,.06)); st.t(Vector2(96,270),"Chương %s · %s · %d/%d phần"%[C.r,C.n,Cfg.v.camp,Story.M.size()],14,Color(.08,.08,.09,.85),false)
-	var y:=304.0; var L:=[["go:tut","Huấn luyện"+("" if Cfg.v.tut else "  (nên chơi trước)")],["pg:skir","Đánh nhanh"],["pg:net","Chơi mạng"],["pg:load","Tải trận"],["pg:set","Cài đặt"],["pg:help","Sách hướng dẫn"],["quit","Thoát"]]
+	var y:=304.0; var L:=[["go:tut","Huấn luyện"+("" if Cfg.v.tut else "  (nên chơi trước)")],["pg:cd","Chiến dịch hai người"],["pg:skir","Đánh nhanh"],["pg:net","Chơi mạng"],["pg:load","Tải trận"],["pg:set","Cài đặt"],["pg:help","Sách hướng dẫn"],["quit","Thoát"]]
 	if Net.web(): L.pop_back()
-	for q in L: st.btn(Rect2(72,y,400,42),q[0],q[1],ACC if q[0]=="go:tut" and not Cfg.v.tut else TX,18); y+=50
+	for q in L: st.btn(Rect2(72,y,400,40),q[0],q[1],ACC if q[0]=="go:tut" and not Cfg.v.tut else TX,18); y+=46
 	if g.info!="": t(Vector2(72,H-24),g.info,ACC,13)
 	if not Net.web(): _ban(W,H)
 func _ban(W:float,H:float)->void: # phien ban va tinh trang cap nhat, goc duoi phai

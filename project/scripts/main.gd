@@ -12,8 +12,9 @@ func _ready()->void:
 	Do.m("sim"); hud=Hud.new(); hud.g=self; var cl:=CanvasLayer.new(); add_child(cl); var vg:=ColorRect.new(); var vm:=ShaderMaterial.new(); vm.shader=MB.sh("grade"); vg.material=vm; vg.mouse_filter=Control.MOUSE_FILTER_IGNORE; vg.set_anchors_preset(Control.PRESET_FULL_RECT); fx.grade=vg; cl.add_child(vg); cl.add_child(hud)
 	Do.m("hud"); Cfg.apply(self); cf=boot; boot={}
 	if OS.has_environment("CF") and not boot_probe: cf=str_to_var(OS.get_environment("CF"))
-	if cf.is_empty() and auto!="" and auto!="inp" and auto!="truyen" and auto!="hd" and auto!="cu" and auto!="net" and boot_probe==false: cf={mode="skirmish",diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1}
+	if cf.is_empty() and auto!="" and auto!="inp" and auto!="truyen" and auto!="cdui" and auto!="hd" and auto!="cu" and auto!="net" and boot_probe==false: cf={mode="skirmish",diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1}
 	if Net.back: Net.back=false; page="net"
+	if Cdich.back: Cdich.back=false; page="cd"
 	if Net.ask!="" and cf.is_empty(): page="net"; Cfg.v.ip=Net.ask; Net.ask=""; Net.act.call_deferred(self,"join")
 	war=War.new(); war.g=self; add_child(war); state="play" if not cf.is_empty() else "menu"; war.start(cf); Do.m("war")
 	if auto=="ft":
@@ -23,6 +24,7 @@ func _ready()->void:
 	elif auto=="inp" and stage==1: _inp2()
 	elif auto=="inp" and stage==2: _again()
 	elif auto=="truyen": _truyen()
+	elif auto=="cdui": _cdui()
 	elif auto=="hd" and stage==1: _hd2()
 	elif auto=="hd": _hd()
 	elif auto=="cu": _cu()
@@ -126,7 +128,8 @@ func act(id:String,r:=Rect2())->void:
 		"dv": hud.st.pick_vet(int(a[1]))
 		"da": hud.st.pick_open(hud.st.mi)
 		"mp": mapk=a[1]
-		"go": go({camp={mode="mission",id=int(a[2]) if a.size()>2 else 0},tut={mode="tutorial"},sk={mode="skirmish",diff=diff,map=mapk},hai={mode="hai",map="hai%d"%Net.lvl},load={mode="load",slot=a[2] if a.size()>2 else ""}}[a[1]])
+		"cd": hud.cd.act(a)
+		"go": go({camp={mode="mission",id=int(a[2]) if a.size()>2 else 0},tut={mode="tutorial"},sk={mode="skirmish",diff=diff,map=mapk},hai={mode="hai",map=Net.mkey("")},load={mode="load",slot=a[2] if a.size()>2 else ""}}[a[1]])
 		"pg": page=a[1]; info=""
 		"bk": hud.bk.go(int(a[1]))
 		"tutskip": if war.tut: war.tut.skip()
@@ -169,13 +172,17 @@ func act(id:String,r:=Rect2())->void:
 		"ed": hud.type(a[1])
 		"mpn": mapk=a[1]; if Net.live: Net.live.pick(a[1])
 		"nm","nd":
-			if a[0]=="nm": Net.coop=a[1]=="1"
+			if a[0]=="nm":
+				Net.coop=a[1]!="0"
+				Net.camp=a[1]=="2"
+				if Net.camp: Cdich.fix()
 			else: Net.lvl=int(a[1])
 			if Net.live and Net.live.host: Net.live.pick(Net.mkey(mapk))
 		"gift": if not cmd(["gift"]): sim.say("Cần ít nhất 50 điểm để gửi",null,Color(1,.6,.4))
 		"tw":
 			if war.tw==null or sim.over>=0: return
 			if Twist.AB[a[1]][1]: mode="" if mode==id else id
+			elif war.co: mode=""; cmd(["tw",a[1],Vector3.ZERO])
 			else: mode=""; war.tw.use(a[1])
 		"sq":
 			var R:=roster(); var i:=int(a[1])-1
@@ -207,7 +214,7 @@ func _input(e:InputEvent)->void:
 		if not emu and e is InputEventMouseButton and e.pressed and not OS.has_environment("TOUCH") and Time.get_ticks_msec()-Touch.last>1500: Touch.seen=false # trinh duyet gui them chuot gia sau moi cu cham
 		if emu and state=="play" and sim.over<0 and not hud.miniR.has_point(e.position) and (e is InputEventMouseMotion or not e.pressed or not over_ui(e.position)): return # ngon tay tren chien truong do Touch lo
 		mouse=e.position
-	if auto!="" and auto!="inp" and auto!="truyen" and auto!="hd" and auto!="cu": return
+	if auto!="" and auto!="inp" and auto!="truyen" and auto!="cdui" and auto!="hd" and auto!="cu": return
 	if e is InputEventKey and e.pressed and not e.echo:
 		var kc:int=e.physical_keycode
 		if bindk!="":
@@ -285,7 +292,7 @@ func build_end(more:bool)->void:
 	if Works.K[k].l<=0 and not more or touch: mode=""
 func mode_click()->void: # bam vao chien truong khi dang o mot che do lenh
 	if mode.begins_with("tw:"):
-		if war.tw and war.tw.use(mode.substr(3),rig.ground_at(mouse)): mode=""
+		if war.tw and (cmd(["tw",mode.substr(3),rig.ground_at(mouse)]) if war.co else war.tw.use(mode.substr(3),rig.ground_at(mouse))): mode=""
 	elif mode=="fire":
 		if not sel.any(func(q): return q is Vehicle and q.kind!="truck"): sim.say("Lệnh bắn vào điểm chỉ dành cho xe có pháo và drone cảm tử",null,Color(1,.6,.4))
 		else: cmd(["fire",ids(sel),world_at(mouse)])
@@ -505,12 +512,24 @@ func _inp2()->void:
 	sel=[ap]; await _w(.1); await _click(_btn("ord:unload"),1); await _w(2.5); print("xuong xe con ",ap.aboard())
 	await _key(KEY_F5); print("luu nhanh ",Store.has("nhanh")); await _click(Vector2(250,240),1,Vector2(1000,600)); print("keo khung: ",sel.size()); mode=""; await _key(KEY_ESCAPE); await _w(.1); print("esc: ",state); await _snap("i3"); await _click(_btn("pg:set"),1); await _w(.1); await _snap("i4"); await _click(_btn("pg:main"),1); await _click(_btn("resume"),1); print("tiep tuc: ",state)
 	sim.tickets[1]=0; await _w(.5); await _snap("i5"); stage=2; await _click(_btn("again"),1)
+func _cdui()->void: # chup cac trang cua chien dich
+	if stage==0:
+		get_tree().paused=true; Cfg.v.cd=Cdich.fresh(); await _w(.5); await _snap("g0"); await _click(_btn("pg:cd"),1); await _w(1.0); await _snap("g1"); print("trang ",page," vung ",Cdich.sel)
+		var Q:=func(L:Array): return L.map(func(q): return {n=q[1],k=q[0],xp=float(q[2]),kl=3,tr=1})
+		Cfg.v.cd={own=[0,1,2],r0=Q.call([["rifle","Sói Xám",210],["mg","Ưng Lửa",70],["at","Báo Bạc",460],["tank","Tăng Thép",65]]),r2=Q.call([["rifle","Gấu Đêm",90],["eng","Cáo Sương",10],["apc","BTR Gió",220]]),pw={diem=1,phao=1},pend=2,d=1,win=3,lost=1,end=false}
+		await _w(.4); await _snap("g2"); await _click(_btn("cd:w:xe"),1); await _w(.3); print("thuong ",Cfg.v.cd.r0.map(func(q): return q.n)," cho ",Cfg.v.cd.pend," chon ",Cdich.sel)
+		await _click(hud.cd.pt(5),1); await _w(.3); print("bam vung 5 -> ",Cdich.sel); await _snap("g3"); await _click(_btn("cd:moi"),1); await _w(.5); await _snap("g4"); print("trang ",page," ",Net.mkey("")); await _click(_btn("pg:cd"),1); await _w(.2)
+		await _click(hud.cd.pt(4),1); await _w(.2); stage=1; Cfg.v.cd.d=0; await _click(_btn("cd:go"),1); await _w(6); print("khong nap duoc"); get_tree().quit()
+	elif stage==1:
+		await _w(5.0); print("vao tran ",war.cf," quan ",roster().size()," cuu binh ",sim.squads.filter(func(q): return q.rid==1).map(func(q): return q.name)); await _snap("g5"); await _w(3); await _snap("g6")
+		stage=2; war.end(0); await _w(2.0); await _snap("g7"); print(Cdich.rep); await _click(_btn("cd:ve"),1); await _w(6); print("khong ve duoc"); get_tree().quit()
+	else: await _w(1.2); await _snap("g8"); print("ve trang ",page," cho thuong ",Cdich.S().pend," quan ",Cdich.S().r0.size(),"/",Cdich.S().r2.size()); get_tree().quit()
 func _truyen()->void: # thu giao dien cot truyen bang chuot ao
 	if stage==0:
 		get_tree().paused=true; Cfg.v.camp=int(OS.get_environment("N")) if OS.has_environment("N") else 7; Cfg.v.star={0:3,1:2,2:3,3:1,4:2,5:3}; await _w(.5); await _snap("s0"); await _click(_btn("pg:camp"),1); await _w(1.2); await _snap("s1")
 		await _mv(_btn("ch:0")+Vector2(10,0)); await _w(1.2); await _snap("s2"); await _mv(_btn("ch:3")); await _w(1.2); await _snap("s3"); var pc:=page; await _click(_btn("ch:3"),1); print("chuong khoa bam khong vao: ",page==pc)
 		await _mv(Vector2(5,5)); await _w(1); await _click(_btn("ch:1"),1); await _w(2.2); await _snap("s4"); print("trang chuong: ",page," phan ",hud.st.mi); await _click(_btn("mi:5"),1); await _w(1.6); await _snap("s5"); print("chon phan: ",hud.st.mi)
-		stage=1; await _click(_btn("doi:5"),1); await _w(.8); await _snap("s5a"); print("trang doi: ",page," ",hud.st.lo); await _dtest(); await _click(_btn("go:camp:5"),1); await _w(.2); await _snap("s6"); await _w(5); print("khong nap duoc")
+		stage=1; await _click(_btn("doi:5"),1); await _w(.8); await _snap("s5a"); print("trang doi: ",page," ",hud.st.lo); await _dtest(); await _click(_btn("go:camp:5"),1); await _w(.2); await _snap("s6"); await _w(5); print("khong nap duoc"); get_tree().quit()
 	else:
 		print("vao tran: ",war.cf," vung ",Biome.cur," ",state); await _w(.25); await _snap("s7"); await _w(2.2); await _snap("s8"); await _w(2.6); await _snap("s9"); sim.lost=[4,21]; war.end(0); await _w(3.4); await _snap("s10")
 		await _click(_btn("mi:6"),1); await _w(1.5); await _snap("s11"); print("sang phan sau: ",page," ",hud.st.mi); page="main"; war.cf.id=9; hud.st.endT=-1; war.M=Story.M[9]; await _w(3); await _snap("s12"); sim.over=1; hud.st.endT=-1; await _w(2); await _snap("s13"); get_tree().quit()
