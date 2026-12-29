@@ -371,6 +371,7 @@ func _ev(e:Array)->void:
 	match e[0]:
 		"sp": w.line=[e[1],e[2],Time.get_ticks_msec()]; X.ui("radio",-6)
 		"pg": w.ping(e[1],e[2])
+		"sk": s.smokes.append([e[1],e[2],s.time,s.time+e[3]])
 		"m": s.quiet=false; s.say(e[1],e[2],e[3],e[4]); s.quiet=true
 		"tr": X.tracer(e[1],e[2],e[3],e[4],e[5],e[6])
 		"mz": X.muzzle(e[1],e[2],e[3],e[4])

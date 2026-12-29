@@ -525,6 +525,7 @@ func valid_b(u)->bool: return u.tgt!=null and u.burst>0
 func _cmd(c:String)->void:
 	var a:=c.split(","); var R:=roster()
 	match a[0]:
+		"k": key_order(a[1])
 		"sel": sel=[] if a[1]=="-" else ([R[int(a[1])]] if a[1]!="all" else R)
 		"go": sim.order_move(sel,Vector3(float(a[1]),0,float(a[2])),a.size()>3 and a[3]=="1",int(a[4]) if a.size()>4 else -1)
 		"fire": for q in sel: if q is Vehicle: q.gp=Vector3(float(a[1]),float(a[2]),float(a[3]))

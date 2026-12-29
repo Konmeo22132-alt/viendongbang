@@ -120,6 +120,7 @@ func _back(q)->void:
 	for i in s.works.items: if i.team==t and i.done and i.k==("rally" if q is Squad else "repair"): var d:float=i.p.distance_to(P(q)); if d<bs: bs=d; b=i.p+Vector3(5,0,5)
 	for w in groups: w.m.erase(q)
 	s.order_move([q],free_(b+Vector3(randf_range(-7,7),0,randf_range(-4,4)))); q.order="retreat" if q is Squad else "move"
+	if lv>1 or t==0: s.cover_back(q)
 # ---------- nhom chien dau
 func _pick(p:Vector3)->Dictionary:
 	var best={}; var bs:=1e9

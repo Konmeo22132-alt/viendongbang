@@ -48,7 +48,31 @@ func buy(t:int,k:String):
 	order_move([s],p+F*3 if fwd else Biome.gate(t)+F*19); return s
 # ---------- nhin & ban
 func ray(a:Vector3,b:Vector3,ex:Array[RID]=[])->Dictionary: rq.from=a; rq.to=b; rq.exclude=ex; return spc.intersect_ray(rq)
+var smokes:=[] # man khoi: [tam, ban kinh, luc bat dau, luc tan]. Khoi chan tam nhin cua ca hai phe
+func smoked(a:Vector3,b:Vector3)->bool:
+	for q in smokes:
+		if time<q[2]+1.0 or time>q[3]: continue
+		var c:Vector3=q[0]+Vector3(0,1.2,0); var p:=Geometry3D.get_closest_point_to_segment(c,a,b); if p.distance_squared_to(c)<q[1]*q[1]: return true
+	return false
+func smoke(p:Vector3,r:float,life:float)->void: smokes.append([p,r,time,time+life]); net_ev(["sk",p,r,life])
+func cover_back(q)->void: # rut lui thi nem khoi che, moi doi 40 giay mot lan
+	if q.smk>time or q is Vehicle and not q.kind in ["tank","apc"] or q is Squad and q.alive().is_empty(): return
+	q.smk=time+40; var c:Vector3=q.center() if q is Squad else q.pos; c.y=0; var d:=threat(q.team,c); if d==Vector3.ZERO: d=Biome.fwd(q.seat)
+	var sd:=Vector3(d.z,0,-d.x)
+	for k in [-1,1]:
+		var p:Vector3=c+d*7+sd*k*4.5; smoke(p,5.2,13.0)
+		if q is Squad: fx.tracer(c+Vector3(0,1.5,0),p,Color(.75,.76,.78),true,0,18.0)
+	fx.sound("crack",c,-12)
+func _smokes()->void:
+	if smokes.is_empty(): return
+	if time>smokes[0][3]+2: smokes.pop_front(); return
+	for q in smokes: if time>q[2]+.7 and time<q[3]-1.5 and randf()<(.55 if time<q[2]+3 else .32): var a:=randf()*TAU; fx.puff(q[0]+Vector3(cos(a),0,sin(a))*sqrt(randf())*q[1]*.8+Vector3(0,randf_range(.6,2.2),0),randf_range(4.5,6.5),Color(.86,.87,.88,.80),randf_range(2.6,3.8),Vector3(randf_range(-.4,.8),.25,randf_range(-.4,.4)),.4)
+func reach(q)->float: # tam ban xa nhat cua mot don vi, 0 la khong ban thang
+	if q is Vehicle: return {tank=78.0,apc=78.0,hmg=72.0}.get(q.kind,0.0)
+	var o:=0.0; for u in q.alive(): o=maxf(o,[0,58,70,62,50][u.w])
+	return o+(12.0 if q.kind=="mg" and q.sk>=3 else 0.0)
 func los(a:Vector3,b:Vector3,o)->bool:
+	if not smokes.is_empty() and smoked(a,b): return false
 	var r:=ray(a,b); if r.is_empty(): return true
 	if not o is Vehicle: return false
 	var q=town.bodies.get(r.rid); return is_same(q,o) or o.nest!=null and is_same(q,o.nest)
@@ -460,7 +484,7 @@ func _process(d:float)->void:
 		for i in maxi(1,int(Engine.time_scale)): step(.066); ground.q=[[],[],[]]; fx.puffs.clear(); fx.trs.clear(); fx.glows.clear(); fx.sparks.clear(); fx.chunks.clear(); fx.fires.clear(); fx.sq.clear(); fx.rings.clear(); fx.smold.clear(); fx.jets.clear(); fx.embers.clear()
 	else: step(minf(d,.08))
 func pup(d:float)->void: # may khach: noi suy theo tin cua may chu
-	time+=d; var k:=1-exp(-d*11)
+	time+=d; _smokes(); var k:=1-exp(-d*11)
 	for u in units:
 		if u.st==Unit.DEAD: u.anim(d); continue
 		if u.np!=Vector3.INF:
@@ -477,7 +501,7 @@ func pup(d:float)->void: # may khach: noi suy theo tin cua may chu
 	if dmgt<time: dmgt=time+4; _prune()
 	_draw_units(d)
 func step(d:float)->void:
-	time+=d; var t0:=Time.get_ticks_usec(); fx.on=rec; fx.out=netq; works.adv(d); if time>raze_t: raze_t=time+.5; razing()
+	time+=d; _smokes(); var t0:=Time.get_ticks_usec(); fx.on=rec; fx.out=netq; works.adv(d); if time>raze_t: raze_t=time+.5; razing()
 	for u in units: upd(u,d)
 	prof[0]+=Time.get_ticks_usec()-t0; t0=Time.get_ticks_usec()
 	for v in vehs.duplicate():

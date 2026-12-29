@@ -177,7 +177,7 @@ func bars(s:Sim)->Array: # vong phao sap roi, ca hai may deu thay
 	var o:=[]; for a in s.ais: o.append_array(a.bars)
 	return o
 func _world(s:Sim)->void:
-	var me:int=s.me; _place(s)
+	var me:int=s.me; _place(s); _reach(s)
 	for q in g.sel:
 		if q is Squad:
 			for u in q.m:
@@ -212,6 +212,13 @@ func _world(s:Sim)->void:
 		if q is Vehicle and q.hp<q.mhp: bar(Rect2(p+Vector2(-14,10),Vector2(28,3)),q.hp/q.mhp,Color(.5,.85,.5))
 	for fl in s.town.flags: var p:=scr(fl.p+Vector3(0,8.6,0)); t(p+Vector2(-20,0),fl.name,Color(.15,.15,.17) if fl.own<0 else [Color(.1,.25,.7),Color(.7,.1,.08)][fl.own if me==0 else 1-fl.own],18,true,1,40); ring(fl.p,12,Color(.3,.3,.35,.35) if fl.own<0 else Color([US,EN][fl.own if me==0 else 1-fl.own],.45),1.5)
 	if g.face_on: var a:=scr(g.r0); draw_line(a,g.mouse,ACC,2,true); draw_circle(a,4,ACC)
+func _reach(s:Sim)->void: # vong tam ban cua quan dang chon; nhieu doi thi chi ve vien ngoai chung
+	var C:=[]; for q in g.sel: var r:=s.reach(q); if r>0: C.append([(q.center() if q is Squad else q.pos)*Vector3(1,0,1),r])
+	for c in C:
+		for i in 72:
+			var a:=i*TAU/72; var p:Vector3=c[0]+Vector3(cos(a),0,sin(a))*c[1]; var q:Vector3=c[0]+Vector3(cos(a+.052),0,sin(a+.052))*c[1]
+			if C.any(func(o): return o!=c and o[0].distance_squared_to(p)<(o[1]-.2)*(o[1]-.2)): continue
+			var u:=scr(p); var v:=scr(q); if Rect2(Vector2(-60,-60),size+Vector2(120,120)).has_point(u): draw_line(u,v,Color(.05,.08,.12,.55),4.0); draw_line(u,v,Color(.62,.84,1,.85),2.0)
 func _place(s:Sim)->void: # xem truoc cho dat, thanh tien do xay
 	var want:=""; var L:=[]
 	if g.mode.begins_with("b:") and g.state=="play":

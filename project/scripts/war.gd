@@ -173,7 +173,7 @@ func run(t:int,c:Array)->bool: # t la ghe ra lenh
 				if q is Vehicle: q.path.clear(); q.pi=0; q.gp=null; q.dive=null
 				elif not q.alive().is_empty(): q.jobs.clear(); q.dest=q.center(); q.face=s.threat(T,q.dest); s.assign(q,q.alive()[0].fl)
 		"hold": for q in L: q.hold_fire=c[2]
-		"retreat": s.order_move(L,Biome.gate(t)+Biome.fwd(t)*11); for q in L: q.order="retreat"
+		"retreat": s.order_move(L,Biome.gate(t)+Biome.fwd(t)*11); for q in L: q.order="retreat"; s.cover_back(q)
 		"fire":
 			for q in L: if q is Vehicle and q.kind!="truck":
 				if q.kind=="fpv":
