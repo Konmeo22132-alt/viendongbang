@@ -228,7 +228,8 @@ var lt:=-1.0; var said:=false
 func speak(k:String,t:String)->bool: # bo dam cua chi huy dich, khong de len loi dang noi
 	if line.size()>0 and Time.get_ticks_msec()-line[2]<(5.0+line[1].length()*.075)*1000: return false
 	line=[k,t,Time.get_ticks_msec()]; s.net_ev(["sp",k,t]); g.fx.ui("radio",-6); return true
-func _process(d:float)->void:
+func _process(d:float)->void: var _t:=Do.b(); _chay(d); Do.e("war",_t)
+func _chay(d:float)->void:
 	if g.state=="menu" or s.puppet: return
 	d=s.time-lt if lt>=0 else 0.0; lt=s.time # tinh theo gio cua tran
 	if tw and s.over<0: tw.tick(d)

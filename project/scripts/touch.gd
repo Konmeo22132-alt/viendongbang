@@ -127,4 +127,4 @@ func hint(W:float,H:float)->void:
 	elif g.mode.begins_with("tw:"): s=Twist.AB[g.mode.substr(3)][2]
 	elif kind=="hold": s="Kéo để chọn hướng canh, thả tay để ra lệnh"
 	if s!="": var w:float=g.hud.st.wid(s,16)+30; var y:=H-(150.0 if g.sel.size()>0 else 70.0); g.hud.st.rr(Rect2(W/2-w/2,y,w,34),Color(.05,.06,.07,.92),8,Hud.ACC,1); g.hud.st.t(Vector2(0,y+23),s,16,Hud.ACC,true,1,W)
-	if kind=="hold": var u:=clampf((now()-t0-HOLD)*4,0,1); g.hud.draw_arc(g.rs,34+10*(1-u),0,TAU,32,Hud.ACC,3,true)
+	if kind=="hold": var u:=clampf((now()-t0-HOLD)*4,0,1); g.hud.arc_(g.rs,34+10*(1-u),0,TAU,32,Hud.ACC,3,true)

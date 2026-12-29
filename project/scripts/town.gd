@@ -8,6 +8,7 @@ func _exit_tree()->void: # tra lai vat can, neu khong tran sau bi tuong vo hinh
 	for b in bodies.keys(): PhysicsServer3D.free_rid(b)
 	for s in _sh.values(): PhysicsServer3D.free_rid(s)
 	bodies.clear(); _sh.clear()
+var vr:=-1; var vs:=PackedByteArray()
 func gh(x:int,y:int)->float: return h[y*N+x] if x>=0 and y>=0 and x<N and y<N else 3.0
 func box_shape(s:Vector3)->RID:
 	s=s.snapped(Vector3.ONE*.02)
@@ -385,12 +386,18 @@ func rubble(b:Building,k:int)->void:
 			z+=.6
 		x+=.6
 	b.nav(); nav_dirty=true
-func vnav()->void: # luoi xe 1.5 m
-	nav_dirty=false
-	for y in 128: for x in 128:
-		var p:=Vector3(x*1.5-95.25,0,y*1.5-95.25); var c:=cell(p); var s:=false
-		for o in [[0,0],[2,0],[-2,0],[0,2],[0,-2],[2,2],[-2,-2],[2,-2],[-2,2]]: var v:=gh(c.x+o[0],c.y+o[1]); if v>0 and v!=1.0 and x>2 and y>2 and x<125 and y<125: s=true; break
-		vg.set_point_solid(Vector2i(x,y),s)
+func vnav(y0:=0,y1:=128)->void: # luoi xe 1.5 m
+	if y1==128 and y0==0: nav_dirty=false; vr=-1
+	if vs.is_empty(): vs.resize(128*128); vs.fill(9)
+	var O:=[0,2,-2,2*N,-2*N,2*N+2,-2*N-2,2*N-2,-2*N+2]; var H:=h
+	for y in range(y0,y1):
+		var row:=clampi(int((y*1.5+.75)/C),0,N-1)*N; var ria:=y<=2 or y>=125
+		for x in 128:
+			var s:=0
+			if not ria and x>2 and x<125:
+				var k:=row+int((x*1.5+.75)/C)
+				for o:int in O: var v:float=H[k+o]; if v>0 and v!=1.0: s=1; break
+			var q:=y*128+x; if vs[q]!=s: vs[q]=s; vg.set_point_solid(Vector2i(x,y),s==1)
 func path(a:Vector3,b:Vector3)->PackedVector3Array:
 	var ca:=near_free(cell(a)); var cb:=near_free(cell(b)); var ids:=astar.get_id_path(ca,cb,true); var out:=PackedVector3Array(); if ids.is_empty(): return out
 	var i:=0
@@ -426,9 +433,12 @@ func bld_at(p:Vector3)->Building:
 	for b in blds: if not b.collapsed and b.rect().has_point(Vector2(p.x,p.z)) and b.top_at(p)>0: return b
 	return null
 var _n:=0
-func _process(d:float)->void:
+func _process(d:float)->void: var _t:=Do.b(); _chay(d); Do.e("town",_t)
+func _chay(d:float)->void:
 	for b in blds: b.flush()
-	_n+=1; if nav_dirty and _n%20==0: vnav()
+	_n+=1 # tinh lai luoi xe rai ra nhieu khung, truoc day don mot khung lam khung 0,3 giay tren trinh duyet
+	if nav_dirty and vr<0 and _n%20==0: nav_dirty=false; vr=0
+	if vr>=0: vnav(vr,mini(128,vr+3)); vr+=3; if vr>=128: vr=-1
 	if sweep>=0: soak(sweep,mini(N,sweep+12)); sweep+=12; if sweep>=N: sweep=-1; nav_dirty=true; if flooded.is_valid(): flooded.call()
 	var k:=0
 	while k<falling.size():

@@ -21,6 +21,16 @@
 
 Đo lại: thêm `?do=1` vào địa chỉ rồi xem console.
 
+## Mượt hơn trong trận (bản 1.2.1)
+Đo bằng Edge trên UHD 620, cửa sổ 1600×820, màn 21: từ khoảng 15 đến 20 khung/giây lên khoảng 28 đến 30. Phần giao tranh nặng nhất chưa đo lại sau thay đổi cuối.
+
+1. Giao diện tốn nhất, khoảng 25 ms mỗi khung. `Hud.tach()` tách nó làm hai lớp: bảng điều khiển vẽ vào một tấm ảnh, chỉ vẽ lại 8 lần mỗi giây hoặc khi có thao tác; phần bám theo quân vẽ mọi khung. Chỉ bật trên web và máy cảm ứng, thử trên máy tính bằng `TACH=1`.
+2. Vòng tròn, đường nét vẽ từ một tấm mẫu chung (`cir`, `arc_`, `lin`, `pln`, `pol`, `rec`). Đừng gọi thẳng `draw_arc` hay `draw_polyline` trong giao diện.
+3. Lưới đường xe tính lại rải ra nhiều khung khi nhà sập, trước đó dồn một khung gây khựng 0,2 đến 0,3 giây.
+4. Khói lửa ngoài màn hình không vẽ. Lính ngoài màn hình cập nhật cách khung, thử trên máy tính bằng `NHE=1`.
+
+Đo lại: `?do=1&thu=20` vào thẳng màn 21 và in số đo mỗi 4 giây.
+
 ## Riêng cho điện thoại
 - Trang Cài đặt có bản nút to (`Hud._set_touch`), bỏ cột phím.
 - Đường hầm tạm của Cloudflare (`cloudflared tunnel --url http://127.0.0.1:8080`) chạy được: tên miền mới có thể mất vài phút mới phân giải được, và đổi tên mỗi lần mở lại. Bản br bị bỏ, trình duyệt nhận bản gzip 9,6 MB.

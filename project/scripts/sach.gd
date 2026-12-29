@@ -39,16 +39,16 @@ func film()->void: # nap doan hinh cham mot nhip de tieng lat trang khong giat
 	load_+=1; if load_<3 or st.now-fT<.3 or not tai(): return
 	var b:=FileAccess.get_file_as_bytes("res://assets/sach/sach_%s.webp"%k); var m:=Image.new(); txk=k; if m.load_webp_from_buffer(b)==OK: tx=ImageTexture.create_from_image(m); pT=st.now
 func paper(r:Rect2,left:bool)->void:
-	h.draw_rect(r,PAPER); var s:=46.0; var d:=Color(.25,.18,.10,.34); var z:=Color(.25,.18,.10,0)
+	h.rec(r,PAPER); var s:=46.0; var d:=Color(.25,.18,.10,.34); var z:=Color(.25,.18,.10,0)
 	if left: st.quad(Rect2(r.end.x-s,r.position.y,s,r.size.y),z,d,d,z); st.quad(Rect2(r.position,Vector2(14,r.size.y)),Color(d,.12),z,z,Color(d,.12))
 	else: st.quad(Rect2(r.position,Vector2(s,r.size.y)),d,z,z,d); st.quad(Rect2(r.end.x-14,r.position.y,14,r.size.y),z,Color(d,.12),Color(d,.12),z)
 func fill(s:String)->String:
 	for a in Cfg.ACTS: s=s.replace("{%s}"%a[0],Cfg.key(a[0]))
 	return s
 func draw(W:float,H:float)->void:
-	var n:=st.now; h.draw_rect(Rect2(0,0,W,H),Color(.03,.035,.04,.94)); var bw:=minf(W-150,1180); var bh:=minf(H-104,620); var B:=Rect2((W-bw)/2-14,18,bw,bh); var pw:=bw/2; var L:=Rect2(B.position,Vector2(pw,bh)); var R:=Rect2(B.position+Vector2(pw,0),Vector2(pw,bh))
+	var n:=st.now; h.rec(Rect2(0,0,W,H),Color(.03,.035,.04,.94)); var bw:=minf(W-150,1180); var bh:=minf(H-104,620); var B:=Rect2((W-bw)/2-14,18,bw,bh); var pw:=bw/2; var L:=Rect2(B.position,Vector2(pw,bh)); var R:=Rect2(B.position+Vector2(pw,0),Vector2(pw,bh))
 	st.rr(B.grow(9),Color(.20,.15,.11),9,Color(.09,.07,.05),2)
-	for i in 3: h.draw_rect(Rect2(B.position.x-5+i*1.6,B.position.y+3-i,bw+10-i*3.2,bh),Color(.80,.76,.68).darkened(.12-i*.04))
+	for i in 3: h.rec(Rect2(B.position.x-5+i*1.6,B.position.y+3-i,bw+10-i*3.2,bh),Color(.80,.76,.68).darkened(.12-i*.04))
 	# the phan o mep phai, bam de nhay toi
 	for i in SEC.size():
 		var first:=0; while P[first][0]!=i: first+=1
@@ -59,7 +59,7 @@ func draw(W:float,H:float)->void:
 	var u:=(n-fT)/.38 # to giay lat qua
 	if u<1:
 		var fw:=pg>old; var c:=cos(u*PI)*(1.0 if fw else -1.0); var x:=B.position.x+pw; var e:=x+pw*c; var lift:=sin(u*PI)*26; var sh:=.16*sin(u*PI)
-		h.draw_colored_polygon(PackedVector2Array([Vector2(x,B.position.y),Vector2(e,B.position.y-lift),Vector2(e,B.end.y-lift*.4),Vector2(x,B.end.y)]),PAPER.darkened(sh+.03)); h.draw_line(Vector2(e,B.position.y-lift),Vector2(e,B.end.y-lift*.4),Color(.4,.34,.26),1.5,true)
+		h.pol(PackedVector2Array([Vector2(x,B.position.y),Vector2(e,B.position.y-lift),Vector2(e,B.end.y-lift*.4),Vector2(x,B.end.y)]),PAPER.darkened(sh+.03)); h.lin(Vector2(e,B.position.y-lift),Vector2(e,B.end.y-lift*.4),Color(.4,.34,.26),1.5,true)
 	var y:=H-66.0; st.btn(Rect2(B.position.x,y,130,46),"pg:main","Đóng sách",HudStory.WH,16); st.btn(Rect2(B.position.x+142,y,120,46),"bk:-1","Mục lục",HudStory.WH,16,pg>=0)
 	if g.state=="menu": st.btn(Rect2(B.position.x+pw-105,y,210,46),"go:tut","Tập ngay trong trận",HudStory.YL,17,true,true)
 	st.btn(Rect2(B.end.x-272,y,130,46),"bk:%d"%(pg-1),"Trang trước",HudStory.WH,16,pg>=0); st.btn(Rect2(B.end.x-130,y,130,46),"bk:%d"%(pg+1),"Trang sau",HudStory.WH,16,pg<P.size()-1)
@@ -71,16 +71,16 @@ func index(L:Rect2,R:Rect2)->void:
 		if s!=last:
 			if s==2 and side==0: side=1; p=R.position+Vector2(56,50); w=R.size.x-96
 			if last>=0 and not (s==2 and side==1): p.y+=26
-			last=s; st.t(p,SEC[s][0],20,SEC[s][1].darkened(.15)); h.draw_line(p+Vector2(0,8),p+Vector2(w,8),Color(SEC[s][1],.6),1.5); p.y+=16
+			last=s; st.t(p,SEC[s][0],20,SEC[s][1].darkened(.15)); h.lin(p+Vector2(0,8),p+Vector2(w,8),Color(SEC[s][1],.6),1.5); p.y+=16
 		var r:=Rect2(p-Vector2(8,0),Vector2(w+16,38)); if r.has_point(g.mouse): st.rr(r,Color(SEC[s][1],.18),6)
 		st.t(p+Vector2(4,26),str(i+1),15,SEC[s][1].darkened(.1),true,2,20); st.t(p+Vector2(40,26),P[i][1],18,INK); h.btn.append([r,"bk:%d"%i,true]); p.y+=39
 func left(L:Rect2)->void:
 	var q:Array=P[pg]; var c:Color=SEC[q[0]][1]; st.t(L.position+Vector2(36,36),SEC[q[0]][0],15,c.darkened(.1)); st.t(L.position+Vector2(36,82),"%d. %s"%[pg+1,q[1]],36,INK)
-	var w:=L.size.x-76; var hh:=w*Quay.FH/Quay.FW; var y:=minf(104,L.size.y-hh-96); var r:=Rect2(L.position+Vector2(36,y),Vector2(w,hh)); h.draw_rect(r.grow(7),Color(.98,.97,.94)); h.draw_rect(r.grow(7),Color(.3,.25,.2,.45),false,1); h.draw_rect(r,Color(.10,.11,.12))
+	var w:=L.size.x-76; var hh:=w*Quay.FH/Quay.FW; var y:=minf(104,L.size.y-hh-96); var r:=Rect2(L.position+Vector2(36,y),Vector2(w,hh)); h.rec(r.grow(7),Color(.98,.97,.94)); h.rec(r.grow(7),Color(.3,.25,.2,.45),false,1); h.rec(r,Color(.10,.11,.12))
 	if q[2]=="": net_pic(r)
 	else:
 		film()
-		if tx: var i:=int((st.now-pT)*10)%Quay.NF; h.draw_texture_rect_region(tx,r,Rect2(Vector2(i%Quay.COL*Quay.FW,i/Quay.COL*Quay.FH),Vector2(Quay.FW,Quay.FH))); h.draw_rect(Rect2(r.position.x,r.end.y-4,w*(i+1.0)/Quay.NF,4),HudStory.YL)
+		if tx: var i:=int((st.now-pT)*10)%Quay.NF; h.draw_texture_rect_region(tx,r,Rect2(Vector2(i%Quay.COL*Quay.FW,i/Quay.COL*Quay.FH),Vector2(Quay.FW,Quay.FH))); h.rec(Rect2(r.position.x,r.end.y-4,w*(i+1.0)/Quay.NF,4),HudStory.YL)
 		else: st.t(Vector2(r.position.x,r.get_center().y),("Chưa tải được hình động" if goi=="loi" else ("Đang tải hình động..." if goi=="tai" else "Đang mở hình...")),16,Color(.6,.6,.6),false,1,w)
 	st.para(Vector2(r.position.x,r.end.y+34),q[3],w,17,INK,3); st.t(Vector2(L.position.x+36,L.end.y-14),str(pg*2+1),13,INK2,false)
 func right(R:Rect2)->void:
@@ -89,11 +89,11 @@ func right(R:Rect2)->void:
 		var s:Array=q[4][i]; var r:=Rect2(x,y,w,86); st.rr(r,Color(1,1,1,.36),8,Color(.3,.25,.2,.25),1); st.rr(Rect2(x+8,y+8,100,70),Color(.10,.115,.13),7); var a:String=s[3] if tc else s[0]
 		if a=="key" and s[1]=="": st.cap(Vector2(x+36,y+21),"1",fmod(st.now,1.2)<.6,Vector2(44,44))
 		else: st.deed(Vector2(x+22,y+13),a,s[1])
-		h.draw_circle(Vector2(x+130,y+24),12,c); st.t(Vector2(x+118,y+29),str(i+1),15,Color.WHITE,true,1,24); st.para(Vector2(x+152,y+30),fill(s[4] if tc else s[2]),w-166,17,INK,3); y+=96
-	y+=8; var n:=Rect2(x,y,w,minf(104,R.end.y-y-34)); st.rr(n,Color(c,.16),8); h.draw_rect(Rect2(n.position,Vector2(4,n.size.y)),c); st.t(n.position+Vector2(20,28),"Mẹo",17,c.darkened(.2)); st.para(n.position+Vector2(20,53),q[5],w-36,16,INK,3); st.t(Vector2(x,R.end.y-14),str(pg*2+2),13,INK2,false,2,w)
+		h.cir(Vector2(x+130,y+24),12,c); st.t(Vector2(x+118,y+29),str(i+1),15,Color.WHITE,true,1,24); st.para(Vector2(x+152,y+30),fill(s[4] if tc else s[2]),w-166,17,INK,3); y+=96
+	y+=8; var n:=Rect2(x,y,w,minf(104,R.end.y-y-34)); st.rr(n,Color(c,.16),8); h.rec(Rect2(n.position,Vector2(4,n.size.y)),c); st.t(n.position+Vector2(20,28),"Mẹo",17,c.darkened(.2)); st.para(n.position+Vector2(20,53),q[5],w-36,16,INK,3); st.t(Vector2(x,R.end.y-14),str(pg*2+2),13,INK2,false,2,w)
 func net_pic(r:Rect2)->void: # so do: hai may noi qua may chu, goi tin chay qua lai
 	var y:=r.get_center().y; var A:=[Vector2(r.position.x+r.size.x*.16,y),Vector2(r.get_center().x,y-r.size.y*.12),Vector2(r.end.x-r.size.x*.16,y)]; var W:=HudStory.WH; var Y:=HudStory.YL
-	for i in 2: h.draw_dashed_line(A[i],A[i+1],Color(1,1,1,.35),2,8); for k in 3: var u:=fmod(st.now*.5+k/3.0,1.0); h.draw_circle(A[i].lerp(A[i+1],u if k!=1 else 1-u),4,Y if k!=1 else Hud.US)
-	st.rr(Rect2(A[0]-Vector2(48,32),Vector2(96,62)),Color(.16,.18,.2),6,W,2); h.draw_rect(Rect2(A[0]+Vector2(-14,30),Vector2(28,10)),W); h.draw_rect(Rect2(A[0]+Vector2(-28,40),Vector2(56,4)),W); st.rr(Rect2(A[2]-Vector2(50,26),Vector2(100,52)),Color(.16,.18,.2),10,W,2); h.draw_circle(A[2]+Vector2(42,0),3,W)
-	for i in 3: st.rr(Rect2(A[1]+Vector2(-40,-44+i*28),Vector2(80,24)),Color(.16,.18,.2),4,Y,2); h.draw_circle(A[1]+Vector2(28,-32+i*28),3,Color(.4,1,.5) if fmod(st.now+i*.3,1)<.6 else Color(.2,.4,.25))
+	for i in 2: h.draw_dashed_line(A[i],A[i+1],Color(1,1,1,.35),2,8); for k in 3: var u:=fmod(st.now*.5+k/3.0,1.0); h.cir(A[i].lerp(A[i+1],u if k!=1 else 1-u),4,Y if k!=1 else Hud.US)
+	st.rr(Rect2(A[0]-Vector2(48,32),Vector2(96,62)),Color(.16,.18,.2),6,W,2); h.rec(Rect2(A[0]+Vector2(-14,30),Vector2(28,10)),W); h.rec(Rect2(A[0]+Vector2(-28,40),Vector2(56,4)),W); st.rr(Rect2(A[2]-Vector2(50,26),Vector2(100,52)),Color(.16,.18,.2),10,W,2); h.cir(A[2]+Vector2(42,0),3,W)
+	for i in 3: st.rr(Rect2(A[1]+Vector2(-40,-44+i*28),Vector2(80,24)),Color(.16,.18,.2),4,Y,2); h.cir(A[1]+Vector2(28,-32+i*28),3,Color(.4,1,.5) if fmod(st.now+i*.3,1)<.6 else Color(.2,.4,.25))
 	st.t(Vector2(A[0].x-90,A[0].y+72),"Máy tính",16,W,true,1,180); st.t(Vector2(A[1].x-90,A[1].y+74),"Máy chủ web",16,Y,true,1,180); st.t(Vector2(A[2].x-90,A[2].y+72),"Điện thoại",16,W,true,1,180)

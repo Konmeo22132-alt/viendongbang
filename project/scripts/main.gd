@@ -13,10 +13,13 @@ func _ready()->void:
 	Do.m("hud"); Cfg.apply(self); cf=boot; boot={}
 	if OS.has_environment("CF") and not boot_probe: cf=str_to_var(OS.get_environment("CF"))
 	if cf.is_empty() and auto!="" and auto!="inp" and auto!="truyen" and auto!="cdui" and auto!="hd" and auto!="cu" and auto!="net" and boot_probe==false: cf={mode="skirmish",diff=int(OS.get_environment("DIFF")) if OS.has_environment("DIFF") else 1}
+	if cf.is_empty() and Do.thu()>=0: cf={mode="mission",id=Do.thu()}
 	if Net.back: Net.back=false; page="net"
 	if Cdich.back: Cdich.back=false; page="cd"
 	if Net.ask!="" and cf.is_empty(): page="net"; Cfg.v.ip=Net.ask; Net.ask=""; Net.act.call_deferred(self,"join")
 	war=War.new(); war.g=self; add_child(war); state="play" if not cf.is_empty() else "menu"; war.start(cf); Do.m("war")
+	if Do.thu()>=0: war.ai(0,2)
+	if state=="play" and (Net.web() or touch or OS.has_environment("TACH")): hud.tach()
 	if auto=="ft":
 		var pb:=Probe.new(); add_child(pb)
 		if boot_probe: pb.g=self; pb.s=sim; print("sau   ",pb.sum()); pb.ck("tai lai giong truoc",str(pb.sum())==Net.note); await get_tree().create_timer(6).timeout; print("chay tiep t=%.0f quan %d"%[sim.time,roster().size()]); get_tree().quit()
@@ -66,7 +69,8 @@ func describe()->String:
 	var b:=""; for k in c: if b=="" or c[k]>c[b]: b=k
 	return "%s · %s · %d người · %s%s"%[q.name,sim.KIND[q.kind][0].to_lower()+(" "+Doi.RANK[q.sk].to_lower() if q.sk>0 else ""),q.alive().size(),b," · SẮP HẾT ĐẠN" if am*2>=q.alive().size() else ""]
 var kf:=0
-func _process(_d:float)->void:
+func _process(_d:float)->void: Do.khung(self); var _t:=Do.b(); _chay(_d); Do.e("main",_t)
+func _chay(_d:float)->void:
 	if kf<15: Do.frame(kf); kf+=1
 	if kf==2: fx.lights[0][0].position=rig.focus+Vector3(0,3,0); fx.lights[0][0].omni_range=70 # bien dich san ban "co den no" luc con man cho, khoi khung o phat sung dau
 	if kf==5: fx.lights[0][0].omni_range=22; uncover()
@@ -343,7 +347,9 @@ func _auto()->void:
 	kk.sort_custom(func(m,n): return m[0]>n[0]); print("ha nhieu nhat ",kk.slice(0,8))
 	var w:={}; for u in sim.units: if u.st==Unit.ALIVE: w[u.why]=w.get(u.why,0)+1
 	print(w); get_tree().quit()
+func _tl(p:Vector2)->Vector2: return get_viewport().get_final_transform()*p # toa do ve -> toa do cua so, cho chuot ao
 func _click(p:Vector2,b:int,q:=Vector2.INF)->void:
+	p=_tl(p); if q!=Vector2.INF: q=_tl(q)
 	for dn in [true,false]:
 		var e:=InputEventMouseButton.new(); e.button_index=b; e.pressed=dn; e.position=p if dn or q==Vector2.INF else q; e.global_position=e.position; var m:=InputEventMouseMotion.new(); m.position=e.position; m.global_position=e.position; Input.parse_input_event(m); await get_tree().create_timer(.12,true,false,true).timeout; Input.parse_input_event(e); await get_tree().create_timer(.12,true,false,true).timeout
 func _key(k:int)->void:
@@ -415,7 +421,7 @@ func _dtest()->void: # trang chon doi: bam doi, bam tan binh, keo tha, doi cho
 	var p:=_btn("dv:%d"%id); var q:=_btn("ds:%d"%S[0]); var e:=InputEventMouseButton.new(); e.button_index=1; e.pressed=true; e.position=p; e.global_position=p; await _mv(p); Input.parse_input_event(e); await _w(.1); await _mv(p.lerp(q,.6)); await _snap("s5c"); await _mv(q); e=e.duplicate(); e.pressed=false; e.position=q; e.global_position=q; Input.parse_input_event(e); await _w(.1); print("keo vao cho 1: ",T.lo[S[0]]==id," ",T.lo)
 	await _click(_btn("ds:%d"%S[1]),1); await _w(.1); await _click(_btn("dv:%d"%id),1); await _w(.1); print("doi cho 1 sang 2: ",T.lo[S[1]]==id and T.lo.count(id)==1," ",T.lo); await _click(_btn("da:auto"),1); await _w(.1); print("may xep lai: ",T.lo==Doi.auto(T.mi))
 func _w(x:float)->void: await get_tree().create_timer(x,true,false,true).timeout
-func _mv(p:Vector2)->void: var m:=InputEventMouseMotion.new(); m.position=p; m.global_position=p; Input.parse_input_event(m); await _w(.15)
+func _mv(p:Vector2)->void: p=_tl(p); var m:=InputEventMouseMotion.new(); m.position=p; m.global_position=p; Input.parse_input_event(m); await _w(.15)
 func _nett()->void: # hai ban chay tren cung may, chi nghe 127.0.0.1
 	var h:=OS.get_environment("ROLE")=="host"; Cfg.v.ip=OS.get_environment("JOIN") if OS.has_environment("JOIN") else "127.0.0.1"
 	if state=="menu" and stage==5: _netcd2(h); return
@@ -554,7 +560,7 @@ func _cdui()->void: # chup cac trang cua chien dich
 func _truyen()->void: # thu giao dien cot truyen bang chuot ao
 	if OS.has_environment("SAU"): # chuong VI, vao thang tu tien trinh da xong 25 phan cu
 		if stage==0:
-			get_tree().paused=true; Cfg.v.camp=25; await _w(.5); await _click(_btn("pg:camp"),1); await _w(1.5); await _snap("s1"); await _click(_btn("ch:5"),1); await _w(2.2); await _snap("s4"); print("trang chuong: ",page," phan ",hud.st.mi)
+			get_tree().paused=true; Cfg.v.camp=25; await _w(.5); await _click(_btn("pg:camp"),1); await _mv(Vector2(5,5)); await _w(2.0); await _snap("s1"); await _click(_btn("ch:5"),1); await _w(2.2); await _snap("s4"); print("trang chuong: ",page," phan ",hud.st.mi)
 			stage=1; await _click(_btn("doi:25"),1); await _w(.8); await _snap("s5a"); await _click(_btn("go:camp:25"),1); await _w(8); print("khong nap duoc"); get_tree().quit()
 		else:
 			print("vao tran: ",war.cf," vung ",Biome.cur," ",state); await _w(7); await _snap("s7"); war.cf.id=29; war.M=Story.M[29]; sim.lost=[20,90]; war.end(0); await _w(3.6); await _snap("s10"); print("camp ",Cfg.v.camp," tong ",Story.total()); page="camp"; get_tree().paused=true; await _w(1.5); await _snap("s12"); get_tree().quit()

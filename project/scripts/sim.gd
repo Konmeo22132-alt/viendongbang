@@ -343,7 +343,7 @@ func upd(u:Unit,d:float)->void:
 		if u.help==null or u.help.acta!="heal": u.bleed-=d
 		u.anim(d); if u.bleed<=0: drop(u); die(u,"")
 		return
-	if time>u.next: think(u)
+	if time>u.next: var _z:=Do.b(); think(u); Do.e("nghi",_z)
 	u.react-=d; u.cd-=d; u.flash-=d
 	if u.pend and time>=u.pend[0]:
 		var q:Vector3=u.pend[1]+Vector3(randf_range(-1.4,1.4),0,randf_range(-1.4,1.4)); shells.append([time+1.5,q+Vector3(0,.15,0),"gren",u,null]); fx.tracer(u.eye(),q,Color(.12,.12,.1),true,0,u.pos.distance_to(q)/1.3); u.pend=null
@@ -482,7 +482,7 @@ func _process(d:float)->void:
 	if puppet: pup(d); return
 	if fast: # chay thu khong man hinh: buoc co dinh, lap nhieu buoc moi khung
 		for i in maxi(1,int(Engine.time_scale)): step(.066); ground.q=[[],[],[]]; fx.puffs.clear(); fx.trs.clear(); fx.glows.clear(); fx.sparks.clear(); fx.chunks.clear(); fx.fires.clear(); fx.sq.clear(); fx.rings.clear(); fx.smold.clear(); fx.jets.clear(); fx.embers.clear()
-	else: step(minf(d,.08))
+	else: var _t:=Do.b(); step(minf(d,.08)); Do.e("sim",_t)
 func pup(d:float)->void: # may khach: noi suy theo tin cua may chu
 	time+=d; _smokes(); var k:=1-exp(-d*11)
 	for u in units:
@@ -500,9 +500,19 @@ func pup(d:float)->void: # may khach: noi suy theo tin cua may chu
 	for f in town.flags: f.node.rotation.y=.6+sin(time*2.1+f.p.x)*.16
 	if dmgt<time: dmgt=time+4; _prune()
 	_draw_units(d)
+var nhe:=Net.web() or OS.has_environment("NHE"); var nl:=0
 func step(d:float)->void:
 	time+=d; _smokes(); var t0:=Time.get_ticks_usec(); fx.on=rec; fx.out=netq; works.adv(d); if time>raze_t: raze_t=time+.5; razing()
-	for u in units: upd(u,d)
+	var _t:=Do.b()
+	if nhe and d<.045: # may yeu: linh ngoai man hinh cap nhat cach khung, moi lan gap doi thoi gian
+		var c:=rig.focus; var R:=rig.size*rig.size*1.7; nl=1-nl
+		for i in units.size():
+			if i>=units.size(): break
+			if units[i].pos.distance_squared_to(c)<R: upd(units[i],d)
+			elif i&1==nl: upd(units[i],d*2)
+	else:
+		for u in units: upd(u,d)
+	Do.e("linh",_t)
 	prof[0]+=Time.get_ticks_usec()-t0; t0=Time.get_ticks_usec()
 	for v in vehs.duplicate():
 		upv(v,d); if v.kind=="truck" and not v.dead: _truck(v,d)
@@ -527,7 +537,7 @@ func step(d:float)->void:
 		if flagt>=.2: flags_(flagt); flagt=0.0
 		prof[2]+=Time.get_ticks_usec()-t0; prof[3]+=1
 		for t in 2: if tickets[t]<=0: over=1-t; fx.ui("radio",0)
-	if not fast: _draw_units(d)
+	if not fast: _t=Do.b(); _draw_units(d); Do.e("velinh",_t)
 	else: _marks()
 func _marks()->void:
 	for v in vehs: # nho cho phao dich vua lo, de con lan ra ma danh

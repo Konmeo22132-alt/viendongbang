@@ -154,7 +154,12 @@ func explosion(p:Vector3,s:float,snow:=true)->void: # s ~ be rong tinh bang met
 		var x:=puff(p+Vector3(randf_range(-.12,.12)*s,s*(.12+i*.075),randf_range(-.12,.12)*s),s*(.36+i*.045),Color(.30,.275,.26,.88),5.5+i*1.3+s*.3,Vector3(-.5,1.25+i*.14,.35),.55); x.lit=.55+s*.03; x.dr=.35; x.f1=x.f0+randf_range(9,14)
 	if s>7: for i in 2: puff(p+Vector3(0,s*.4,0),s*(.62+i*.12),Color(.50,.48,.47,.34),9.5+i*2,Vector3(-.95,.9+i*.3,.6),.4).dr=.04 # man khoi mong o lai lau
 	shake=minf(1.5,shake+s*.04*clampf(1.4-Vector2(p.x-rig.focus.x,p.z-rig.focus.z).length()/60,0,1))
-func _process(d:float)->void:
+func _process(d:float)->void: var _t:=Do.b(); _chay(d); Do.e("fx",_t)
+var cr:=Vector3.RIGHT; var cu:=Vector3.UP; var c0:=Vector3.ZERO; var hw:=99.0; var hh:=99.0
+func thay(p:Vector3,r:=2.0)->bool: # co nam trong khung hinh khong
+	var q:=p-c0; return absf(q.dot(cr))<hw+r and absf(q.dot(cu))<hh+r
+func _chay(d:float)->void:
+	var vs:Vector2=rig.get_viewport().get_visible_rect().size; cr=rig.cam.global_basis.x; cu=rig.cam.global_basis.y; c0=rig.focus; hh=rig.size*.5; hw=hh*vs.x/maxf(vs.y,1)
 	ambient(d); fl=move_toward(fl,0,d*1.1); if grade: grade.material.set_shader_parameter("fl",fl)
 	pm.set_shader_parameter("sunv",Vector2(rig.right().dot(SUN),.55).normalized()); pm.set_shader_parameter("suncol",rig.sun.light_color)
 	now+=d; gk=move_toward(gk,gust,d*.5); gx+=Vector2(-17,9)*gk*d; sm.set_shader_parameter("gx",gx); sm.set_shader_parameter("gk",gk); dm.set_shader_parameter("now",now); shake=move_toward(shake,0,d*2.2); sm.set_shader_parameter("now",now); sm.set_shader_parameter("focus",rig.focus); sm.set_shader_parameter("span",maxf(24,rig.size*1.9)); sm.set_shader_parameter("px",rig.size/720)
@@ -164,6 +169,7 @@ func _process(d:float)->void:
 		else: k+=1
 	fires=fires.filter(func(f): return f.size()<5 or f[4]>now)
 	for f in fires:
+		if not thay(f[0],16): continue
 		if randf()<d*9: flame(f[0]+Vector3(randf_range(-.6,.6),randf_range(0,.5),randf_range(-.6,.6)),f[3]*randf_range(.35,.75),randf_range(.45,.9))
 		if randf()<d*4: ember(f[0]+Vector3(0,.6,0),1)
 		if randf()<d*3: spark(f[0]+Vector3(0,.6,0),1,2.2,Vector3(0,1.1,0))
@@ -171,11 +177,12 @@ func _process(d:float)->void:
 		if randf()<d*12: flash(Vector3(f[0].x,maxf(.08,f[0].y-1.2),f[0].z),f[3]*randf_range(2.2,3),Color(.15,.065,.015),.16,2)
 	jets=jets.filter(func(j): return j[1]>now)
 	for j in jets:
+		if not thay(j[0],16): continue
 		for i in 2: if randf()<d*38: flame(j[0]+Vector3(randf_range(-.2,.2),0,randf_range(-.2,.2)),j[2]*randf_range(.8,1.5),randf_range(.22,.42),Vector3(randf_range(-.8,.8),randf_range(10,17)*j[2],randf_range(-.8,.8)))
 		if randf()<d*20: spark(j[0]+Vector3(0,1,0),2,7,Vector3(0,1.6,0))
 		if randf()<d*14: flash(Vector3(j[0].x,.08,j[0].z),9,Color(.34,.13,.02),.14,2); light(j[0]+Vector3(0,3,0),4.5,.2)
 	smold=smold.filter(func(j): return j[1]>now)
-	for j in smold: if now>j[2]: j[2]=now+randf_range(.45,.8); puff(j[0]+Vector3(randf_range(-.5,.5),.15,randf_range(-.5,.5))*j[3],1.5+j[3]*1.3,Color(.44,.42,.41,.40),randf_range(3.2,5.0),Vector3(-.55,1.3,.35),.22).dr=.15
+	for j in smold: if now>j[2] and thay(j[0],16): j[2]=now+randf_range(.45,.8); puff(j[0]+Vector3(randf_range(-.5,.5),.15,randf_range(-.5,.5))*j[3],1.5+j[3]*1.3,Color(.44,.42,.41,.40),randf_range(3.2,5.0),Vector3(-.55,1.3,.35),.22).dr=.15
 	var fw:Vector3=rig.fwd(); var nf:=0; var ns:=0; k=0
 	while k<puffs.size():
 		var x:=puffs[k]; x.t+=d
@@ -184,7 +191,7 @@ func _process(d:float)->void:
 	if Engine.get_frames_drawn()%3==0: puffs.sort_custom(func(a,b): return a.dep>b.dep)
 	var nr:=0; var so:=SUN*1.42
 	for x in puffs:
-		if x.t<0: continue
+		if x.t<0 or not thay(x.p,maxf(x.s0,x.s1)+6): continue
 		var u:=x.t/x.life; var s:=lerpf(x.s0,x.s1,1-pow(1-u,2.2)); var al:=(minf(1,u*9)*(1-u*u)) if x.fade else 1.0; var cu:=Color(lerpf(x.f0,x.f1,u) if not x.fire else (pow(u,.92)*60 if not x.fade else lerpf(x.f0,x.f1,u)),al,x.b,x.r)
 		if x.fire:
 			if nf<150: mf.set_instance_transform(nf,Transform3D(Basis().scaled(Vector3.ONE*s),x.p)); mf.set_instance_color(nf,x.c); mf.set_instance_custom_data(nf,cu); nf+=1
@@ -211,13 +218,13 @@ func _process(d:float)->void:
 			t.tl+=st; var tn:=0
 			while t.tl>t.trail and tn<14: t.tl-=t.trail; tn+=1; puff(t.p-t.d*t.tl,randf_range(.55,.95),Color(.88,.88,.9,.62),randf_range(1.0,1.9),Vector3(randf_range(-.3,.3),.35,randf_range(-.3,.3)),.3)
 			glows.append([t.p,1.1,Color(2.4,1.2,.35),.02,.02,1])
-		if g<700: mg.set_instance_transform(g,Transform3D(Basis(t.d*t.len,Vector3(0,maxf(t.w,rig.size*.0022),0),Vector3(0,0,1)),t.p)); mg.set_instance_color(g,t.c); mg.set_instance_custom_data(g,Color(0,0,0,0)); g+=1
+		if g<700 and thay(t.p,t.len): mg.set_instance_transform(g,Transform3D(Basis(t.d*t.len,Vector3(0,maxf(t.w,rig.size*.0022),0),Vector3(0,0,1)),t.p)); mg.set_instance_color(g,t.c); mg.set_instance_custom_data(g,Color(0,0,0,0)); g+=1
 		k+=1
 	k=0
 	while k<glows.size():
 		var q=glows[k]; q[3]-=d
 		if q[3]<=0: glows[k]=glows[-1]; glows.pop_back(); continue
-		if g<700:
+		if g<700 and thay(q[0],q[1]):
 			var w:float=q[3]/q[4]; var cc:Color=q[2]; cc.a*=w; var bs:=Basis().scaled(Vector3.ONE*q[1])
 			if q[5]==3: bs=Basis(q[6]*q[1],Vector3(0,q[1]*.62,0),Vector3(0,0,1)); cc.a=1
 			mg.set_instance_transform(g,Transform3D(bs,q[0])); mg.set_instance_color(g,cc); mg.set_instance_custom_data(g,Color(q[5],q[7] if q.size()>7 else 0.0,0,0)); g+=1
@@ -228,14 +235,14 @@ func _process(d:float)->void:
 		if q[2]<=0: sparks[k]=sparks[-1]; sparks.pop_back(); continue
 		q[1].y-=9.8*d; q[0]+=q[1]*d
 		if q[0].y<.04: q[0].y=.04; q[1]=Vector3(q[1].x*.5,absf(q[1].y)*.35,q[1].z*.5)
-		if g<700: var w:float=q[2]/q[3]; mg.set_instance_transform(g,Transform3D(Basis(q[1]*.045+Vector3(.01,.01,0),Vector3(0,maxf(.05,rig.size*.0018),0),Vector3(0,0,1)),q[0])); mg.set_instance_color(g,Color(2.8,.6+1.5*w,.12+.6*w*w,w)); mg.set_instance_custom_data(g,Color(0,0,0,0)); g+=1
+		if g<700 and thay(q[0]): var w:float=q[2]/q[3]; mg.set_instance_transform(g,Transform3D(Basis(q[1]*.045+Vector3(.01,.01,0),Vector3(0,maxf(.05,rig.size*.0018),0),Vector3(0,0,1)),q[0])); mg.set_instance_color(g,Color(2.8,.6+1.5*w,.12+.6*w*w,w)); mg.set_instance_custom_data(g,Color(0,0,0,0)); g+=1
 		k+=1
 	k=0
 	while k<embers.size(): # tan lua bay len, chap chon
 		var q=embers[k]; q[2]-=d
 		if q[2]<=0: embers[k]=embers[-1]; embers.pop_back(); continue
 		q[1].x+=sin(now*3+q[4])*d*2.2; q[1].y*=1-d*.35; q[0]+=q[1]*d
-		if g<700: var w:float=q[2]/q[3]*(.65+.35*sin(now*17+q[4]*5)); mg.set_instance_transform(g,Transform3D(Basis(q[1]*.05+Vector3(.01,.02,0),Vector3(0,maxf(.035,rig.size*.0014),0),Vector3(0,0,1)),q[0])); mg.set_instance_color(g,Color(2.2,.75,.16,w*.9)); mg.set_instance_custom_data(g,Color(0,0,0,0)); g+=1
+		if g<700 and thay(q[0]): var w:float=q[2]/q[3]*(.65+.35*sin(now*17+q[4]*5)); mg.set_instance_transform(g,Transform3D(Basis(q[1]*.05+Vector3(.01,.02,0),Vector3(0,maxf(.035,rig.size*.0014),0),Vector3(0,0,1)),q[0])); mg.set_instance_color(g,Color(2.2,.75,.16,w*.9)); mg.set_instance_custom_data(g,Color(0,0,0,0)); g+=1
 		k+=1
 	k=0
 	while k<chunks.size(): # manh vang keo duoi khoi
