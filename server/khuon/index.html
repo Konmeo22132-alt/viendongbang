@@ -46,6 +46,10 @@ p{margin:.5em 0 1.3em;font-size:clamp(15px,1.7vw,20px);color:#c9cdcb;max-width:3
 (function(P){if(!P)return;var g=P.shaderSource,tat=['LIGHTMAP','LIGHT_DIRECTIONAL','LIGHT_OMNI','LIGHT_SPOT','LIGHT_AREA','FOG'].map(function(k){return '#define DISABLE_'+k+'\n'}).join('');
 P.shaderSource=function(s,m){var d=m.slice(0,900);if(d.indexOf('#define USE_RADIANCE_MAP')>0&&d.indexOf('#define DISABLE_LIGHT_')<0){var n=m.indexOf('\n')+1;m=m.slice(0,n)+tat+m.slice(n);}return g.call(this,s,m);};
 })(window.WebGL2RenderingContext&&WebGL2RenderingContext.prototype);
+(function(){ // dien thoai: man hinh 3x ve rat nang va ton bo nho, gioi han 2x
+var d=Object.getOwnPropertyDescriptor(window,'devicePixelRatio');if(!d||!d.get||!d.configurable||!matchMedia('(pointer: coarse)').matches)return;
+Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:function(){return Math.min(2,d.get.call(window));}});
+})();
 window.vdbCho=function(s){var c=document.getElementById('cho');c.hidden=!s;if(s)c.querySelector('b').textContent=s;};
 </script>
 <script src="godot.js"></script>
@@ -58,17 +62,23 @@ function hong(s){vdbCho('');nut.disabled=true;nut.textContent='Không chạy đ�
 // sau moi cu cham trinh duyet gui them mot cu bam chuot gia, game se tuong nguoi choi doi sang chuot
 var cu=-1e9;['touchstart','touchend'].forEach(function(k){addEventListener(k,function(e){cu=e.timeStamp;},true);});
 ['mousedown','mouseup','mousemove'].forEach(function(k){addEventListener(k,function(e){if(e.target===$('canvas')&&e.timeStamp-cu<1500)e.stopImmediatePropagation();},true);});
+// giu man hinh sang khi choi (can https), hoi lai truoc khi lo tay dong trang
+var khoa=null,roi=false;function giu(){if(navigator.wakeLock&&document.visibilityState==='visible'&&document.body.classList.contains('dangchoi'))navigator.wakeLock.request('screen').then(function(k){khoa=k;}).catch(function(){});}
+document.addEventListener('visibilitychange',giu);
+addEventListener('beforeunload',function(e){if(!roi&&document.body.classList.contains('dangchoi')){e.preventDefault();e.returnValue='';}});
+$('canvas').addEventListener('webglcontextlost',function(){roi=true;var c=$('cho');c.hidden=false;c.innerHTML='<div><b>Trình duyệt đã thu hồi bộ nhớ đồ họa</b><button id="lai" style="font:inherit;padding:14px 28px;border:0;background:#f0b73a;color:#0d0d0f">Tải lại game</button></div>';$('lai').onclick=function(){location.reload();};});
 addEventListener('contextmenu',function(e){e.preventDefault();});
 if(typeof Engine==='undefined'){hong('Chưa tải được game. Hãy tải lại trang.');return;}
 var thieu=Engine.getMissingFeatures({threads:false});
 if(thieu.length){hong('Trình duyệt thiếu: '+thieu.join(', ')+'. Hãy cập nhật, hoặc dùng Chrome, Edge, Firefox bản mới.');return;}
 var may=new Engine({canvas:$('canvas'),executable:'godot',mainPack:'game.pck',args:['--main-pack','game.pck'],canvasResizePolicy:2,experimentalVK:true,focusCanvas:true,fileSizes:window.CO||{},onProgress:function(a,b){if(b>0){var p=Math.min(1,a/b);i.style.width=(p*100)+'%';nut.textContent='Đang tải '+Math.round(p*100)+'%';}}});
+window.vdbSach=function(){fetch('sach.pck').then(function(r){if(!r.ok)throw 0;return r.arrayBuffer();}).then(function(b){may.copyToFS('/tmp/sach.pck',b);window.vdbS='co';}).catch(function(){window.vdbS='loi';});};
 Promise.all([may.init('godot'),may.preloadFile('game.pck','game.pck')]).then(function(){
-i.style.width='100%';nut.disabled=false;nut.textContent=ma.length===5?'VÀO PHÒNG '+ma:'CHƠI';ghi.textContent=cham?'Nên chơi khi điện thoại nằm ngang.':'';nut.focus();
+i.style.width='100%';nut.disabled=false;nut.textContent=ma.length===5?'VÀO PHÒNG '+ma:'CHƠI';ghi.textContent=cham?(/iPhone|iPod/.test(navigator.userAgent)&&!navigator.standalone?'Muốn chơi toàn màn hình: bấm Chia sẻ, chọn Thêm vào MH chính, rồi mở từ biểu tượng.':'Nên chơi khi điện thoại nằm ngang.'):'';nut.focus();
 nut.onclick=function(){
 nut.disabled=true;nut.textContent='Đang mở...';vdbCho('Đang chuẩn bị hình ảnh');
 if(cham&&document.documentElement.requestFullscreen){document.documentElement.requestFullscreen({navigationUI:'hide'}).then(function(){if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(function(){});}).catch(function(){});}
-setTimeout(function(){may.start().then(function(){document.body.classList.add('dangchoi');$('mo').remove();}).catch(function(e){hong('Lỗi khi mở game: '+(e&&e.message||e));});},60);
+setTimeout(function(){may.start().then(function(){document.body.classList.add('dangchoi');$('mo').remove();giu();}).catch(function(e){hong('Lỗi khi mở game: '+(e&&e.message||e));});},60);
 };}).catch(function(e){hong('Tải bị ngắt: '+(e&&e.message||e)+'. Hãy tải lại trang.');});
 })();
 </script>

@@ -17,3 +17,4 @@ __pycache__/
 dist/
 # ban web dong goi tu tools/dong_goi_web.sh
 server/web/
+server/phien-ban

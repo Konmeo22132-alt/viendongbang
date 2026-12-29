@@ -21,6 +21,12 @@
 
 Đo lại: thêm `?do=1` vào địa chỉ rồi xem console.
 
+## Riêng cho điện thoại
+- Trang Cài đặt có bản nút to (`Hud._set_touch`), bỏ cột phím.
+- Chế độ hai người có nút "Chỉ chỗ" thay phím Z.
+- Độ nét màn hình giới hạn 2x để nhẹ máy. Màn hình không tự tắt khi chơi (cần https). Trình duyệt thu hồi bộ nhớ đồ họa thì hiện nút tải lại.
+- iPhone không cho trang web toàn màn hình: trang tải nhắc thêm vào màn hình chính.
+
 ## Còn thiếu
 - Chưa thử trên điện thoại thật, iPhone, VPS thật và Cloudflare Tunnel thật.
-- Lần đầu phải tải khoảng 35 MB.
+- Lần đầu phải tải khoảng 23 MB. Hình động của sách (14 MB, `sach.pck`) chỉ tải khi mở sách.

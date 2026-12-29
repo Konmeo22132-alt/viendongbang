@@ -22,6 +22,9 @@ jobs:
           curl -fsSL -o e/l.zip "$G/Godot_v4.8-stable_linux.x86_64.zip"
           curl -fsSL -o e/w.zip "$G/Godot_v4.8-stable_win64.exe.zip"
           unzip -q e/l.zip -d e && unzip -q e/w.zip -d e
+          curl -fsSL -o e/t.tpz "$G/Godot_v4.8-stable_export_templates.tpz"
+          unzip -p e/t.tpz templates/web_nothreads_release.zip > e/web.zip && rm e/t.tpz
+          echo "db4f4b1b66353f7e33e0f190dc2e608e50970a1995e8ad9628e8d2852e57105a  e/web.zip" | sha256sum -c
           echo "8c7728414c31641c0ce9411dc0e00f2f06915890d7fbf94e63b6592379ee491c  e/Godot_v4.8-stable_win64.exe" | sha256sum -c
       - name: Dong goi
         run: |
@@ -31,9 +34,16 @@ jobs:
           timeout 120 "$L" --headless --path project -s "$PWD/tools/goi.gd" -- "$PWD/dist/game.pck" | tee goi.log
           ! grep -q LOI goi.log
           python3 tools/goi_exe.py e/Godot_v4.8-stable_win64.exe dist/game.pck dist
+      - name: Dong goi ban web
+        run: |
+          L=$PWD/e/Godot_v4.8-stable_linux.x86_64; mkdir -p server/web
+          timeout 120 "$L" --headless --path project -s "$PWD/tools/goi.gd" -- "$PWD/server/web/game.pck" khong-sach
+          timeout 120 "$L" --headless --path project -s "$PWD/tools/goi.gd" -- "$PWD/server/web/sach.pck" sach
+          pip install --quiet pillow
+          python3 tools/goi_web.py e/web.zip dist
       - name: Dang ban phat hanh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --draft --title "Salient ${GITHUB_REF_NAME#v}" --generate-notes dist/Salient.zip dist/Salient.pck dist/ban.json
+          gh release create "$GITHUB_REF_NAME" --draft --title "Salient ${GITHUB_REF_NAME#v}" --generate-notes dist/Salient.zip dist/Salient.pck dist/Salient-may-chu.tar.gz dist/ban.json
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest

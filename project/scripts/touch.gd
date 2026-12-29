@@ -67,6 +67,7 @@ func own(p:Vector2):
 	return b
 func tap(p:Vector2)->void:
 	g.floor_=0
+	if g.mode=="ping": g.cmd(["ping",g.world_at(p)*Vector3(1,0,1)]); g.mode=""; return
 	if g.mode!="": g.mode_click(); return
 	if g.sel.size()>0 and g.pick_e(p)!=null: g.order(p); return
 	var q=own(p)
@@ -78,6 +79,7 @@ func act(k:String)->void:
 		"box": boxm=not boxm; g.mode=""
 		"all": g.sel=g.roster()
 		"none": g.sel=[]; g.mode=""
+		"ping": g.mode="" if g.mode=="ping" else "ping"; boxm=false
 		"rot": g.rig.tyaw-=PI/2
 		"slow": if not g.war.net: Engine.time_scale=.35 if Engine.time_scale>.9 else 1.0
 		"pause": g.toggle_pause()
@@ -96,6 +98,7 @@ func column(W:float,ms:float,tu)->void:
 	if tu==null or not tu.hide("mua"): L.append(["tc:buy","Gọi quân",open])
 	L.append_array([["tc:box","Khung",boxm],["tc:all","Tất cả",false],["tc:rot","Xoay",false]])
 	if g.war.net==null: L.append(["tc:slow","Chậm",Engine.time_scale<.9])
+	if g.war.co: L.append(["tc:ping","Chỉ chỗ",g.mode=="ping"])
 	L.append(["tc:pause","Menu",false])
 	for q in L: key(Rect2(x,y,78,54),q[0],q[1],q[2],true,13); y+=59
 func buy(W:float,ms:float)->void:
@@ -118,6 +121,7 @@ func hint(W:float,H:float)->void:
 	var s:=""
 	if boxm: s="Kéo ngón tay quanh các đội muốn chọn"
 	elif g.mode.begins_with("b:"): s=("Kéo ngón tay để vẽ %s" if Works.K[g.mode.substr(2)].l>0 else "Chạm chỗ muốn đặt %s, kéo để xoay hướng")%Works.K[g.mode.substr(2)].n.to_lower()
+	elif g.mode=="ping": s="Chạm nơi muốn chỉ cho đồng đội"
 	elif g.mode=="fire": s="Chạm vào điểm cần bắn"
 	elif g.mode=="attack": s="Chạm nơi muốn tiến công"
 	elif g.mode.begins_with("tw:"): s=Twist.AB[g.mode.substr(3)][2]

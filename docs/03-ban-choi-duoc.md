@@ -45,7 +45,7 @@ main (điều khiển) · war (luật, nhiệm vụ) · tutor (huấn luyện) �
 | `KH=1 NG="60 40 3 10 11" tools/mang.sh` | như trên, giả lập trễ 60 ms, rung 40 ms, mất 3% gói, đứt 11 giây |
 | `SV=ws://127.0.0.1:18090 tools/mang.sh` | như trên, đi qua máy chủ web |
 | `node server/thu.js` | kiểm máy chủ web |
-| `tools/dong_goi_web.sh` | dựng `server/web` và `dist/Salient-may-chu.zip`; `NHANH=1` để thử nhanh |
+| `tools/dong_goi_web.sh` | dựng `server/web` và `dist/Salient-may-chu.tar.gz`; `NHANH=1` để thử nhanh |
 | `node tools/web_thu.js URL "kế hoạch"` | bấm thử bản web trong Edge ẩn, giả điện thoại nằm ngang; `M=pc` giả máy tính, `GL=1` đo lệnh WebGL |
 | `tools/web_app.sh "kế hoạch"` | bản app mở phòng, trình duyệt vào bằng link mời |
 | `tools/play.sh hd ""`, `cu ""` | tự chơi huấn luyện, thử cảm ứng (`TOUCH=1`) |

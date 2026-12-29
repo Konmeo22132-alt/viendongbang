@@ -138,5 +138,6 @@ setInterval(() => { // giu duong ham mo va don phong chet
     else if (!r.g && r.key2 && t - (r.left || t) > HOLD) r.key2 = ''; // nguoi cu khong quay lai: mo cho nguoi moi
   }
 }, 20e3);
+process.on('SIGTERM', () => process.exit(0));
 process.on('uncaughtException', e => log('loi', e.stack || e));
 srv.listen(PORT, HOST, () => log('dang chay o cong ' + PORT + (fs.existsSync(path.join(WEB, 'index.html')) ? '' : ' (chua co ban web trong thu muc web)')));

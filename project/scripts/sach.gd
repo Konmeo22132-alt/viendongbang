@@ -18,15 +18,25 @@ const P:=[
 [3,"Đào hào","hao","Lính trong hào rất khó bị hạ. Công binh đào nhanh gấp đôi.",[["key","trench","Chọn Công binh, bấm {trench}.","tap","Chọn Công binh, chạm Đào hào."],["drag","","Giữ chuột trái và kéo thành đường.","swipe","Kéo ngón tay thành đường."]],"Thêm dây thép gai phía trước hào để làm chậm địch."],
 [3,"Kho và trạm","kho","Công trình căn cứ giúp quân ở lại tiền tuyến lâu hơn.",[["lmb","","Mở thẻ Căn cứ, chọn Kho tiếp tế.","tap","Chạm Gọi quân, mở thẻ Căn cứ, chọn Kho."],["lmb","","Bấm nơi muốn đặt, đợi lính xây.","tap","Chạm nơi muốn đặt, đợi lính xây."]],"Đội hiện chữ SẮP HẾT ĐẠN thì đưa về gần kho hoặc xe tiếp tế."],
 [4,"Chơi với bạn bè","","Máy tính, trình duyệt và điện thoại vào chung một phòng được.",[["lmb","","Chơi mạng, Tạo phòng, rồi Chép đường dẫn.","tap","Chơi mạng, Tạo phòng, rồi Chép đường dẫn."],["wait","","Bạn bè mở đường dẫn hoặc nhập mã 5 ký tự.","wait","Bạn bè mở đường dẫn hoặc nhập mã 5 ký tự."],["lmb","","Chủ phòng chọn bản đồ và bấm Bắt đầu.","tap","Chủ phòng chọn bản đồ và bấm Bắt đầu."]],"Chủ phòng nên là máy khỏe nhất. Rớt mạng thì trận chờ hai phút."],
-[4,"Hai người chống hai máy","","Bạn và một người bạn cùng phe, đánh hai chỉ huy địch trên bản đồ Bốn Cửa Ô.",[["lmb","","Một người bấm Tạo phòng cùng mạng (LAN).","tap","Một người bấm Tạo phòng trên máy chủ web."],["lmb","","Người kia mở Chơi mạng, bấm vào phòng hiện ra.","tap","Người kia mở Chơi mạng, bấm vào phòng hiện ra."],["key","ping","Trỏ chuột rồi bấm {ping} để chỉ chỗ cho bạn.","tap","Chạm Gửi 50 điểm khi bạn mình thiếu điểm."]],"Mỗi người có quân và điểm riêng. Bạn rớt mạng thì máy giữ quân thay tới khi bạn vào lại."]]
+[4,"Hai người chống hai máy","","Bạn và một người bạn cùng phe, đánh hai chỉ huy địch trên bản đồ Bốn Cửa Ô.",[["lmb","","Một người bấm Tạo phòng cùng mạng (LAN).","tap","Một người bấm Tạo phòng trên máy chủ web."],["lmb","","Người kia mở Chơi mạng, bấm vào phòng hiện ra.","tap","Người kia mở Chơi mạng, bấm vào phòng hiện ra."],["key","ping","Trỏ chuột rồi bấm {ping} để chỉ chỗ cho bạn.","tap","Chạm Chỉ chỗ rồi chạm bản đồ để chỉ cho bạn."]],"Mỗi người có quân và điểm riêng. Bạn rớt mạng thì máy giữ quân thay tới khi bạn vào lại."]]
 const PAPER:=Color(.905,.875,.80); const INK:=Color(.13,.12,.11); const INK2:=Color(.36,.33,.29)
 var h:Hud; var g; var st:HudStory; var pg:=-1; var old:=-1; var fT:=-9.0; var pT:=0.0; var tx:Texture2D; var txk:=""; var load_:=0
 func go(i:int)->void:
 	i=clampi(i,-1,P.size()-1); if i==pg: return
 	old=pg; pg=i; fT=st.now; pT=st.now; txk=""; tx=null; load_=0
+static var goi:="" # ban web: "" chua tai, tai, co, loi. Hinh dong de rieng de lan dau vao game nhanh hon
+func tai()->bool: # true khi hinh dong da san sang
+	if goi=="co" or not Net.web(): return true
+	if goi=="": goi="tai"; JavaScriptBridge.eval("vdbSach()",true)
+	if goi=="tai":
+		var k:=str(JavaScriptBridge.eval("window.vdbS||''",true)) # trang web tai roi chep vao o dia ao
+		if k=="co": goi="co" if ProjectSettings.load_resource_pack("/tmp/sach.pck") else "loi"
+		elif k=="loi": goi="loi"
+		if goi=="co": return true
+	return false
 func film()->void: # nap doan hinh cham mot nhip de tieng lat trang khong giat
 	var k:String=P[pg][2]; if k=="" or txk==k: return
-	load_+=1; if load_<3 or st.now-fT<.3: return
+	load_+=1; if load_<3 or st.now-fT<.3 or not tai(): return
 	var b:=FileAccess.get_file_as_bytes("res://assets/sach/sach_%s.webp"%k); var m:=Image.new(); txk=k; if m.load_webp_from_buffer(b)==OK: tx=ImageTexture.create_from_image(m); pT=st.now
 func paper(r:Rect2,left:bool)->void:
 	h.draw_rect(r,PAPER); var s:=46.0; var d:=Color(.25,.18,.10,.34); var z:=Color(.25,.18,.10,0)
@@ -71,7 +81,7 @@ func left(L:Rect2)->void:
 	else:
 		film()
 		if tx: var i:=int((st.now-pT)*10)%Quay.NF; h.draw_texture_rect_region(tx,r,Rect2(Vector2(i%Quay.COL*Quay.FW,i/Quay.COL*Quay.FH),Vector2(Quay.FW,Quay.FH))); h.draw_rect(Rect2(r.position.x,r.end.y-4,w*(i+1.0)/Quay.NF,4),HudStory.YL)
-		else: st.t(Vector2(r.position.x,r.get_center().y),"Đang mở hình...",16,Color(.6,.6,.6),false,1,w)
+		else: st.t(Vector2(r.position.x,r.get_center().y),("Chưa tải được hình động" if goi=="loi" else ("Đang tải hình động..." if goi=="tai" else "Đang mở hình...")),16,Color(.6,.6,.6),false,1,w)
 	st.para(Vector2(r.position.x,r.end.y+34),q[3],w,17,INK,3); st.t(Vector2(L.position.x+36,L.end.y-14),str(pg*2+1),13,INK2,false)
 func right(R:Rect2)->void:
 	var q:Array=P[pg]; var c:Color=SEC[q[0]][1]; var x:=R.position.x+56; var w:=R.size.x-92; var y:=R.position.y+48; st.t(Vector2(x,y),"Cách làm",22,c.darkened(.15)); y+=18; var tc:bool=g.touch

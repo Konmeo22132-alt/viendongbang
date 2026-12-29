@@ -151,8 +151,8 @@ func hue(q)->Color: # mau theo ghe: minh, dong doi, hai chi huy dich
 func _mate(s:Sim,W:float,fw:float)->void: # dai dong doi: ten, so doi, diem, nut gui diem
 	var o:=s.seat^2; var n:=0; for q in s.squads: n+=int(q.seat==o and not q.living().is_empty())
 	for v in s.vehs: n+=int(v.seat==o and not v.dead and not v.auto and v.kind!="hmg")
-	var r:=Rect2(W/2-190-fw,57,380+fw*2,26); panel(r); draw_circle(r.position+Vector2(13,13),5,ALLY); t(r.position+Vector2(25,18),g.war.mate().left(16),ALLY,13,true); t(r.position+Vector2(r.size.x-268,18),"%d đơn vị · %d điểm"%[n,int(s.pts[o])],TX,12,false,2,150)
-	var b:=Rect2(r.end.x-110,r.position.y+3,106,20); button(b,"gift",false,s.pts[s.seat]>=50); t(b.position+Vector2(0,14),"Gửi 50 điểm",TX if s.pts[s.seat]>=50 else DIM,11,true,1,106)
+	var hh:=48.0 if g.touch else 26.0; var bw:=150.0 if g.touch else 106.0; var ty:=hh*.5+5; var r:=Rect2(W/2-190-fw,57,380+fw*2,hh); panel(r); draw_circle(r.position+Vector2(13,hh*.5),5,ALLY); t(r.position+Vector2(25,ty),g.war.mate().left(16),ALLY,13,true); t(r.position+Vector2(r.size.x-bw-162,ty),("%d đội · %d điểm" if g.touch else "%d đơn vị · %d điểm")%[n,int(s.pts[o])],TX,12,false,2,150)
+	var b:=Rect2(r.end.x-bw-4,r.position.y+3,bw,hh-6); button(b,"gift",false,s.pts[s.seat]>=50); t(b.position+Vector2(0,(hh-6)*.5+4),"Gửi 50 điểm",TX if s.pts[s.seat]>=50 else DIM,13 if g.touch else 11,true,1,bw)
 func _twist(W:float,H:float)->void: # nut rieng cua nhiem vu, nam tren thanh lenh
 	var w=g.war.tw; if w==null or g.state!="play" or g.sim.over>=0: return
 	var L:Array=w.btns(); if L.is_empty(): return
@@ -245,7 +245,19 @@ func slider(x:float,y:float,n:String,k:String,mx:=1.0)->void:
 func opts(x:float,y:float,n:String,k:String,L:Array)->void:
 	t(Vector2(x,y+13),n,TX,12); for i in L.size(): var w:=170.0/L.size(); var r:=Rect2(x+150+i*w,y-2,w-3,20); button(r,"op:%s:%d"%[k,i],Cfg.v[k]==i); t(r.position+Vector2(0,14),L[i],TX,10,Cfg.v[k]==i,1,w-3)
 func tog(x:float,y:float,n:String,k:String)->void: t(Vector2(x,y+13),n,TX,12); var r:=Rect2(x+150,y-2,56,20); button(r,"tg:"+k,Cfg.v[k]); t(r.position+Vector2(0,14),"Bật" if Cfg.v[k] else "Tắt",TX,10,true,1,56)
+func _set_touch()->void: # trang cai dat cho ngon tay: nut to, bo cot phim
+	var W:=size.x; var H:=size.y; var x:=W/2-500; var y:=H/2-300; panel(Rect2(x-24,y-20,1048,640),Color(.045,.055,.065,.96)); t(Vector2(x,y+16),"CÀI ĐẶT",TX,24,true); y+=44; var y0:=y
+	for q in [["Âm lượng tổng","vol",1.0],["Súng, nổ, xe","sfx",1.0],["Gió nền","wind",1.0],["Nút bấm, bộ đàm","ui",1.0],["Độ phân giải 3D","scale",1.0],["Tốc độ nhìn quanh","cam",2.0]]:
+		t(Vector2(x,y+20),q[0],TX,14); t(Vector2(x+410,y+20),"%d%%"%int(Cfg.v[q[1]]*100),DIM,14,false,2,60); var r:=Rect2(x,y+26,470,44); btn.append([r,"sl:"+q[1],true]); var u:float=Cfg.v[q[1]]/q[2]; draw_rect(Rect2(x,y+45,470,6),Color(.2,.22,.23)); draw_rect(Rect2(x,y+45,470*u,6),ACC); draw_circle(Vector2(x+470*u,y+48),13,TX); y+=82
+	x+=530; y=y0
+	for q in [["Bóng đổ","shadow",["Tắt","Vừa","Nét"]],["Khói lửa, mảnh văng","fxq",["Ít","Vừa","Nhiều"]],["Điều khiển cảm ứng","touch",["Tự nhận","Bật","Tắt"]]]:
+		t(Vector2(x,y+20),q[0],TX,14)
+		for i in 3: var r:=Rect2(x+i*158,y+28,152,46); button(r,"op:%s:%d"%[q[1],i],Cfg.v[q[1]]==i); t(r.position+Vector2(0,29),q[2][i],TX,14,true,1,152)
+		y+=88
+	for q in [["Tuyết, mưa, cát bay","snow"],["Hiện số khung hình (FPS)","fps"]]: t(Vector2(x,y+30),q[0],TX,14); var r:=Rect2(x+316,y,152,46); button(r,"tg:"+q[1],Cfg.v[q[1]]); t(r.position+Vector2(0,29),"Bật" if Cfg.v[q[1]] else "Tắt",TX,14,true,1,152); y+=56
+	big(Rect2(x+236,H/2+246,232,54),"pg:main","Quay lại",ACC,true,17)
 func _settings(x:float,y:float)->void:
+	if g.touch: _set_touch(); return
 	panel(Rect2(x-20,y-20,720,540),Color(.045,.055,.065,.94)); t(Vector2(x,y+8),"CÀI ĐẶT",TX,20,true); y+=34; var y0:=y
 	t(Vector2(x,y),"Âm lượng",ACC,12,true); y+=12
 	for q in [["Tổng","vol"],["Súng, nổ, xe","sfx"],["Gió nền","wind"],["Nút bấm, bộ đàm","ui"]]: slider(x,y,q[0],q[1]); y+=25

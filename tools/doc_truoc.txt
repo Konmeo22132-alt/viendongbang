@@ -27,7 +27,7 @@ Mỗi người có quân và điểm riêng. Bấm Z để chỉ chỗ cho bạn
 gửi 50 điểm. Bạn rớt mạng thì máy giữ quân thay tới khi bạn vào lại.
 
 CHƠI VỚI BẠN DÙNG TRÌNH DUYỆT HOẶC ĐIỆN THOẠI
-Cần một người dựng máy chủ web (xem gói Salient-may-chu.zip).
+Cần một người dựng máy chủ web (xem gói Salient-may-chu.tar.gz).
 1. Chơi mạng > ô Máy chủ web > nhập địa chỉ mà bạn bè mở trên trình duyệt.
 2. Bấm TẠO PHÒNG TRÊN MÁY CHỦ WEB rồi gửi mã 5 ký tự, hoặc nhập mã của bạn mình.
 Cách này không cần VPN và không cần mở tường lửa.

@@ -5,13 +5,17 @@ VPS NAT chạy được cả trang web lẫn phần chơi mạng. Máy chủ ch�
 ## Cần có
 
 - VPS chạy Debian hoặc Ubuntu, Node.js 18 trở lên (`node -v` để xem).
-- Tệp `Salient-may-chu.zip`.
+- Tệp `Salient-may-chu.tar.gz`, có sẵn trong mỗi bản phát hành trên GitHub.
 
 ## Cài
 
-1. Chép tệp zip lên VPS, giải nén, vào thư mục `salient`.
+1. Ngay trên VPS: `curl -LO https://github.com/Konmeo22132-alt/viendongbang/releases/latest/download/Salient-may-chu.tar.gz && tar xzf Salient-may-chu.tar.gz && cd salient`.
 2. Chọn cổng rồi chạy `sudo sh cai_dat.sh 20123`. Số cuối là cổng bên trong VPS.
 3. Kiểm tra ngay trên VPS: `curl http://127.0.0.1:20123/tinh-trang`.
+
+## Tự lên bản mới
+
+Bản `.exe` tự cập nhật, nên máy chủ cũng phải lên theo, không thì hai bên lệch phiên bản. `chay.js` hỏi GitHub 10 phút một lần, tải gói mới, kiểm mã băm, đợi tới khi không còn phòng nào mở rồi mới đổi. Bản mới không chạy được thì quay về bản cũ. Tắt bằng `sudo TU_CAP_NHAT=0 sh cai_dat.sh 20123`.
 
 ## Cho bạn bè vào: chọn một trong hai cách
 
