@@ -6,7 +6,7 @@ const AB:={ # ten, can chi diem, huong dan
 	fire=["Châm lửa",true,"Bấm vào rừng. Gió thổi lửa về phía địch"],breach=["Phá tường",true,"Bấm vào một đoạn tường thành để mở lối"],land=["Chọn bến",true,"Các thuyền sau sẽ cập ở đây"],
 	charge=["Gài mìn cầu",true,"Bấm vào một cây cầu, cần có quân ở gần"],boom=["KÍCH NỔ",false,"Sập mọi cầu đã gài, kéo theo xe ở trên"],sluice=["MỞ CỐNG",false,"Nước đập tràn vào chiến hào địch bên sông"],
 	drop=["Đánh sập nhà",true,"Bấm vào nhà có vòng cam, nhà đổ đè lô cốt"],gust=["Gọi bão",false,"Địch gần như không thấy gì trong 25 giây"],mil=["Gọi dân quân",false,"Hai đội dân quân tới cửa vào"],dry=["Rút nước hào",false,"Hào cạn, quân qua được ở mọi chỗ"]}
-const START:={0:{open=1},3:{ice=3},6:{north=1,south=1,halt=1},7:{open=1},9:{fire=2},13:{art=1},14:{breach=2},15:{land=1},18:{charge=2},21:{drop=3},24:{gust=1,mil=1,art=2,dry=1}}
+const START:={0:{open=1},3:{ice=3},6:{north=1,south=1,halt=1},7:{open=1},9:{fire=2},13:{art=1},14:{breach=2},15:{land=1},18:{charge=2},21:{drop=3},24:{gust=1,mil=1,art=2,dry=1},25:{gust=2,art=1},26:{charge=1,fire=1},28:{art=1},29:{mil=1}}
 var st:=0; var g; var s:Sim; var w; var T:Town; var id:=0; var x:={}; var tk:=0.0; var nodes:={}; var lv:=0.0; var seenlv:=0.0; var nb:={}
 func setup(war)->void: w=war; g=war.g; s=g.sim; T=s.town; id=int(w.cf.get("id",-1)); s.tw=self; T.flooded=repath
 func begin()->void: # chi goi khi vao tran moi
@@ -23,7 +23,8 @@ func begin()->void: # chi goi khi vao tran moi
 		4: x.gust=35.0
 		8:
 			x.res=[]; var L:=T.blds.duplicate(); L.sort_custom(func(a,b): return hash(a.id*7919)<hash(b.id*7919))
-			for b in L: if x.res.size()<5 and x.res.all(func(p): return p.distance_to(b.center())>26): x.res.append(_out(b))
+			for b in L: if x.res.size()<7 and x.res.all(func(p): return p.distance_to(b.center())>22) and b.center().distance_to(Biome.gate(1))>34: x.res.append(_out(b))
+			x.kn={}
 		10: x.crt=30.0; x.cr=[]
 		12: x.storm=true
 		15: x.lz=30.0; x.boats=[[3.0,["rifle"]],[9.0,["rifle"]],[17.0,["mg","eng"]],[27.0,["at","rifle"]]]
@@ -153,7 +154,7 @@ func tick(d:float)->void:
 			for k in ["north","south"]: if x.get("sc_"+k,0.0)>s.time:
 				for q in E+s.vehs.filter(func(v): return v.team==1 and not v.dead): if q.pos.x<66 and (q.pos.z<0)==(k=="north"): q.seen=maxf(q.seen,1.2)
 		7: _depots(E)
-		8: _rescue(P)
+		8: _rescue(P,E)
 		9: _fire()
 		12:
 			var L:Array=w.marked(0); if L.size()>0 and x.storm:
@@ -178,6 +179,10 @@ func tick(d:float)->void:
 				for u in P: u.hp=100.0; u.mags=maxi(u.mags,s._mags(u.w))
 				for q in s.vehs: if q.team==0 and not q.dead: q.hp=minf(q.mhp,q.hp+q.mhp*.5)
 		23: _hunt()
+		25: _chase(P)
+		26: _flee()
+		27: _lamp()
+		29: _four()
 		24: if x.get("dryt",0)==1: _lvl(maxf(-8,lv-.6)); if lv<=-8: x.dryt=2
 	if x.get("blind",0.0)>s.time: # gio cuon sat dat, mong va nhanh de khong che quan ta
 		for i in 8: var R:float=g.rig.size; var z=g.fx.puff(g.rig.focus+Vector3(randf_range(-.4,1.3)*R,randf_range(.4,2.5),randf_range(-1.0,.7)*R),randf_range(6,11),Color(.62,.60,.60,.34) if Biome.cur!="bang" else Color(.66,.73,.86,.60),randf_range(1.4,2.2),Vector3(-15,.2,8),.5); z.dr=.02
@@ -209,9 +214,59 @@ func _depots(E:Array)->void:
 	for p in x.get("dep",[]): if not L.has(p): for i in 9: var a:=randf()*TAU; s.shells.append([s.time+.5+i*.5,p+Vector3(cos(a),.02,sin(a))*randf_range(2,15),"shell" if i%3 else "arty",null,null])
 	if x.has("dep") and L.size()<x.dep.size(): s.say("Đạn trong kho nổ dây chuyền, lùi ra!",null,Color(1,.7,.35))
 	x.dep=L
-func _rescue(P:Array)->void:
-	for p in x.res.duplicate(): if P.any(func(u): return u.pos.distance_squared_to(p)<64):
-		x.res.erase(p); s.pts[0]+=70; s.tickets[0]+=6; s.say("Đã đón một gia đình ra khỏi nhà: thêm 70 điểm",p,Color(.6,.95,.6)); g.fx.ui("click",-2)
+func _rescue(P:Array,E:Array)->void: # ai o gan mot minh thi go cua duoc; hai ben cung co mat thi khong ai duoc
+	for p in x.res.duplicate():
+		var a:=P.any(func(u): return u.pos.distance_squared_to(p)<81); var b:=E.any(func(u): return u.pos.distance_squared_to(p)<81); var k:float=x.kn.get(p,0.0)
+		k=k+.5 if a and not b else (k-.2 if b and not a else (k if a else move_toward(k,0,.25))); x.kn[p]=k
+		if k>=5: x.res.erase(p); w.kills+=1; s.pts[0]+=70; s.say("Đã đón một gia đình: thêm 70 điểm",p,Color(.6,.95,.6)); g.fx.ui("click",-2)
+		elif k<=-5: x.res.erase(p); s.say("Địch đã bắt một gia đình",p,Color(1,.5,.35)); g.fx.ui("radio",-2)
+	if s.time>x.get("rn",75.0) and x.res.size()>0: # dich lung nha, moi lan mot doi, co bao
+		x.rn=s.time+32; var Q:=s.squads.filter(func(q): return q.team==1 and q.alive().size()>2 and not q.ai.has("nha")); if Q.is_empty(): return
+		var h:=Biome.gate(1); var q=Q[0]; var L:Array=x.res.duplicate(); L.sort_custom(func(m,n): return m.distance_to(h)<n.distance_to(h)); q.ai.nha=1; q.ai.rest=s.time+60; s.order_move([q],L[0],true); s.say("Địch đang tới một căn nhà",L[0],Color(1,.7,.35))
+func pushed(k:int,L:String)->void: # lay duoc mot khoi pho: tiep vien ra tan noi, dich phan cong mot lan
+	var f=T.flags["ABC".find(L[k])]; s.pts[0]+=110; g.fx.ui("radio",0); if k>=L.length()-1: return
+	var p:Vector3=f.p-(Biome.gate(1)-Biome.gate(0)).normalized()*9; for i in 2: var q=s.spawn(0,["rifle","mg","at"][(k+i)%3],T.pos(T.near_free(T.cell(p+Vector3(i*5-2,0,i*3))))); q.order="hold"
+	s.say("Đã chiếm %s: hai đội tiếp viện và 110 điểm. Tiếp theo là %s."%[L[k],L[k+1]],f.p,Color(.6,.95,.6))
+	for kk in ["rifle","rifle","mg"]: var q=s.spawn(1,kk,T.pos(T.near_free(T.cell(Biome.gate(1)+Vector3(randf_range(-6,6),0,randf_range(-4,4)))))); s.order_move([q],T.flags["ABC".find(L[k+1])].p,true)
+func _chase(P:Array)->void: # vong vay khep dan: cu 38 giay hai doi lao vao cho dong quan nhat
+	if s.time<x.get("cn",48.0) or P.is_empty(): return
+	x.cn=s.time+38; x.ck=x.get("ck",0)+1; var c:=Vector3.ZERO; for u in P: c+=u.pos/P.size()
+	var G:=[Vector3(-90,0,-18),Vector3(0,0,-90),Vector3(-90,0,-18),Vector3(9,0,90)]; var p:Vector3=G[x.ck%4]; if s.pop(1)>38: return
+	for i in 2: var q=s.spawn(1,["rifle","mg","rifle","at"][(x.ck+i)%4],T.pos(T.near_free(T.cell(p*.97+Vector3(i*6-3,0,0))))); q.ai.rest=s.time+45; s.order_move([q],c,true)
+	s.say("Quân Radek ập vào từ phía %s"%["tây","bắc","tây","nam"][x.ck%4],p,Color(1,.65,.35)); g.fx.ui("radio",-4)
+const WAY:=[[56,-60],[14,-44],[-34,-28],[-34,22],[-4,48],[8,88]]
+func _flee()->void: # xe chi huy chay tung chang, dung lai o moi moc
+	var V:Array=w.marked(1); if x.has("bn"): _fire()
+	for v in V: v.ai.hunt=1; v.seen=maxf(v.seen,1.2)
+	if V.is_empty() or V[0].name!="Xe chỉ huy Ilma": return
+	var B=V[0]; if not x.has("wy"): x.wy=0; x.wt=60.0
+	if s.time<x.wt or x.wy>=WAY.size(): return
+	var p:=Vector3(WAY[x.wy][0],0,WAY[x.wy][1])
+	if B.pos.distance_to(p)<9:
+		x.wy+=1; x.wt=s.time+24
+		if x.wy<WAY.size(): s.say("Xe chỉ huy dừng lại, đi tiếp sau 24 giây",B.pos,Color(1,.75,.4)); g.fx.ui("radio",-4)
+	elif B.pi>=B.path.size() or not x.has("go") or x.go!=x.wy:
+		if x.get("go",-1)!=x.wy: s.say("Xe chỉ huy đang chạy",B.pos,Color(1,.65,.35))
+		x.go=x.wy; x.wt=s.time+3; for i in V.size(): s.order_move([V[i]],p+Vector3(0,0,-i*5))
+func lit()->String: return "BCA"[int(s.time/45)%3] if s.time>20 else "B"
+func _lamp()->void: # den hieu doi cho moi 45 giay
+	var k:=lit(); if x.get("lk","")!=k:
+		x.lk=k; x.ln=0; for f in T.flags: if f.name==k: s.say("Đèn hiệu %s đang sáng"%k,f.p,Color(1,.85,.4)); g.fx.ui("radio",-2)
+	for f in T.flags: if f.name==k:
+		if f.own==0: w.hold+=.5
+		elif f.own==1: w.bad+=.5
+		if s.time>x.ln: # dich cung chay theo den
+			x.ln=s.time+18; var Q:=(s.squads.filter(func(q): return q.team==1 and q.alive().size()>1)+s.vehs.filter(func(v): return v.team==1 and not v.dead and v.kind in ["tank","apc"])).filter(func(q): return (q.center() if q is Squad else q.pos).distance_to(f.p)>14)
+			for q in Q.slice(0,5): q.ai.rest=s.time+15; s.order_move([q],f.p+Vector3(randf_range(-7,7),0,randf_range(-7,7)),true)
+func _four()->void: # ha tuong nao thi dung duoc bai cua tuong do
+	for n in ["Radek","Ilma","Voss","Brandt"]: if not x.get("dn",[]).has(n) and not s.vehs.any(func(v): return v.name==n and not v.dead):
+		x.get_or_add("dn",[]).append(n); g.fx.ui("radio",0); s.pts[0]+=80
+		match n:
+			"Radek": x.ab.mil=x.ab.get("mil",0)+2; s.say("Hạ Radek: thêm hai lượt gọi dân quân",null,Color(.62,.84,1))
+			"Ilma": x.eye=s.time+90; s.say("Hạ Ilma: thấy hết quân địch trong 90 giây",null,Color(1,.72,.35))
+			"Voss": var v=s.spawn(0,"tank",Biome.gate(0),"Búa Thép"); s.order_move([v],Biome.gate(0)+Biome.fwd(0)*18); s.say("Hạ Voss: chiếc tăng Búa Thép về phe ta",v.pos,Color(1,.80,.42))
+			"Brandt": x.ab.art=x.ab.get("art",0)+3; w.M.shell=false; s.say("Hạ Brandt: thêm ba lượt gọi pháo, trời đã yên",null,Color(.5,.95,.65))
+	if x.get("eye",0.0)>s.time: for u in s.units+s.vehs: if u.team==1: u.seen=maxf(u.seen,1.0)
 func light(i:int)->void:
 	var t=T.trees[i]; if t.fall>0 or t.k>=8 or nb.has(i) or absf(t.p.x)>94 or absf(t.p.z)>94 or x.get_or_add("bn",{}).size()>=60: return
 	x.bn[i]=s.time+15; var W:=(Biome.gate(1)-Biome.gate(0)).normalized(); var o:=[]
@@ -237,7 +292,7 @@ func _flames(d:float)->void: # lua lien tan cay, khoi den bat theo gio, chi ve c
 		if randf()<d*2: F.ember(t.p+Vector3(0,h*.8,0),1)
 func _crates()->void:
 	if s.time>=x.crt and x.cr.size()<2:
-		x.crt=s.time+55; var p:=Vector3.ZERO
+		x.crt=s.time+34; var p:=Vector3.ZERO
 		for i in 40: p=Vector3(randf_range(-40,48),0,randf_range(-40,40)); if T.free_at(p) and T.bld_at(p)==null and T._open(p,2.5) and x.cr.all(func(c): return c[0].distance_to(p)>20): break
 		x.cr.append([p,s.time+12.0]); s.say("Dù tiếp tế sắp rơi, tới trước địch!",p,Color(.6,.9,1)); g.fx.ui("radio",-4)
 		var a:=s.squads.filter(func(q): return q.team==1 and q.alive().size()>2 and q.kind=="rifle"); if a.size()>0: a.sort_custom(func(m,n): return m.center().distance_to(p)<n.center().distance_to(p)); s.order_move([a[0]],p,true)
@@ -246,7 +301,7 @@ func _crates()->void:
 		var h:=maxf(0,c[1]-s.time)*2.6; var n:Node3D=nodes[c[0]]; n.position=c[0]+Vector3(sin(s.time)*h*.05,h,0); n.get_child(1).visible=h>0
 		if h>0: continue
 		for o in s.units+s.vehs: if (o is Unit and o.st==Unit.ALIVE or o is Vehicle and not o.dead and not o.air) and o.pos.distance_squared_to(c[0])<22:
-			x.cr.erase(c); n.queue_free(); nodes.erase(c[0]); s.pts[o.team]+=90 if o.team==0 else 45; s.say("Ta lấy được thùng tiếp tế: thêm 90 điểm" if o.team==0 else "Địch lấy mất thùng tiếp tế",c[0],Color(.6,.95,.6) if o.team==0 else Color(1,.55,.35)); g.fx.ui("click",-2); break
+			x.cr.erase(c); n.queue_free(); nodes.erase(c[0]); s.pts[o.team]+=60 if o.team==0 else 30; w.kills+=int(o.team==0); x.ec=x.get("ec",0)+int(o.team==1); s.say("Ta lấy được thùng tiếp tế: thêm 60 điểm" if o.team==0 else "Địch lấy mất thùng tiếp tế",c[0],Color(.6,.95,.6) if o.team==0 else Color(1,.55,.35)); g.fx.ui("click",-2); break
 func _crate()->Node3D:
 	var r:=Node3D.new(); var m:=MB.new(); m.box(Vector3(0,.6,0),Vector3(1.6,1.2,1.2),Color(.46,.36,.22,0),1); m.box(Vector3(0,.6,0),Vector3(1.66,.18,1.26),Color(.16,.36,.85,0),7); var a:=MeshInstance3D.new(); a.mesh=m.mesh(); r.add_child(a)
 	var c:=CylinderMesh.new(); c.top_radius=.7; c.bottom_radius=3.0; c.height=1.5; c.radial_segments=10; c.rings=1; var b:=MeshInstance3D.new(); b.mesh=c; var mt:=StandardMaterial3D.new(); mt.albedo_color=Color(.92,.88,.78); mt.cull_mode=BaseMaterial3D.CULL_DISABLED; b.material_override=mt; b.position.y=5.5; r.add_child(b); return r
@@ -301,7 +356,7 @@ func marks()->Array:
 	match id:
 		1: if w.wave<24: o.append([Biome.gate(1)*.93,5.0,Color(1,.35,.25),"ĐỢT TỚI"])
 		7: for p in x.get("dep",[]): o.append([p,15.0,Color(1,.5,.25,.5),""])
-		8: for p in x.res: o.append([p,3.0,B,"dân làng"])
+		8: for p in x.res: var k:float=x.kn.get(p,0.0); o.append([p,3.0,B if k>=0 else O,"dân làng" if absf(k)<.3 else ("đang đón %d%%"%int(k*20) if k>0 else "địch đang bắt %d%%"%int(-k*20))])
 		10: for c in x.cr: o.append([c[0],3.0,B,"tiếp tế" if s.time>c[1] else "%d giây"%ceil(c[1]-s.time)])
 		12: if x.has("sc"): o.append([x.sc,27.0,Color(1,.82,.5,.8),""])
 		15: if x.ab.has("land"): o.append([Vector3(bank(x.lz)+2,0,x.lz),4.0,B,"bến"])
@@ -309,6 +364,12 @@ func marks()->Array:
 		18: for b in T.brs: o.append([b.p,6.0,O if x.get("chg",[]).has(T.brs.find(b)) else B,"đã gài mìn" if x.get("chg",[]).has(T.brs.find(b)) else ("cầu" if b.ok else "cầu gãy")])
 		19: if not x.has("slt"): o.append([T.flags[0].p,4.0,B,"cửa cống"])
 		21: if x.ab.get("drop",0)>0: for b in T.blds: if not b.collapsed and b.fl>=3 and g.works.items.any(func(i): return i.k=="bunker" and i.team==1 and b.rect().grow(8).has_point(Vector2(i.p.x,i.p.z))): o.append([Vector3(b.center().x,0,b.center().z),7.0,O,"có thể đánh sập"])
+		25: o.append([w.dest(),15.0,B,"bãi rút"])
+		26:
+			o.append([w.dest(),8.0,Color(1,.4,.3),"lối thoát của địch"]); for b in T.brs: o.append([b.p,6.0,O if x.get("chg",[]).has(T.brs.find(b)) else B,"đã gài mìn" if x.get("chg",[]).has(T.brs.find(b)) else ("cầu" if b.ok else "cầu gãy")])
+		27: for f in T.flags: if f.name==lit(): o.append([f.p,8.0,Color(1,.85,.35),"đang sáng: %d giây"%(45-int(s.time)%45)])
+		28: if w.wave<=20 and w.step<6: o.append([Biome.gate(1)*.93,5.0,Color(1,.35,.25),"ĐỢT TỚI"])
+		29: for v in w.marked(1): if v.name!="Vệ binh 1": o.append([v.pos,6.0,Color(1,.4,.3),v.name])
 		23: if x.prey.size()>0: var q=_who(x.prey); if q!=null: o.append([q.center() if q is Squad else q.pos,5.0,Color(1,.35,.25),"đang bị săn"])
 	for q in x.get("ic",[]): o.append([q[1],7.5,Color(1,.4,.3),"băng sắp vỡ"])
 	return o
@@ -322,7 +383,8 @@ func note()->String:
 	match id:
 		4: return "Gió giật sau %d giây"%ceil(x.gust-s.time) if x.gust>s.time else ""
 		6: return "Chọn đường cho đoàn xe" if not x.has("way") else {north="Đoàn xe: cầu bắc",south="Đoàn xe: cầu nam",halt="Đoàn xe đang chờ"}[x.way]
-		8: return "Còn %d gia đình trong nhà"%x.res.size() if x.res.size()>0 else ""
+		26: return "Xe chỉ huy xuất phát sau %d giây"%ceil(60-s.time) if s.time<60 else ("Xe chỉ huy đang dừng: %d giây"%ceil(x.wt-s.time) if x.get("wt",0.0)-s.time>4 else "Xe chỉ huy đang chạy")
+		27: return "Đèn %s đang sáng, đổi sau %d giây"%[lit(),45-int(s.time)%45]
 		12: return "Bão cát che đoàn xe: địch chỉ thấy ta khi ở sát"
 		13: return "Ăng ten %d%%"%mini(100,int(w.t0/3))
 		16: return "Nước đang lên" if lv>0 and lv<24 else ("Hai lối ngoài đã ngập" if lv>=24 else "")

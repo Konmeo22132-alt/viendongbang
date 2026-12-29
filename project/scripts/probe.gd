@@ -31,6 +31,7 @@ func clear_()->void:
 	for v in s.vehs.duplicate(): if v.team==1: s.hurt_v(v,99999,v.pos,null)
 func t_nv()->void: # ep dieu kien thang cua nhiem vu
 	var w=g.war; await until(func(): return false,3); s.pts[0]=1000; s.tickets[0]=250
+	if w.M.win.begins_with("sig"): s.time=21
 	print("nhiem vu ",w.M.n," dich ",s.pop(1)," ta ",s.pop(0)," muc tieu ",w.M.goal," cong trinh ",g.works.items.map(func(i): return "%d%s"%[i.team,i.k])); s.ais.clear()
 	match w.M.win.split(":")[0]:
 		"hold":
@@ -43,6 +44,13 @@ func t_nv()->void: # ep dieu kien thang cua nhiem vu
 		"raze": # that su cho quan pha
 			clear_(); var bs:Array=g.works.items.filter(func(i): return i.team==1 and i.k==w.M.win.split(":")[1]); var R:Array=g.roster().filter(func(q): return q.kind!="drone")
 			for i in R.size(): g.war.run(0,["raze",one(R[i]),bs[i%bs.size()].id])
+		"rescue": clear_(); for i in mini(5,w.tw.x.res.size()): var sq0=s.squads.filter(func(q): return q.team==0)[i]; for u in sq0.m: u.pos=w.tw.x.res[i]+Vector3(randf(),0,randf()); u.path.clear(); u.pi=0; u.bld=null
+		"crate": w.kills=5
+		"push": clear_(); for k in w.M.win.split(":")[1]: w.setflag(k,0)
+		"sig": clear_(); for k in "ABC": w.setflag(k,0)
+		"out": clear_(); g.war.run(0,["move",g.ids(s.squads.filter(func(q): return q.team==0)),w.dest(),false,-1,Vector3.ZERO])
+		"hunt": for v in s.vehs.duplicate(): if v.name=="Xe chỉ huy Ilma": s.hurt_v(v,99999,v.pos,null)
+		"wave": w.step=int(w.M.win.split(":")[2])-1; w.wave=1.0; await until(func(): return w.step>5,20); clear_()
 		"kill": for v in s.vehs.duplicate(): if v.kind=="sph": s.hurt_v(v,9999,v.pos,null)
 		"trucks": for i in g.works.items.duplicate(): if i.k=="depot" and i.team==1: g.works.destroy(i)
 		"hq": for i in g.works.items.duplicate(): if i.k=="hq" and i.team==1: g.works.hurt(i,99999)

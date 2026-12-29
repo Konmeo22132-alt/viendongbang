@@ -39,5 +39,5 @@ func _ready()->void:
 		for q in D.f: dot.call(q[0],q[1],Color(1,1,.2),7)
 		for o in D.get("qs",[]).size(): for q in D.qs[o]: dot.call(q[1],q[2],[Color(.2,.5,1),Color(1,.2,.15),Color(.1,.8,.6),Color(1,.5,.1)][o],5)
 		dot.call(A.x,A.z,Color(.4,.7,1),9); dot.call(Biome.base(0).x,Biome.base(0).z,Color(.1,.3,1),13); dot.call(Z.x,Z.z,Color(1,.5,.5),9); dot.call(Biome.base(1).x,Biome.base(1).z,Color(.8,0,0),13)
-		im.save_png(OS.get_environment("SHOTD")+"/map%02d.png"%i); print("%d %s nha %d cay %d vat %d da %d | %d ms | %s"%[i,Story.M[i].n if i<25 else "Bon cua o",t.blds.size(),t.trees.size(),t.props.size(),t.get_children().filter(func(n): return n is MeshInstance3D and n.material_override==t.rmat).size(),ms," ; ".join(bad) if bad.size() else "ON"]); root.queue_free(); await get_tree().process_frame
+		im.save_png(OS.get_environment("SHOTD")+"/map%02d.png"%i); print("%d %s nha %d cay %d vat %d da %d | %d ms | %s"%[i,Story.M[i].n if i<30 else "Bon cua o",t.blds.size(),t.trees.size(),t.props.size(),t.get_children().filter(func(n): return n is MeshInstance3D and n.material_override==t.rmat).size(),ms," ; ".join(bad) if bad.size() else "ON"]); root.queue_free(); await get_tree().process_frame
 	get_tree().quit()

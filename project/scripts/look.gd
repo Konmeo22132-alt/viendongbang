@@ -39,7 +39,7 @@ func spawn(_t,k,p):
 func tour()->void: # TOUR="phan:x:z:co ..." chup nhieu ban do trong mot lan mo
 	MB.setup(); SoldierMesh.load_all(); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	for q in OS.get_environment("TOUR").split(" ",false):
-		var a:=q.split(":"); var i:=int(a[0]); Biome.cur=Biome.ORDER[i/5]; Biome.mi=i; Biome.P=Maps.L[i]; var R:=Node3D.new(); add_child(R)
+		var a:=q.split(":"); var i:=int(a[0]); Biome.cur=Biome.rg(i); Biome.mi=i; Biome.P=Maps.L[i]; var R:=Node3D.new(); add_child(R)
 		var g:=Ground.new(); R.add_child(g); var r:=Rig.new(); r.free=false; R.add_child(r); var f:FX=FX.new(); f.rig=r; R.add_child(f); r.fx=f; var t:=Town.new(); t.fx=f; t.ground=g; f.town=t; R.add_child(t); t.build(); t.sim=self
 		var w=Works.new(); w.sim=self; w.town=t; w.fx=f; w.ground=g; t.works=w; R.add_child(w); var D:Dictionary=Biome.P
 		for x in D.get("wall",[]): 

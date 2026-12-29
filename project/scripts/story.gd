@@ -1,5 +1,5 @@
 class_name Story
-# Cot truyen: 5 chuong x 5 phan. so thu tu nhiem vu chay lien tuc 0..24
+# Cot truyen: 6 chuong x 5 phan. so thu tu nhiem vu chay lien tuc 0..29
 # win: hold:<diem>:<giay> | defend:<diem>:<giay> | kill:sph | trucks:<n> | hq | boss | raze:<loai>:<n> | convoy:<diem hoac x,z>:<so xe>
 const WHO:={vy=["Vy","trinh sát",Color(.45,.78,.95)],lam=["Đại tá Lâm","sở chỉ huy",Color(.95,.78,.42)],bach=["Bách","công binh",Color(.62,.86,.50)],kor=["Korvin","tần số lạ",Color(1,.36,.28)]}
 const CH:=[
@@ -12,7 +12,9 @@ const CH:=[
 {n="Châu Thổ",r="IV",ac=Color(.46,.90,.62),sub="Ruộng nước và rặng dừa",line="Trên bờ đê không có đường lùi.",
  lead="Trạm số bốn đứng giữa đồng lúa. Đường duy nhất là những con đê hẹp, và mùa mưa đã tới.",out="Bốn trạm đã sáng. Trạm cuối cùng nằm trong thành phố mà Korvin gọi là nhà."},
 {n="Thành Phố Tro",r="V",ac=Color(1,.42,.28),sub="Đô thị đổ nát",line="Nơi mọi chuyện bắt đầu.",
- lead="Thành phố cháy đã ba tuần. Korvin ở đó cùng những gì còn lại của Quân đoàn Tro. Không còn trạm nào khác để rút về, cho cả hai bên.",out="Cả năm trạm cùng phát một bản tin. Lần đầu tiên sau nhiều tháng, lục địa lại nghe thấy nhau."}]
+ lead="Thành phố cháy đã ba tuần. Korvin ở đó cùng những gì còn lại của Quân đoàn Tro. Không còn trạm nào khác để rút về, cho cả hai bên.",out="Cả năm trạm cùng phát một bản tin. Lần đầu tiên sau nhiều tháng, lục địa lại nghe thấy nhau."},
+{n="Vòng Lửa",r="VI",ac=Color(.84,.62,1),sub="Trở lại cả năm vùng đất",line="Đài đã phát. Bốn tướng thì chưa chịu thua.",
+ lead="Korvin buông súng, nhưng bốn tướng của ông ta thì không. Họ khép vòng vây quanh tiểu đoàn, từ vùng băng đến thành phố tro.",out="Bốn tướng đã hạ súng. Đài Vành đai vẫn phát mỗi sáng, và lần này không ai cắt sóng nữa."}]
 const M0:=[
 # ---------------- I
 {n="Đặt chân",d="Địch trong thị trấn còn đang ngủ. Đưa quân vào vị trí rồi tự chọn lúc bấm NỔ SÚNG, sau đó chiếm A và B.",sky="dawn",lv=0,post="hold",pts=[160,60],goal=["Chiếm điểm A","Chiếm điểm B","Giữ cả hai trong 20 giây"],win="hold:AB:20",inc=[1.0,.45],by="lam",par=300,
@@ -32,12 +34,12 @@ const M0:=[
  talk=[[2,"lam","Trên xe là dân. Không ai được bắn trúng ba chiếc xe đó."],[20,"vy","Cầu bắc nhiều cây, cầu nam nhiều nhà. Chọn đi, tôi soi trước cho."]],end=["bach","Một bà cụ dúi cho tôi hũ mứt. Trận này đáng."]},
 {n="Kho giữa rừng",d="Hai kho đạn giấu trong rừng sâu, lính gác đang ngủ. Lẻn vào sát rồi nổ súng. Kho nổ sẽ kéo theo cả bãi đạn quanh nó.",sky="night",lv=1,post="hold",pts=[260,110],goal=["Phá 2 kho đạn địch"],win="raze:depot:2",inc=[1.05,.6],by="bach",par=420,
  talk=[[2,"bach","Kho đạn, trời tối, và tôi có thuốc nổ. Đêm nay là đêm của tôi."],[30,"vy","Một kho phía tây, một kho phía đông. Lính gác ngủ gật cả. Đi nhẹ thôi."]],end=["bach","Thấy không? Cả chân trời sáng lên."]},
-{n="Làng không ngủ",d="Giữ A và C trong bốn phút. Năm gia đình còn kẹt trong nhà: ghé đón ai cũng được thêm điểm tiếp viện.",sky="mist",lv=1,post="waves",pts=[340,160],goal=["Giữ A và C trong 4 phút","Không để mất điểm nào quá 40 giây"],win="defend:AC:240",own={A=0,C=0},inc=[1.15,1.0],by="lam",par=270,
+{n="Làng không ngủ",d="Bảy gia đình còn kẹt trong nhà, địch cũng đang lùng họ. Đưa một đội tới gõ cửa trong 5 giây để đón. Cứu ít nhất năm gia đình trước khi địch tới bắt.",sky="mist",lv=1,post="waves",pts=[340,160],goal=["Đón 5 gia đình"],win="rescue:5",own={A=0,C=0},inc=[1.15,1.0],by="lam",par=210,
  talk=[[2,"lam","Hai điểm, một tiểu đoàn. Đào hào ngay, và ghé gõ cửa mấy căn nhà còn sáng đèn."],[70,"kor","Các người chết vì một ngôi làng không có trên bản đồ."]],end=["vy","Từ hôm nay nó có trên bản đồ rồi."]},
 {n="Cổng rừng",d="Khu rừng rậm chắn ngang đường tới sở chỉ huy. Gió đang thổi về phía địch: châm lửa và để rừng mở đường.",sky="dusk",lv=2,post="war",pts=[540,290],goal=["Phá sở chỉ huy địch"],win="hq",inc=[1.25,.95],by="vy",par=720,
  talk=[[2,"vy","Tôi thấy ăng ten rồi. Ở giữa là một boong ke và hai ụ súng."],[80,"lam","Gió đang thổi lên phía họ. Bách, đưa cho tôi cái bật lửa."]],end=["vy","Trạm số hai đã lên sóng. Bách, cái bản đồ đó là gì vậy?"]},
 # ---------------- III
-{n="Vạch cát",d="Khu phố cổ ngõ hẹp. Dù tiếp tế rơi xuống giữa trận, ai tới trước thì được. Chiếm và giữ A, B.",sky="heat",lv=1,post="hold",pts=[220,90],goal=["Chiếm điểm A","Chiếm điểm B","Giữ cả hai trong 30 giây"],win="hold:AB:30",inc=[1.0,.55],by="vy",par=360,
+{n="Vạch cát",d="Dù tiếp tế rơi liên tục xuống khu phố cổ và địch cũng chạy ra giành. Bên nào lấy được năm thùng trước thì thắng. Mỗi thùng thêm 60 điểm.",sky="heat",lv=1,post="hold",pts=[220,90],goal=["Lấy 5 thùng tiếp tế trước địch"],win="crate:5",inc=[1.0,.55],by="vy",par=300,
  talk=[[2,"vy","Bốn mươi ba độ. Nòng súng nóng tới mức không cầm được."],[24,"bach","Máy bay sắp thả dù cho ta. Địch cũng nhìn thấy dù đấy."]],end=["lam","Tốt. Giờ thì họ biết ta ở đây."]},
 {n="Săn thép",d="Ba xe Bọ Cạp giáp trước rất dày, sườn và đuôi rất mỏng. Dụ chúng vào hẻm núi rồi bắn từ bên hông.",sky="heat",lv=1,post="war",pts=[360,70],goal=["Diệt 3 xe tăng Bọ Cạp"],win="boss",inc=[1.2,.4],by="lam",par=420,
  talk=[[2,"lam","Ba chiếc tăng, vòng đỏ trên bản đồ. Đừng đứng trước mũi chúng, đánh từ hông."],[26,"bach","Mìn giữa hẻm, RPG sau vách đá. Công thức cũ mà vẫn ngon."]],end=["kor","Ba chiếc. Ta sẽ gửi ba mươi."]},
@@ -59,7 +61,7 @@ const M0:=[
 {n="Trạm số bốn",d="Chiến hào địch nằm sát bờ sông, dưới chân đập. Chiếm cửa cống ở điểm A, mở cống, rồi đánh sở chỉ huy.",sky="storm2",lv=2,post="war",pts=[580,320],goal=["Phá sở chỉ huy địch"],win="hq",inc=[1.3,1.0],by="lam",par=780,
  talk=[[2,"lam","Hào của họ nằm ngay dưới chân đập. Cửa cống ở điểm A."],[90,"kor","Qua hết những cánh đồng đó, các người sẽ thấy thành phố của ta. Hoặc những gì còn lại."]],end=["vy","Bốn trạm. Còn một."]},
 # ---------------- V
-{n="Vào thành phố",d="Đại lộ chéo giữa những khối nhà đổ nát. Lính địch bị áp chế và bị vây sẽ đầu hàng, mỗi người thêm điểm tiếp viện.",sky="ash",lv=1,post="hold",pts=[260,110],goal=["Chiếm điểm A","Chiếm điểm B","Giữ cả hai trong 30 giây"],win="hold:AB:30",inc=[1.05,.6],by="vy",par=420,
+{n="Vào thành phố",d="Đánh dọc đại lộ chéo, lấy từng khối phố một: A, rồi C, rồi B. Lấy được chỗ nào thì giữ luôn chỗ đó, và quân tiếp viện sẽ ra tận nơi. Lính địch bị vây sẽ đầu hàng.",sky="ash",lv=1,post="hold",pts=[260,110],goal=["Chiếm điểm A","Chiếm điểm C","Chiếm điểm B"],win="push:ACB",inc=[1.05,.6],by="vy",par=330,
  talk=[[2,"vy","Tro rơi như tuyết. Giống hệt ngày đầu tiên."],[24,"lam","Họ mệt rồi. Ghìm được họ xuống thì nhiều người sẽ buông súng."]],end=["bach","Trên tường có vẽ một con sói. Ai đó đang chờ chúng ta."]},
 {n="Từng căn nhà",d="Boong ke khóa chặt các ngã tư. Những toà nhà cao bên cạnh có thể đánh sập đè lên chúng: bấm Đánh sập nhà rồi bấm vào vòng cam. Phá ba boong ke.",sky="ember",lv=1,post="hold",pts=[430,110],goal=["Phá 3 boong ke địch"],win="raze:bunker:3",inc=[1.25,.6],by="bach",par=540,
  talk=[[2,"bach","Nhà cao, móng mục. Đổ về phía nào là do tôi quyết."],[60,"kor","Ta sinh ra trên con phố này. Các người đang giẫm lên nhà ta."]],end=["vy","Có tín hiệu dân thường ở phía bắc. Yếu lắm."]},
@@ -68,7 +70,18 @@ const M0:=[
 {n="Kẻ săn sói",d="Bóng Tro luôn săn đội gây hại cho nó nhiều nhất, và bạn biết nó nhắm ai. Dụ nó vào mìn, rồi diệt cả hai xe hộ vệ.",sky="ember",lv=2,post="war",pts=[420,140],goal=["Diệt Bóng Tro và hai xe hộ vệ"],win="boss",inc=[1.25,.7],by="lam",par=480,
  talk=[[2,"lam","Nó nhớ mặt kẻ bắn nó đau nhất. Dùng điều đó mà dắt mũi nó."],[30,"bach","Dày gấp đôi thì tôi đặt mìn gấp đôi."],[90,"kor","Chạy đi. Sói chạy trông rất đẹp."]],end=["kor","... Các người giỏi hơn ta nghĩ. Lên đây. Kết thúc đi."]},
 {n="Tín hiệu cuối",d="Bốn trạm đã cứu cùng giúp trận cuối: bão che mắt địch, dân quân, pháo, và rút cạn hào nước quanh sở chỉ huy Korvin.",sky="ember",lv=2,post="war",pts=[640,360],goal=["Phá sở chỉ huy của Korvin"],win="hq",inc=[1.35,1.05],by="vy",par=900,
- talk=[[2,"vy","Bốn trạm đang nghe ta. Cần gì cứ gọi. Mọi người, đây là lần cuối."],[60,"kor","Khi năm trạm im lặng, sẽ không ai còn ra lệnh cho ai chết nữa. Các người không hiểu sao?"],[130,"lam","Cho nó im đi. Tiến lên."]],end=["vy","Đây là Vy, Tiểu đoàn Sói. Gọi tất cả những ai còn nghe thấy: các bạn không còn một mình."]}]
+ talk=[[2,"vy","Bốn trạm đang nghe ta. Cần gì cứ gọi. Mọi người, đây là lần cuối."],[60,"kor","Khi năm trạm im lặng, sẽ không ai còn ra lệnh cho ai chết nữa. Các người không hiểu sao?"],[130,"lam","Cho nó im đi. Tiến lên."]],end=["vy","Đây là Vy, Tiểu đoàn Sói. Gọi tất cả những ai còn nghe thấy: các bạn không còn một mình."]},
+# ---------------- VI
+{n="Phá vây",d="Bản tin vừa phát thì Radek khép vòng vây quanh tiểu đoàn. Đừng ở lại giữ đất: mở đường qua khe núi và đưa ít nhất bốn đội tới bãi rút phía đông nam.",sky="storm",lv=1,post="hold",foe="radek",pts=[240,60],goal=["Đưa 4 đội tới bãi rút"],win="out:84,67:4",inc=[.9,.6],by="lam",par=300,
+ talk=[[2,"lam","Radek đánh cả hai cánh cùng lúc. Vậy thì đừng ở giữa. Đi về phía đông nam."],[36,"kor","Vy. Là ta, Korvin. Ta nghe bản tin rồi. Bốn tướng của ta thì chưa chịu nghe."]],end=["vy","Korvin vừa... giúp chúng ta à? Tôi không biết phải nghĩ gì nữa."]},
+{n="Chặn xe chỉ huy",d="Ilma đang rút về phía nam bằng xe bọc thép, dừng lại từng chặng. Bạn có 60 giây để gài mìn cầu và bày trận phục kích. Để xe ra khỏi rừng là thua.",sky="mist",lv=1,post="static",foe="ilma",pts=[320,90],goal=["Diệt xe chỉ huy trước khi nó thoát về phía nam"],win="hunt:8,88",inc=[1.1,.5],by="vy",par=300,
+ talk=[[2,"vy","Korvin gửi lộ trình của Ilma. Tôi kiểm tra rồi, là thật."],[20,"bach","Hai cây cầu đều nằm trên đường nó đi. Để tôi."]],end=["bach","Thợ săn sập bẫy. Tôi sẽ kể chuyện này ít nhất mười năm."]},
+{n="Đèn hiệu",d="Ba ngọn đèn hiệu thay nhau sáng, mỗi lần 45 giây. Giữ điểm đang sáng để truyền tín hiệu. Bên nào truyền đủ 120 giây trước thì thắng.",sky="heat",lv=1,post="war",foe="voss",pts=[380,200],goal=["Truyền đủ 120 giây ở các điểm đang sáng"],win="sig:120",inc=[1.2,.6],by="bach",par=330,
+ talk=[[2,"bach","Đèn nào sáng thì chạy tới đèn đó. Nghe đơn giản, trừ đoạn có xe tăng của Voss."],[30,"lam","Lần này ta cũng có xe tăng. Chạy thẳng tới đi."]],end=["lam","Voss hết xe. Cả sa mạc giờ nghe đài của ta."]},
+{n="Dàn pháo",d="Lần này pháo ở phe bạn. Hai khẩu tự hành và một drone soi đường: chọn pháo, bấm Bắn vào rồi chỉ lên ba cây cầu. Đẩy lùi sáu đợt.",sky="rain",lv=1,post="waves",foe="brandt",pts=[330,0],goal=["Đẩy lùi 6 đợt tấn công","Không để mất A quá 40 giây"],win="wave:A:6",own={A=0},wv=[[-91,0],[-91,-50],[-91,50]],inc=[1.1,.4],by="lam",par=480,
+ talk=[[2,"lam","Brandt thích nhạc. Cho ông ta nghe dàn trống của mình."],[40,"vy","Đợt nào tới cầu nào tôi báo trước. Ngắm sẵn đi."]],end=["bach","Tai tôi vẫn còn ù. Hay thật."]},
+{n="Bốn tướng",d="Bốn tướng còn lại cố thủ ở bốn góc thành phố. Đánh ai trước là tùy bạn: hạ người nào, bạn dùng được bài của người đó.",sky="ash",lv=2,post="hold",foe="korvin",shell=true,pts=[560,240],goal=["Hạ cả bốn tướng"],win="boss",inc=[1.3,.9],by="vy",par=780,
+ talk=[[2,"vy","Tây là Radek, đông là Ilma, giữa phố là Voss, góc đông bắc là Brandt với khẩu pháo."],[30,"kor","Hạ Brandt trước thì trời yên. Hạ Voss trước thì đường yên. Tùy các người."],[110,"lam","Trận cuối thật rồi đấy. Đừng ai chết ở phút chín mươi."]],end=["vy","Bản tin sáng nay: trời quang, đường thông, không có tiếng súng. Tiểu đoàn Sói, hết ca."]}]
 static func who(k:String)->Array: return WHO[k] if WHO.has(k) else Tuong.who(k)
 static var M:Array=_mk()
 static func _mk()->Array: # ghep loi giao nhiem vu voi quan va cong trinh cua ban do
@@ -78,7 +91,7 @@ static func _mk()->Array: # ghep loi giao nhiem vu voi quan va cong trinh cua ba
 		for k in ["me","en","works","zone"]: if Maps.L[i].has(k): d[k]=Maps.L[i][k]
 		o.append(d)
 	return o
-static func ch(id:int)->int: return clampi(id/5,0,4)
+static func ch(id:int)->int: return clampi(id/5,0,CH.size()-1)
 static func open(c:int)->bool: return Cfg.v.camp>=c*5
 static func stars(id:int)->int: return int(Cfg.v.star.get(id,1 if id<Cfg.v.camp else 0))
 static func total()->int:

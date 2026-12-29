@@ -2,26 +2,27 @@ class_name Biome
 # Nam vung: bang mau, cay, thoi tiet va so do ban do. Toa do dat duong va nha tinh bang met, ban do 192x192
 static var cur:="bang"
 const ORDER:=["bang","thu","cat","lua","tro"]
+const ART:=["bang","thu","cat","lua","tro","vong"] # tranh bia tung chuong
 const NAME:={bang="Vùng băng tuyết",thu="Rừng thu",cat="Biển cát",lua="Châu thổ",tro="Thành phố tro"}
 static func d()->Dictionary: return D[cur]
 static func pick(c:Dictionary)->void: # chon vung theo tran sap dung
 	match c.get("mode",""):
-		"mission": cur=ORDER[clampi(int(c.id)/5,0,4)]
+		"mission": cur=rg(int(c.id))
 		"skirmish","net": cur=c.get("map","bang")
-		"": cur=ORDER[clampi(Cfg.v.camp/5,0,4)]
+		"": cur=rg(clampi(Cfg.v.camp,0,29))
 		_: cur="bang"
 	if coop(c): cur="bang"
 	if not D.has(cur): cur="bang"
 	mi=-1; match c.get("mode",""):
 		"mission": mi=int(c.id)
 		"skirmish","net": mi=Maps.SK.get(cur,-1)
-		"": mi=clampi(Cfg.v.camp,0,24) if cur!="bang" else -1
+		"": mi=clampi(Cfg.v.camp,0,29) if cur!="bang" else -1
 	if coop(c): mi=Maps.HAI
 	P=layout(mi)
 	if coop(c) and Cdich.on(c.map): var r:=Cdich.rid(c.map); mi=200+r; cur=rg(Cdich.R[r].mp); P=Cdich.layout(r)
 static func coop(c:Dictionary)->bool: return (str(c.get("map","")).begins_with("hai") or Cdich.on(c.get("map",""))) and c.get("mode","") in ["net","hai"]
 static func seats()->Array: return [0,1,2,3] if P.has("g3") else ([0,1,2] if P.has("g2") else [0,1]) # ghe: so chan la phe ta, so le la phe dich
-static func rg(i:int)->String: return "bang" if i==Maps.HAI else ORDER[i/5]
+static func rg(i:int)->String: return "bang" if i==Maps.HAI else ORDER[i/5 if i<25 else i-25] # chuong VI: moi phan mot vung
 static var mi:=-1; static var P:={} # so do dang dung; rong = thi tran tuyet goc
 const W0:={bang=Color(.10,.17,.23),thu=Color(.13,.15,.11),cat=Color(.07,.27,.28),lua=Color(.24,.24,.15),tro=Color(.09,.11,.12)}
 static func layout(i:int)->Dictionary: return Maps.L[i].duplicate(true) if i>=0 else {}

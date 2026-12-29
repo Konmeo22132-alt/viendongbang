@@ -1,6 +1,6 @@
 class_name HudStory
 # Giao dien cot truyen: chon chuong, ban do tac chien, the xuat kich, tieu de dau tran, bo dam, man ket thuc
-var h:Hud; var g; var art:={}; var face:Texture2D; var w:=[1.0,1.0,1.0,1.0,1.0]; var now:=0.0; var dt:=0.0; var ch:=-1; var mi:=0; var chT:=0.0; var miT:=0.0; var dep:=-1; var depT:=0.0; var ff:Font; var fb:Font; var endT:=-1.0; var last:=0
+var h:Hud; var g; var art:={}; var face:Texture2D; var w:=[1.0,1.0,1.0,1.0,1.0,1.0]; var now:=0.0; var dt:=0.0; var ch:=-1; var mi:=0; var chT:=0.0; var miT:=0.0; var dep:=-1; var depT:=0.0; var ff:Font; var fb:Font; var endT:=-1.0; var last:=0
 const WH:=Color(.95,.95,.92); const GR:=Color(.72,.74,.74)
 func setup(hud:Hud)->void:
 	h=hud; g=h.g; last=Time.get_ticks_msec()
@@ -26,6 +26,7 @@ func quad(r:Rect2,a:Color,b:Color,c:Color,d:Color)->void: h.draw_polygon(PackedV
 func cover(k:String,r:Rect2,m:Color,z:=1.0,pan:=Vector2.ZERO)->void: # anh phu kin khung, phong nhe
 	var s:=maxf(r.size.x/1280.0,r.size.y/720.0)*z; var q:=r.size/s; h.draw_texture_rect_region(tex(k),r,Rect2((Vector2(1280,720)-q)*(Vector2(.5,.5)+pan*.5),q),m)
 func fall(k:String,r:Rect2,n:int,al:=1.0)->void: # thoi tiet ve phang tren tranh
+	if k=="vong": k="tro"
 	if r.size.x<1 or r.size.y<1: return
 	for i in n:
 		var a:=fmod(i*.6180339,1.0); var b:=fmod(i*.7548776,1.0); var s:=.6+.4*fmod(i*.569840,1.0); var v:Vector2={bang=Vector2(18,60),thu=Vector2(90,720),cat=Vector2(520,60),lua=Vector2(-110,860),tro=Vector2(-40,-46)}[k]*s
@@ -51,23 +52,23 @@ func cur()->int: return clampi(Cfg.v.camp,0,Story.M.size()-1)
 # ---------------- trang chon chuong
 func chapters(W:float,H:float)->void:
 	var hv:=-1; var act:=Story.ch(cur()); var top:=128.0; var bot:=H-104.0; var x0:=34.0; var tot:=0.0; var SL:=56.0
-	for i in 5: tot+=w[i]
+	for i in w.size(): tot+=w[i]
 	var x:=x0; var U:=(W-68-SL)/tot; var R:=[]
-	for i in 5:
+	for i in w.size():
 		R.append([x,x+w[i]*U])
 		if g.mouse.y>top and g.mouse.y<bot and g.mouse.x>x+SL*.5 and g.mouse.x<x+w[i]*U+SL*.5: hv=i
 		x+=w[i]*U
-	var sel:=hv if hv>=0 else act; var bk:String=Biome.ORDER[sel]; cover(bk,Rect2(0,0,W,H),Color(.20,.21,.24),1.12,Vector2(sin(now*.05),0)); h.draw_rect(Rect2(0,0,W,H),Color(.02,.03,.04,.55))
-	t(Vector2(44,56),ls("CỐT TRUYỆN"),15,Story.CH[sel].ac); t(Vector2(42,98),"Năm trạm phát Vành đai",38)
-	for i in 5: mast(Vector2(W-300+i*34,56),Cfg.v.camp>=(i+1)*5,Story.CH[i].ac)
-	t(Vector2(W-118,62),"%d"%Story.total(),24,Color(1,.84,.42),true,2,34); star(Vector2(W-68,54),9,true,Color(1,.84,.42)); t(Vector2(W-54,62),"75",13,GR)
-	t(Vector2(W-318,98),"%d / 5 trạm đã phát sóng"%(Cfg.v.camp/5),14,GR,false,2,274)
-	for i in 5:
-		w[i]=lerpf(w[i],3.1 if i==sel else 1.0,1-exp(-dt*9)); var C:Dictionary=Story.CH[i]; var a:float=R[i][0]+4; var b:float=R[i][1]-4; var op:=Story.open(i); var k:=clampf((w[i]-1)/2.1,0,1); var on:=i==sel
+	var sel:=hv if hv>=0 else act; var bk:String=Biome.ART[sel]; cover(bk,Rect2(0,0,W,H),Color(.20,.21,.24),1.12,Vector2(sin(now*.05),0)); h.draw_rect(Rect2(0,0,W,H),Color(.02,.03,.04,.55))
+	t(Vector2(44,56),ls("CỐT TRUYỆN"),15,Story.CH[sel].ac); t(Vector2(42,98),"Sáu chương, một dải sóng",38)
+	for i in w.size(): mast(Vector2(W-334+i*34,56),Cfg.v.camp>=(i+1)*5,Story.CH[i].ac)
+	t(Vector2(W-118,62),"%d"%Story.total(),24,Color(1,.84,.42),true,2,34); star(Vector2(W-68,54),9,true,Color(1,.84,.42)); t(Vector2(W-54,62),str(Story.M.size()*3),13,GR)
+	t(Vector2(W-318,98),"%d / %d chương đã xong"%[Cfg.v.camp/5,w.size()],14,GR,false,2,274)
+	for i in w.size():
+		w[i]=lerpf(w[i],3.0 if i==sel else 1.0,1-exp(-dt*9)); var C:Dictionary=Story.CH[i]; var a:float=R[i][0]+4; var b:float=R[i][1]-4; var op:=Story.open(i); var k:=clampf((w[i]-1)/2.1,0,1); var on:=i==sel
 		var P:=PackedVector2Array([Vector2(a+SL,top),Vector2(b+SL,top),Vector2(b,bot),Vector2(a,bot)]); var cx:=(a+b+SL)*.5; var cy:=(top+bot)*.5; var sc:=maxf((bot-top)/720,(W*.52)/1280)*(1.16-.06*k); var uv:=PackedVector2Array()
 		for p in P: uv.append(Vector2(.5+(p.x-cx)/(1280*sc)+sin(now*.12+i)*.012,.5+(p.y-cy)/(720*sc)))
-		h.draw_polygon(P,PackedColorArray([Color(.62,.62,.62).lerp(Color.WHITE,k) if op else Color(.17,.18,.20)]),uv,tex(Biome.ORDER[i]))
-		if on and op: fall(Biome.ORDER[i],Rect2(a+SL,top+4,maxf(b-a-SL,10),bot-top-8),46,k)
+		h.draw_polygon(P,PackedColorArray([Color(.62,.62,.62).lerp(Color.WHITE,k) if op else Color(.17,.18,.20)]),uv,tex(Biome.ART[i]))
+		if on and op: fall(Biome.ART[i],Rect2(a+SL,top+4,maxf(b-a-SL,10),bot-top-8),46,k)
 		var my:=lerpf(bot,top,.62); var mx:=SL*.62; h.draw_polygon(PackedVector2Array([Vector2(a+mx,my),Vector2(b+mx,my),P[2],P[3]]),PackedColorArray([Color(.02,.03,.04,0),Color(.02,.03,.04,0),Color(.02,.03,.04,.94),Color(.02,.03,.04,.94)]))
 		var L:=P.duplicate(); L.append(P[0]); h.draw_polyline(L,Color(C.ac,.25+.75*k) if op else Color(1,1,1,.12+.2*k),1.0+1.4*k,true); if op: h.draw_line(P[0],P[1],C.ac,4)
 		# chu so La Ma
@@ -82,10 +83,10 @@ func chapters(W:float,H:float)->void:
 		h.btn.append([Rect2(a+SL*.5,top,b-a,bot-top),"ch:%d"%i,op])
 	btn(Rect2(44,H-72,150,44),"pg:main","Quay lại",WH,16)
 	var c:=cur(); if Cfg.v.camp<Story.M.size(): btn(Rect2(W-424,H-76,380,50),"mi:%d"%c,"%s  ·  Chương %s, phần %d"%["BẮT ĐẦU" if c==0 else "TIẾP TỤC",Story.CH[Story.ch(c)].r,c%5+1],Story.CH[Story.ch(c)].ac,19,true,true)
-	else: t(Vector2(W-424,H-44),"Cả năm trạm đã phát sóng. Cảm ơn bạn đã chơi.",16,Color(1,.84,.42),true,2,380)
+	else: t(Vector2(W-424,H-44),"Bạn đã chơi hết cốt truyện. Cảm ơn bạn.",16,Color(1,.84,.42),true,2,380)
 # ---------------- trang mot chuong
 func open(id:int)->void:
-	mi=clampi(id,0,24)
+	mi=clampi(id,0,Story.M.size()-1)
 	if ch!=mi/5: ch=mi/5; chT=now
 	miT=now
 func first(c:int)->int: return clampi(Cfg.v.camp,c*5,c*5+4) if Cfg.v.camp<c*5+5 else c*5
@@ -95,7 +96,7 @@ func who(k:String,r:Rect2)->void:
 func typed(s:String,t0:float,sp:=70.0)->String: return s.left(int((now-t0)*sp))
 func chapter(W:float,H:float)->void:
 	if ch<0: open(cur())
-	var C:Dictionary=Story.CH[ch]; var bk:String=Biome.ORDER[ch]; var M:Dictionary=Story.M[mi]; var ac:Color=C.ac; var a:=clampf((now-chT)*2.2,0,1); var e:=1-pow(1-a,3)
+	var C:Dictionary=Story.CH[ch]; var bk:String=Biome.ART[ch] if ch<5 else Biome.rg(mi); var M:Dictionary=Story.M[mi]; var ac:Color=C.ac; var a:=clampf((now-chT)*2.2,0,1); var e:=1-pow(1-a,3)
 	h.draw_rect(Rect2(0,0,W,H),Color.BLACK); cover(bk,Rect2(0,0,W,H),Color(1,1,1,a),1.10+.05*sin(now*.07)-.06*e,Vector2(sin(now*.045)*.6,cos(now*.06)*.5)); fall(bk,Rect2(0,0,W,H),90,.9)
 	quad(Rect2(0,0,W*.78,H),Color(.02,.03,.04,.93),Color(.02,.03,.04,0),Color(.02,.03,.04,.10),Color(.02,.03,.04,.93)); quad(Rect2(0,H-330,W,330),Color(.02,.03,.04,0),Color(.02,.03,.04,0),Color(.02,.03,.04,.95),Color(.02,.03,.04,.95))
 	var x:=60.0-(1-e)*60; t(Vector2(x,58),ls("CHƯƠNG "+C.r),16,Color(ac,a)); h.draw_line(Vector2(x+wid(ls("CHƯƠNG "+C.r),16)+16,53),Vector2(x+wid(ls("CHƯƠNG "+C.r),16)+16+240*e,53),Color(ac,.6),1.4)
@@ -179,7 +180,7 @@ func deploy(id:int)->void: dep=id; depT=now
 # ---------------- chon doi hinh truoc tran: ben trai la cho, ben phai la cac doi vao duoc cho dang chon. Bam mot doi la doi, hoac keo tha
 const ROLE:={rifle="Chiếm điểm, ném lựu đạn",mg="Ghìm địch từ xa",at="Phá xe địch",eng="Đào hào, phá công trình",tank="Hỏa lực mạnh nhất",apc="Chở lính, bắn yểm trợ"}
 var lo:=[]; var lom:=-1; var sl:=0; var hv:=-1; var doT:=0.0; var dg:=-1; var dgp:=Vector2.ZERO; var fl:=-1; var flT:=-9.0 # dg: doi dang keo, fl: cho vua doi
-func pick_open(id:int)->void: mi=clampi(id,0,24); lo=Doi.auto(mi); lom=mi; doT=now; dg=-1; var S:=slots(); sl=S[0] if S.size()>0 else -1
+func pick_open(id:int)->void: mi=clampi(id,0,Story.M.size()-1); lo=Doi.auto(mi); lom=mi; doT=now; dg=-1; var S:=slots(); sl=S[0] if S.size()>0 else -1
 func slots()->Array:
 	var o:=[]; var L:Array=Story.M[mi].me; for i in L.size(): if Doi.slot(L[i]): o.append(i)
 	return o
@@ -220,7 +221,7 @@ func vcard(r:Rect2,o,ac:Color,S:Array)->void: # o==null: doi tan binh
 	h.btn.append([r,"dv:%d"%(o.id if o!=null else -1),true])
 func squad_page(W:float,H:float)->void:
 	if lom!=mi: pick_open(mi)
-	var C:Dictionary=Story.CH[mi/5]; var bk:String=Biome.ORDER[mi/5]; var M:Dictionary=Story.M[mi]; var ac:Color=C.ac; hv=-1; var S:=slots(); var R:Array=Doi.list().duplicate(); R.sort_custom(func(a,b): return a.xp>b.xp)
+	var C:Dictionary=Story.CH[mi/5]; var bk:String=Biome.rg(mi); var M:Dictionary=Story.M[mi]; var ac:Color=C.ac; hv=-1; var S:=slots(); var R:Array=Doi.list().duplicate(); R.sort_custom(func(a,b): return a.xp>b.xp)
 	h.draw_rect(Rect2(0,0,W,H),Color.BLACK); cover(bk,Rect2(0,0,W,H),Color(.45,.45,.47),1.08,Vector2(sin(now*.045)*.6,0)); fall(bk,Rect2(0,0,W,H),50,.6); h.draw_rect(Rect2(0,0,W,H),Color(.02,.03,.04,.70))
 	t(Vector2(60,40),ls("CHƯƠNG %s · PHẦN %d"%[C.r,mi%5+1]),13,ac); t(Vector2(58,80),M.n,34)
 	t(Vector2(60,106),"Máy đã xếp sẵn. Bấm XUẤT KÍCH để vào trận ngay, hoặc đổi đội ở dưới." if R.size()>0 else "Trận này toàn đội mới. Thắng thì đội còn sống sẽ đi tiếp cùng bạn.",15,Color(.86,.86,.84),false)
@@ -236,7 +237,7 @@ func squad_page(W:float,H:float)->void:
 		h.btn.append([r,"ds:%d"%i,true])
 	var y:=158.0+ceilf(S.size()/2.0)*54; var ex:int=M.me.size()-S.size(); if ex>0: t(Vector2(60,y+13),"Thêm %d đơn vị có sẵn của phần này."%ex,13,GR,false); y+=22
 	# chi huy dich
-	var F:Dictionary=Tuong.T[Tuong.CH[mi/5]]; var fy:=maxf(y+8,508.0); var fr:=Rect2(60,fy,430,112); h.draw_rect(fr,Color(.05,.04,.045,.88)); h.draw_rect(Rect2(fr.position,Vector2(4,112)),Color(1,.36,.28)); who(Tuong.CH[mi/5],Rect2(fr.position+Vector2(16,14),Vector2(84,84)))
+	var F:Dictionary=Tuong.T[M.get("foe",Tuong.CH[mini(mi/5,4)])]; var fy:=maxf(y+8,508.0); var fr:=Rect2(60,fy,430,112); h.draw_rect(fr,Color(.05,.04,.045,.88)); h.draw_rect(Rect2(fr.position,Vector2(4,112)),Color(1,.36,.28)); who(M.get("foe",Tuong.CH[mini(mi/5,4)]),Rect2(fr.position+Vector2(16,14),Vector2(84,84)))
 	t(fr.position+Vector2(114,24),"Địch: %s \"%s\""%[F.n,F.nick],16,Color(1,.62,.5)); para(fr.position+Vector2(114,43),F.d,306,13,Color(.86,.86,.84),2); para(fr.position+Vector2(114,80),"Cách trị: "+F.tip,306,13,ac,2)
 	# ben phai: cac doi vao duoc cho dang chon
 	var x0:=520.0; var ww:=W-60-x0; var cw:=(ww-16)/3.0; var D:Array=Doi.data().f; h.draw_rect(Rect2(x0-14,120,ww+28,508),Color(.02,.03,.035,.55))
@@ -260,7 +261,7 @@ func squad_page(W:float,H:float)->void:
 	btn(Rect2(W-320,H-68,260,50),"go:camp:%d"%mi,"XUẤT KÍCH",ac,22,true,true)
 	if held!=null: var q:=Rect2(g.mouse+Vector2(8,8),Vector2(180,42)); h.draw_rect(q,Color(ac.r*.3,ac.g*.3,ac.b*.3,.96)); h.draw_rect(q,ac,false,1.6); h.icon(held.k,q.position+Vector2(22,21),WH,1.0); t(q.position+Vector2(44,26),held.n,16)
 func card(W:float,H:float,id:int,al:float)->void:
-	var C:Dictionary=Story.CH[id/5]; var M:Dictionary=Story.M[id]; cover(Biome.ORDER[id/5],Rect2(0,0,W,H),Color(.42,.42,.44,al),1.06); h.draw_rect(Rect2(0,H*.5-92,W,184),Color(0,0,0,.62*al))
+	var C:Dictionary=Story.CH[id/5]; var M:Dictionary=Story.M[id]; cover(Biome.rg(id),Rect2(0,0,W,H),Color(.42,.42,.44,al),1.06); h.draw_rect(Rect2(0,H*.5-92,W,184),Color(0,0,0,.62*al))
 	t(Vector2(0,H*.5-44),ls("CHƯƠNG %s · PHẦN %d"%[C.r,id%5+1]),18,Color(C.ac,al),true,1,W); t(Vector2(0,H*.5+22),M.n,64,Color(WH,al),true,1,W); t(Vector2(0,H*.5+62),"%s  ·  %s"%[C.sub,Story.SKYN[M.sky]],17,Color(GR,al),false,1,W)
 func deploying(W:float,H:float)->bool: # tra ve true khi dang chuyen canh
 	if dep<0: return false
@@ -283,8 +284,8 @@ func radio(W:float,H:float)->void:
 func finish(W:float,H:float)->void: # man ket thuc nhiem vu
 	var s:Sim=g.sim; var win:bool=s.over==s.me; var id:=int(g.war.cf.id); var C:Dictionary=Story.CH[id/5]; var M:Dictionary=Story.M[id]; if endT<0: endT=now
 	var u:=now-endT; var a:=smoothstep(.2,.9,u); var ac:Color=C.ac if win else Color(1,.36,.28); var fin:bool=win and id%5==4; var RP:Dictionary=g.war.rep; var vr:bool=win and RP.has("up") and RP.up.size()+RP.lost.size()+RP.new.size()>0; var ht:=430.0+(92 if vr else 0); var y:=H*.5-ht*.5
-	h.draw_rect(Rect2(0,0,W,H),Color(0,0,0,.55*a)); cover(Biome.ORDER[id/5],Rect2(0,y,W,ht),(Color(.42,.42,.44,a) if win else Color(.40,.16,.14,a)),1.05); quad(Rect2(0,y,W,ht),Color(0,0,0,.25*a),Color(0,0,0,.25*a),Color(0,0,0,.85*a),Color(0,0,0,.85*a)); h.draw_rect(Rect2(W*.5-W*.5*a,y,W*a,3),ac); h.draw_rect(Rect2(W*.5-W*.5*a,y+ht-3,W*a,3),ac)
-	t(Vector2(0,y+48),ls("CHƯƠNG %s HOÀN THÀNH"%C.r if fin else "CHƯƠNG %s · PHẦN %d"%[C.r,id%5+1]),16,Color(ac,a),true,1,W); t(Vector2(0,y+108),("TRẠM SỐ %s ĐÃ PHÁT SÓNG"%["MỘT","HAI","BA","BỐN","NĂM"][id/5] if fin else M.n) if win else "THẤT BẠI",54,Color(WH,a),true,1,W)
+	h.draw_rect(Rect2(0,0,W,H),Color(0,0,0,.55*a)); cover(Biome.rg(id),Rect2(0,y,W,ht),(Color(.42,.42,.44,a) if win else Color(.40,.16,.14,a)),1.05); quad(Rect2(0,y,W,ht),Color(0,0,0,.25*a),Color(0,0,0,.25*a),Color(0,0,0,.85*a),Color(0,0,0,.85*a)); h.draw_rect(Rect2(W*.5-W*.5*a,y,W*a,3),ac); h.draw_rect(Rect2(W*.5-W*.5*a,y+ht-3,W*a,3),ac)
+	t(Vector2(0,y+48),ls("CHƯƠNG %s HOÀN THÀNH"%C.r if fin else "CHƯƠNG %s · PHẦN %d"%[C.r,id%5+1]),16,Color(ac,a),true,1,W); t(Vector2(0,y+108),(("TRẠM SỐ %s ĐÃ PHÁT SÓNG"%["MỘT","HAI","BA","BỐN","NĂM"][id/5] if id<25 else "HẾT CHIẾN TRANH") if fin else M.n) if win else "THẤT BẠI",54,Color(WH,a),true,1,W)
 	if win:
 		for i in 3:
 			var k:=clampf((u-.8-i*.28)*4,0,1); star(Vector2(W*.5+(i-1)*62,y+154),lerpf(44,22,k) if k>0 else 22.0,k>0 and g.war.stars>i,Color(1,.84,.42,k))

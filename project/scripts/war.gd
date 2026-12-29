@@ -20,7 +20,7 @@ func start(c:Dictionary)->void:
 		g.works.clear(Biome.base(h),6); if data==null: g.works.add(h,"hq",Biome.base(h),Biome.face(h),true)
 	match md:
 		"mission":
-			M=Story.M[c.id]; sky(M.sky); s.pts=[float(M.pts[0]),float(M.pts[1])]; s.inc=[M.inc[0]*1.2,M.inc[1]*.75]; s.skill=[1.1,[.42,.54,.64,.75][M.lv]]; s.bleed=0.0; done.resize(M.goal.size()); done.fill(false); s.vet=true; foe=Tuong.CH[Story.ch(c.id)]
+			M=Story.M[c.id]; sky(M.sky); s.pts=[float(M.pts[0]),float(M.pts[1])]; s.inc=[M.inc[0]*1.2,M.inc[1]*.75]; s.skill=[1.1,[.42,.54,.64,.75][M.lv]]; s.bleed=0.0; done.resize(M.goal.size()); done.fill(false); s.vet=true; foe=M.get("foe",Tuong.CH[mini(Story.ch(c.id),4)])
 			if data==null:
 				put(0,M.me,c.get("doi",Doi.auto(c.id))); put(1,_vary(M.en)); for k in M.get("own",{}): setflag(k,M.own[k])
 				for w in M.get("works",[]): g.works.clear(Vector3(w[1],0,w[2]),5); g.works.add(1,w[0],Vector3(w[1],0,w[2]),Biome.face(1),true)
@@ -113,6 +113,20 @@ func put(t:int,L:Array,lo:=[])->void:
 func names(t:int)->Array: # ten cac xe dac biet cua nhiem vu
 	return M.get("me" if t==0 else "en",[]).filter(func(q): return q.size()>3).map(func(q): return q[3])
 func marked(t:int)->Array: var N:=names(t); return s.vehs.filter(func(v): return v.team==t and not v.dead and v.name in N)
+func _tudanh()->void: # chi dung khi may tu danh de do do kho: dua quan toi muc tieu nhu nguoi choi binh thuong
+	var k:String=M.win.split(":")[0]; var G:=[]; var per:=2
+	match k:
+		"rescue": G=tw.x.res.duplicate()
+		"crate": G=tw.x.cr.map(func(c): return c[0]); per=3
+		"push","sig","hunt": G=aims().slice(0,1).map(func(m): return m[0]); per=6
+		"out": G=[dest()]; per=20
+		"boss": G=aims().slice(0,1).map(func(m): return m[0]); per=7
+	if s.time<20: return
+	var B:=s.squads.filter(func(q): return q.team==0 and q.alive().size()>1 and q.kind!="mortar")+(s.vehs.filter(func(v): return v.team==0 and not v.dead and v.kind in ["tank","apc"]) if per>3 else [])
+	var P:=func(q)->Vector3: return q.center() if q is Squad else q.pos
+	for p in G:
+		B.sort_custom(func(a,b): return P.call(a).distance_to(p)<P.call(b).distance_to(p))
+		for i in mini(per,B.size()): var q=B.pop_front(); if P.call(q).distance_to(p)>6: s.order_move([q],p+Vector3(randf_range(-4,4),0,randf_range(-4,4)),true)
 func dest()->Vector3: # noi doan xe can toi
 	var k:String=M.win.split(":")[1]
 	for f in s.town.flags: if f.name==k: return f.p
@@ -121,7 +135,10 @@ func aims()->Array: # muc tieu can khoanh tren ban do: [vi tri, dich?]
 	if M.is_empty(): return []
 	match M.win.split(":")[0]:
 		"boss": return marked(1).map(func(v): return [v.pos,true])
-		"convoy": return [[dest(),false]]
+		"hunt": return marked(1).slice(0,1).map(func(v): return [v.pos,true])+[[dest(),true]]
+		"convoy","out": return [[dest(),false]]
+		"sig": for f in s.town.flags: if f.name==tw.lit(): return [[f.p,false]]
+		"push": for f in s.town.flags: if kills<3 and f.name==M.win.split(":")[1][kills]: return [[f.p,false]]
 		"raze","hq","trucks": var k:String={hq="hq",trucks="depot"}.get(M.win.split(":")[0],M.win.split(":")[1] if ":" in M.win else ""); return g.works.items.filter(func(i): return i.team==1 and i.k==k and i.done).map(func(i): return [i.p,true])
 	return []
 func setflag(n:String,t:int)->void: for f in s.town.flags: if f.name==n: f.own=t; f.prog=1.0 if t==0 else -1.0; f.node.material_override=MB.variant({team_col=Sim.COL[t],snow_amt=0.0})
@@ -231,6 +248,25 @@ func _process(d:float)->void:
 			if wave<=0: wave=52; step+=1; s.pts[1]+=110+step*45; s.say("Đợt tấn công %d"%step,null,Color(1,.6,.35))
 			if t0>=float(w[2]): done[0]=true; done[1]=true; end(0)
 		"wave": _wv(w,F)
+		"rescue":
+			wave-=.5; if wave<=0: wave=52; step+=1; s.pts[1]+=100+step*35; s.say("Địch tăng quân vào làng",null,Color(1,.6,.35))
+			if kills>=int(w[1]): done[0]=true; end(0)
+			elif tw.x.res.size()+kills<int(w[1]): end(1)
+		"crate":
+			if kills>=int(w[1]): done[0]=true; end(0)
+			elif tw.x.get("ec",0)>=int(w[1]): end(1)
+		"push":
+			var k:int=mini(kills,w[1].length()-1); if F[w[1][k]]==0: done[k]=true; kills+=1; tw.pushed(k,w[1])
+			if kills>=w[1].length(): end(0)
+		"sig":
+			if hold>=float(w[1]): done[0]=true; end(0)
+			elif bad>=float(w[1]): end(1)
+		"out":
+			var p:=dest(); kills=s.squads.filter(func(q): return q.team==0 and not q.alive().is_empty() and q.center().distance_to(p)<15).size()+s.vehs.filter(func(v): return v.team==0 and not v.dead and not v.air and v.kind!="hmg" and v.pos.distance_to(p)<15).size()
+			hold=hold+.5 if kills>=int(w[2]) else 0.0; if hold>=3: done[0]=true; end(0)
+		"hunt":
+			var L:=s.vehs.filter(func(v): return v.name==names(1)[0] and not v.dead); if L.is_empty(): done[0]=true; end(0)
+			elif L[0].pos.distance_to(dest())<9: s.say("Xe chỉ huy đã thoát khỏi rừng",L[0].pos,Color(1,.4,.3)); end(1)
 		"boss":
 			if M.get("shell",false): shelling()
 			var L:=marked(1).size(); kills=names(1).size()-L; if L==0: done[0]=true; end(0)
@@ -253,6 +289,7 @@ func _cd(d:float)->void: # viec rieng cua chien dich
 	if s.over>=0:
 		if not cdr: cdr=true; Cdich.finish(self,s.over==0)
 		return
+	if g.auto=="ai" and cf.mode=="mission" and int(s.time*2)%20==0: _tudanh()
 	if g.auto=="ai" and M.win.begins_with("convoy") and s.time>90: for v in marked(0): if v.sp<.1 and v.pos.distance_to(dest())>14: s.order_move([v],dest())
 	if net!=null and not s.ais.any(func(a): return a.n==2): return
 	hz-=d; if hz>0: return # dong doi may cung danh vao muc tieu
@@ -276,14 +313,14 @@ func _wv(w:PackedStringArray,F:Dictionary)->void: # thu theo dot: het dot nay ng
 	wave-=.5; var D:Array=M.wv[step%M.wv.size()]
 	if wave<=20 and not said_: said_=true; Biome.P.g1=D; s.say("Đợt %d sắp tới từ phía %s"%[step+1,"bắc" if D[1]<-80 else ("đông" if D[0]>80 else ("tây" if D[0]<-80 else "nam"))],Biome.gate(1),Color(1,.7,.35)); g.fx.ui("radio",-4)
 	if wave>0: return
-	said_=false; step+=1; hold=t0; wave=48.0; wn=[]; var d:int=clampi(int(Cdich.S().d),0,3); var L:Array=WVS[mini(step-1+int(d>2),5)].duplicate(); if d==0: L.erase("tank")
-	for i in [0,1,3,4][d]+int(Cdich.S().own.size()/3): L.append(["rifle","mg","rifle","at"][(i+step)%4])
+	said_=false; step+=1; hold=t0; wave=48.0; wn=[]; var d:int=clampi(int(Cdich.S().d),0,3) if co else int(M.lv); var L:Array=WVS[mini(step-1+int(d>2),5)].duplicate(); if d==0: L.erase("tank")
+	for i in [0,1,3,4][d]+int(Cdich.S().own.size()/3) if co else 0: L.append(["rifle","mg","rifle","at"][(i+step)%4])
 	var fl=null; for f in s.town.flags: if f.name==w[1]: fl=f
 	var R:=Vector3(-Biome.fwd(1).z,0,Biome.fwd(1).x)
 	for i in L.size():
 		var q=s.spawn(1,L[i],Cdich.spot(s.town,Biome.gate(1)+Biome.fwd(1)*(5+(i/4)*7)+R*((i%4)*7-10),Sim.VK.has(L[i]))); wn.append(q); s.order_move([q],fl.p+Vector3(randf_range(-9,9),0,randf_range(-9,9)),true)
-	for n in [0,2]: s.pts[n]+=[90,75,60,45][d]
-	s.say("Đợt %d / %d đang tiến vào! Mỗi người thêm điểm tiếp viện"%[step,N],Biome.gate(1),Color(1,.6,.35))
+	for n in ([0,2] if co else [0]): s.pts[n]+=[90,75,60,45][d]
+	s.say("Đợt %d / %d đang tiến vào! Thêm điểm tiếp viện"%[step,N],Biome.gate(1),Color(1,.6,.35))
 var said_:=false
 func shelling()->void: # hai khau thay nhau ban quay roi, moi loat 3 qua, lech de nguoi choi kip tan ra
 	if t0<wave or t0<15: return
@@ -305,6 +342,10 @@ func status()->String:
 		"boss": return "Đã diệt %d / %d"%[kills,names(1).size()]
 		"raze": return "Đã phá %d / %s"%[maxi(kills,0),w[2]]
 		"convoy": return "Đã tới nơi %d / %s  ·  còn %d xe"%[kills,w[2],marked(0).size()]
+		"rescue": return "Đã đón %d / %s  ·  còn %d nhà"%[kills,w[1],tw.x.res.size()]
+		"crate": return "Ta %d  ·  Địch %d  ·  cần %s thùng"%[kills,tw.x.get("ec",0),w[1]]
+		"sig": return "Ta %d giây  ·  Địch %d giây  ·  cần %s"%[int(hold),int(bad),w[1]]
+		"out": return "%d / %s đội đã tới bãi rút"%[kills,w[2]]
 		"trucks": return "Đã diệt %d / %s xe"%[kills,w[1]]
 	return ""
 func net_act(k:String)->void: Net.act(g,k)
