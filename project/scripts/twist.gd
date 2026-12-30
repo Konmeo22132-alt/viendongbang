@@ -180,7 +180,7 @@ func tick(d:float)->void:
 				for u in P: u.hp=100.0; u.mags=maxi(u.mags,s._mags(u.w))
 				for q in s.vehs: if q.team==0 and not q.dead: q.hp=minf(q.mhp,q.hp+q.mhp*.5)
 		23: _hunt()
-		25: _chase(P)
+		25: _chase(P); _don()
 		26: _flee()
 		27: _lamp()
 		29: _four()
@@ -231,6 +231,13 @@ func pushed(k:int,L:String)->void: # lay duoc mot khoi pho: tiep vien ra tan noi
 	var p:Vector3=f.p-(Biome.gate(1)-Biome.gate(0)).normalized()*9; for i in 2: var q=s.spawn(0,["rifle","mg","at"][(k+i)%3],T.pos(T.near_free(T.cell(p+Vector3(i*5-2,0,i*3))))); q.order="hold"
 	s.say("Đã vào %s: giữ 15 giây. Hai đội tiếp viện tới nơi, sau đó là %s."%[L[k],L[k+1]],f.p,Color(.6,.95,.6))
 	for kk in ["rifle","rifle","mg","at"]: var q=s.spawn(1,kk,T.pos(T.near_free(T.cell(Biome.gate(1)+Vector3(randf_range(-6,6),0,randf_range(-4,4)))))); s.order_move([q],T.flags["ABC".find(L[k+1])].p,true)
+func _don()->void: # hai xe don cua ta tu chay vao bai rut, khong tinh vao so doi, khong bi pha
+	var L:=s.vehs.filter(func(v): return v.name=="Xe đón" and not v.dead)
+	for v in L: v.hp=v.mhp
+	if s.time<86 or x.has("don"): return
+	x.don=1; if not L.is_empty(): return
+	for i in 2: var p:Vector3=w.dest()+Vector3(4,0,-4+i*8); var v:Vehicle=s.spawn(0,"truck",Vector3(94,0,69+i*7),"Xe đón"); v.auto=true; v.yaw=-PI/2; v.path=PackedVector3Array([p]); v.pi=0; v.order="move"; v.why="Chờ đón quân"
+	s.say("Hai xe đón đang vào bãi rút",w.dest(),Color(.6,.95,.6)); g.fx.ui("radio",-2)
 func _chase(P:Array)->void: # vong vay khep dan: cu 38 giay hai doi lao vao cho dong quan nhat
 	if s.time<x.get("cn",48.0) or P.is_empty(): return
 	x.cn=s.time+38; x.ck=x.get("ck",0)+1; var c:=Vector3.ZERO; for u in P: c+=u.pos/P.size()
@@ -369,7 +376,7 @@ func marks()->Array:
 		18: for b in T.brs: o.append([b.p,6.0,O if x.get("chg",[]).has(T.brs.find(b)) else B,"đã gài mìn" if x.get("chg",[]).has(T.brs.find(b)) else ("cầu" if b.ok else "cầu gãy")])
 		19: if not x.has("slt"): o.append([T.flags[0].p,4.0,B,"cửa cống"])
 		21: if x.ab.get("drop",0)>0: for b in T.blds: if not b.collapsed and b.fl>=3 and g.works.items.any(func(i): return i.k=="bunker" and i.team==1 and b.rect().grow(8).has_point(Vector2(i.p.x,i.p.z))): o.append([Vector3(b.center().x,0,b.center().z),7.0,O,"có thể đánh sập"])
-		25: o.append([w.dest(),15.0,B,"bãi rút"])
+		25: o.append([w.dest(),18.0,B,"bãi rút"])
 		26:
 			o.append([w.dest(),8.0,Color(1,.4,.3),"lối thoát của địch"]); for b in T.brs: o.append([b.p,6.0,O if x.get("chg",[]).has(T.brs.find(b)) else B,"đã gài mìn" if x.get("chg",[]).has(T.brs.find(b)) else ("cầu" if b.ok else "cầu gãy")])
 		27: for f in T.flags: if f.name==lit(): o.append([f.p,8.0,Color(1,.85,.35),"đang sáng: %d giây"%(45-int(s.time)%45)])
@@ -388,7 +395,7 @@ func note()->String:
 	match id:
 		4: return "Gió giật sau %d giây"%ceil(x.gust-s.time) if x.gust>s.time else ""
 		6: return "Chọn đường cho đoàn xe" if not x.has("way") else {north="Đoàn xe: cầu bắc",south="Đoàn xe: cầu nam",halt="Đoàn xe đang chờ"}[x.way]
-		25: return "Xe đón tới bãi rút sau %d giây"%ceil(100-s.time) if s.time<100 else "Xe đón đang chờ ở bãi rút"
+		25: return "Đưa 4 đội bất kỳ vào vòng xanh. Xe đón tự tới sau %d giây"%ceil(100-s.time) if s.time<100 else "Xe đón đã tới. Đưa 4 đội bất kỳ vào vòng xanh"
 		26: return "Xe chỉ huy xuất phát sau %d giây"%ceil(60-s.time) if s.time<60 else ("Xe chỉ huy đang dừng: %d giây"%ceil(x.wt-s.time) if x.get("wt",0.0)-s.time>4 else "Xe chỉ huy đang chạy")
 		27: return "Đèn %s đang sáng, đổi sau %d giây"%[lit(),45-int(s.time)%45]
 		12: return "Bão cát che đoàn xe: địch chỉ thấy ta khi ở sát"

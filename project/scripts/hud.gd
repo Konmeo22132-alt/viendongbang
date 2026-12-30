@@ -137,7 +137,9 @@ func _ve()->void:
 	if md==0: _world(s); _keo()
 	# --- ve va co
 	var tu=g.war.tut if s.over<0 else null
-	if tu==null or not tu.hide("ve"):
+	if not g.war.M.is_empty(): # nhiem vu: thang thua theo muc tieu, khong hien quan luc cho do roi
+		if g.war.co: _mate(s,W,0)
+	elif tu==null or not tu.hide("ve"):
 		var fw:=24.0*(s.town.flags.size()-3)/2; panel(Rect2(W/2-190-fw,8,380+fw*2,46)); t(Vector2(W/2-178-fw,28),"TA",US,12,true); t(Vector2(W/2+116+fw,28),"ĐỊCH",EN,12,true,2,62); t(Vector2(W/2-178-fw,47),"%d"%ceil(s.tickets[me]),TX,17,true); t(Vector2(W/2+116+fw,47),"%d"%ceil(s.tickets[1-me]),TX,17,true,2,62)
 		bar(Rect2(W/2-132-fw,38,92,5),s.tickets[me]/s.tmax,US); bar(Rect2(W/2+40+fw,38,92,5),s.tickets[1-me]/s.tmax,EN); if g.war.co: _mate(s,W,fw)
 		for i in s.town.flags.size():
@@ -147,8 +149,8 @@ func _ve()->void:
 	var y:=8.0; var n:=0
 	if g.touch: g.th.squads(H)
 	for q in ([] if g.touch else g.roster()):
-		n+=1; var r:=Rect2(8,y,186,34); var on:bool=g.sel.has(q); button(r,"sq:%d"%n,on); icon(q.kind,Vector2(26,y+16),US,1.15); t(Vector2(46,y+14),q.name,TX,12,true); if q.sk>0: st.chev(Vector2(156,y+15),q.sk,Color(1,.84,.42),.8)
-		t(Vector2(168,y+14),str(n%10) if n<11 else "",DIM,10,false,2,20)
+		n+=1; var r:=Rect2(8,y,186,34); var on:bool=g.sel.has(q); button(r,"sq:%d"%q.so,on); icon(q.kind,Vector2(26,y+16),US,1.15); t(Vector2(46,y+14),q.name,TX,12,true); if q.sk>0: st.chev(Vector2(156,y+15),q.sk,Color(1,.84,.42),.8)
+		t(Vector2(168,y+14),str(q.so%10) if q.so<11 else "",DIM,10,false,2,20)
 		if q is Squad:
 			for i in q.m.size():
 				var u:Unit=q.m[i]; var c:=Color(.45,.80,.45) if u.st==Unit.ALIVE else Color(.4,.62,.95) if u.st==Unit.RIDE else (Color(1,.62,.15) if u.st==Unit.DOWN else Color(.28,.28,.28)); if u.st==Unit.ALIVE and u.supp>.6: c=Color(.95,.85,.35)
@@ -175,23 +177,25 @@ func _ve()->void:
 	# --- bang mua va xay: 4 the
 	if g.touch: g.th.column(W,ms,tu); g.th.buy(W,ms)
 	elif ms>0 and (tu==null or not tu.hide("mua")):
-		var x:=W-ms-8; y=ms+16; var L:Array=LS[g.tab]; panel(Rect2(x,y,ms,54+L.size()*28)); t(Vector2(x+10,y+17),"%d điểm"%int(s.pts[s.seat]),ACC,14,true); t(Vector2(x+104,y+17),"quân %d/%d"%[s.pop(s.seat),s.limit],DIM,12,false,2,88)
+		var x:=W-ms-8; y=ms+16; var L:Array=LS[g.tab]; panel(Rect2(x,y,ms,54+L.size()*28)); var dm:="%d điểm"%int(s.pts[s.seat]); t(Vector2(x+10,y+17),dm,ACC,14,true); t(Vector2(x+15+bf.get_string_size(dm,0,-1,14).x,y+17),nhip(s),DIM,10); t(Vector2(x+104,y+17),"quân %d/%d"%[s.pop(s.seat),s.limit],DIM if s.pop(s.seat)<s.limit else EN,12,false,2,88)
 		for q in 4: var r:=Rect2(x+6+q*47.5,y+23,46,21); button(r,"tab:%d"%q,g.tab==q); t(r.position+Vector2(0,14),["Quân","Xe","Công sự","Căn cứ"][q],TX if g.tab==q else DIM,10,false,1,46)
 		for i in L.size():
-			var kk:String=L[i]; var B:=Works.K.has(kk); var c:int=Works.K[kk].c if B else s.KIND[kk][2]; var en:bool=s.pts[s.seat]>=c and (B or s.pop(s.seat)<s.limit); var r:=Rect2(x+8,y+48+i*28,184,25); var h:=button(r,("b:" if B else "buy:")+kk,g.mode=="b:"+kk,en); icon(kk,r.position+Vector2(17,12),TX if en else Color(.4,.4,.4)); t(r.position+Vector2(34,17),Works.K[kk].n if B else s.KIND[kk][0],TX if en else Color(.45,.45,.45),12); t(r.position+Vector2(132,17),str(c),ACC if en else Color(.45,.4,.3),12,true,2,46)
-			if h: var tx:String=Works.K[kk].d if B else {rifle="6 người, có quân y và lính cứu thương",mg="2 súng máy, áp chế mạnh",at="2 RPG, diệt xe",eng="Đào hào và xây nhanh gấp đôi",apc="Pháo tự động, chở 8 người",truck="Cấp đạn, sửa xe, chở 10 người",tank="Phá nhà và diệt xe",sph="Bắn cầu vồng, cần người quan sát",drone="Bay cao, soi địch cho pháo",fpv="Lao vào mục tiêu rồi nổ"}[kk]; var tw:=f.get_string_size(tx,0,-1,13).x+16; rec(Rect2(x-tw-6,r.position.y+2,tw,20),BG); t(Vector2(x-tw+2,r.position.y+16),tx,TX,13)
+			var kk:String=L[i]; var B:=Works.K.has(kk); var c:int=Works.K[kk].c if B else s.KIND[kk][2]; var en:bool=s.pts[s.seat]>=c and (B or s.pop(s.seat)<s.limit); var r:=Rect2(x+8,y+48+i*28,184,25); var h:=button(r,("b:" if B else "buy:")+kk,g.mode=="b:"+kk,en); icon(kk,r.position+Vector2(17,12),TX if en else Color(.4,.4,.4)); t(r.position+Vector2(34,17),Works.K[kk].n if B else s.KIND[kk][0],TX if en else Color(.45,.45,.45),12); t(r.position+Vector2(132,17),str(c),ACC if en else (EN if s.pts[s.seat]<c else Color(.45,.4,.3)),12,true,2,46)
+			if h: var tx:String=Works.K[kk].d if B else {rifle="6 người, có quân y và lính cứu thương",mg="2 súng máy, áp chế mạnh",at="2 RPG, diệt xe",eng="Đào hào và xây nhanh gấp đôi",apc="Pháo tự động, chở 8 người",truck="Cấp đạn, sửa xe, chở 10 người",tank="Phá nhà và diệt xe",sph="Bắn cầu vồng, cần người quan sát",drone="Bay cao, soi địch cho pháo",fpv="Lao vào mục tiêu rồi nổ"}[kk]; tx=("" if en else ("Còn thiếu %d điểm · "%ceil(c-s.pts[s.seat]) if s.pts[s.seat]<c else "Đã đủ quân, chờ có chỗ trống · "))+tx; var tw:=f.get_string_size(tx,0,-1,13).x+16; rec(Rect2(x-tw-6,r.position.y+2,tw,20),BG); t(Vector2(x-tw+2,r.position.y+16),tx,TX,13)
 	_goals(s,W); _twist(W,H)
 	# --- nhat ky
 	y=H-16.0
 	for m in range(s.msgs.size()-1,-1,-1):
 		var q=s.msgs[m]; var al:=clampf(9-(s.time-q[0]),0,1); if al<=0: break
-		var cc:Color=q[3]; cc.a=al; rec(Rect2(8,y-13,f.get_string_size(q[1],0,-1,12).x+14,18),Color(0,0,0,.5*al)); t(Vector2(15,y),q[1],cc,12); y-=20
+		var cc:Color=q[3]; cc.a=al; var mr:=Rect2(8,y-13,f.get_string_size(q[1],0,-1,12).x+14,18); var ov:bool=q[2]!=null and mr.has_point(g.mouse)
+		rec(mr,Color(.24,.22,.14,.9*al) if ov else Color(0,0,0,.5*al)); t(Vector2(15,y),q[1],Color(1,1,1,al) if ov else cc,12); y-=20 # tin co vi tri: bam de bay toi
+		if q[2]!=null and s.over<0: btn.append([mr,"at:%.1f:%.1f"%[q[2].x,q[2].z],true])
 	# --- thanh lenh
 	if g.touch:
 		if tu==null or not tu.hide("ord"): g.th.bar(W,H)
 		g.th.hint(W,H)
 	elif g.sel.size()>0 and (tu==null or not tu.hide("ord")):
-		var os:=[["attack","Tiến công","C"],["stop","Dừng","X"],["fire","Bắn vào","F"],["hold","Bắn tự do" if g.held() else "Ngừng bắn","V"],["retreat","Rút lui","B"],["unload","Xuống xe","U"]]
+		var os:=[["run","Chạy thẳng","C"],["stop","Dừng","X"],["fire","Bắn vào","F"],["hold","Bắn tự do" if g.held() else "Ngừng bắn","V"],["retreat","Rút lui","B"],["unload","Xuống xe","U"]]
 		for q in os: q[2]=Cfg.key(q[0])
 		if not g.sel.any(func(q): return q is Vehicle and q.cargo.size()>0): os.pop_back()
 		var bw:=92.0; var x0:=W/2-os.size()*(bw+4)/2; panel(Rect2(x0-8,H-82,os.size()*(bw+4)+12,74)); t(Vector2(x0,H-66),g.describe(),TX,13,false,0,os.size()*(bw+4))
@@ -209,15 +213,15 @@ func _ve()->void:
 	elif s.over>=0 and g.war.co and g.war.M.size()>0: btn.clear(); cd.finish(W,H)
 	elif s.over>=0 and g.war.tut: btn.clear(); st.tut_done(W,H)
 	elif s.over>=0:
-		btn.clear(); var win:bool=s.over==me; rec(Rect2(0,H/2-90,W,180),Color(0,0,0,.76)); t(Vector2(0,H/2-34),"CHIẾN THẮNG" if win else "THẤT BẠI",ACC if win else EN,38,true,1,W); t(Vector2(0,H/2-2),"Trận kéo dài %d:%02d · Ta mất %d người, địch mất %d · Cứu sống %d"%[int(s.time)/60,int(s.time)%60,s.lost[me],s.lost[1-me],s.stat.healed],TX,14,false,1,W)
+		btn.clear(); var win:bool=s.over==me; rec(Rect2(0,H/2-90,W,200 if g.war.why!="" else 180),Color(0,0,0,.76)); t(Vector2(0,H/2+20),g.war.why,TX,15,true,1,W); t(Vector2(0,H/2-34),"CHIẾN THẮNG" if win else "THẤT BẠI",ACC if win else EN,38,true,1,W); t(Vector2(0,H/2-2),"Trận kéo dài %d:%02d · Ta mất %d người, địch mất %d · Cứu sống %d"%[int(s.time)/60,int(s.time)%60,s.lost[me],s.lost[1-me],s.stat.healed],TX,14,false,1,W)
 		var A:=[["menu","Về menu"]]; var nt=g.war.net
 		if nt==null: A.push_front(["again","Đánh lại"])
-		elif nt.linked and not nt.left: A.push_front(["net:re",("Đấu lại" if nt.host else ("Đã rủ đấu lại" if nt.want else "Rủ đấu lại"))]); if nt.want and nt.host: t(Vector2(0,H/2+82),"%s muốn đấu lại"%nt.pname,ACC,15,true,1,W)
-		var x2:=W/2-A.size()*85; for q in A: button(Rect2(x2,H/2+24,160,36),q[0]); t(Vector2(x2,H/2+47),q[1],TX,14,true,1,160); x2+=170
+		elif nt.linked and not nt.left: A.push_front(["net:re",("Đấu lại" if nt.host else ("Đã rủ đấu lại" if nt.want else "Rủ đấu lại"))]); if nt.want and nt.host: t(Vector2(0,H/2+100),"%s muốn đấu lại"%nt.pname,ACC,15,true,1,W)
+		var x2:=W/2-A.size()*85; for q in A: button(Rect2(x2,H/2+(24 if g.war.why=="" else 44),160,36),q[0]); t(Vector2(x2,H/2+(47 if g.war.why=="" else 67)),q[1],TX,14,true,1,160); x2+=170
 func _chuot()->void: # chu di theo con tro
 	if g.touch or g.mode.begins_with("b:") and chu_().solid(g.mouse): pass
 	elif g.mode.begins_with("b:"): var K:Dictionary=Works.K[g.mode.substr(2)]; t(g.mouse+Vector2(16,-6),("%s: giữ chuột trái và kéo thành đường" if K.l>0 else "%s: bấm để đặt, giữ và kéo để xoay hướng")%K.n,ACC,12,true)
-	elif g.mode!="" and not g.mode.begins_with("tw:"): t(g.mouse+Vector2(16,-6),"Chọn mục tiêu bắn" if g.mode=="fire" else "Chọn nơi tiến công",ACC,12,true)
+	elif g.mode!="" and not g.mode.begins_with("tw:"): t(g.mouse+Vector2(16,-6),"Chọn mục tiêu bắn" if g.mode=="fire" else "Chọn nơi chạy tới, không dừng bắn",ACC,12,true)
 	elif g.hover_b and g.sel.size()>0: t(g.mouse+Vector2(16,-6),"Vào nhà · tầng %d/%d  (%s/%s đổi tầng)"%[g.floor_+1,g.hover_b.fl,Cfg.key("up"),Cfg.key("down")],TX,12,true)
 	if md==2 and g.mode.begins_with("tw:") and not g.touch: t(g.mouse+Vector2(16,-6),Twist.AB[g.mode.substr(3)][2],ACC,12,true)
 func hue(q)->Color: # mau theo ghe: minh, dong doi, hai chi huy dich
@@ -225,7 +229,7 @@ func hue(q)->Color: # mau theo ghe: minh, dong doi, hai chi huy dich
 func _mate(s:Sim,W:float,fw:float)->void: # dai dong doi: ten, so doi, diem, nut gui diem
 	var o:=s.seat^2; var n:=0; for q in s.squads: n+=int(q.seat==o and not q.living().is_empty())
 	for v in s.vehs: n+=int(v.seat==o and not v.dead and not v.auto and v.kind!="hmg")
-	var hh:=48.0 if g.touch else 26.0; var bw:=150.0 if g.touch else 106.0; var ty:=hh*.5+5; var r:=Rect2(W/2-190-fw,57,380+fw*2,hh); panel(r); cir(r.position+Vector2(13,hh*.5),5,ALLY); t(r.position+Vector2(25,ty),g.war.mate().left(16),ALLY,13,true); t(r.position+Vector2(r.size.x-bw-162,ty),("%d đội · %d điểm" if g.touch else "%d đơn vị · %d điểm")%[n,int(s.pts[o])],TX,12,false,2,150)
+	var hh:=48.0 if g.touch else 26.0; var bw:=150.0 if g.touch else 106.0; var ty:=hh*.5+5; var r:=Rect2(W/2-190-fw,57 if g.war.M.is_empty() else 8,380+fw*2,hh); panel(r); cir(r.position+Vector2(13,hh*.5),5,ALLY); t(r.position+Vector2(25,ty),g.war.mate().left(16),ALLY,13,true); t(r.position+Vector2(r.size.x-bw-162,ty),("%d đội · %d điểm" if g.touch else "%d đơn vị · %d điểm")%[n,int(s.pts[o])],TX,12,false,2,150)
 	var b:=Rect2(r.end.x-bw-4,r.position.y+3,bw,hh-6); button(b,"gift",false,s.pts[s.seat]>=50); t(b.position+Vector2(0,(hh-6)*.5+4),"Gửi 50 điểm",TX if s.pts[s.seat]>=50 else DIM,13 if g.touch else 11,true,1,bw)
 func _twist(W:float,H:float)->void: # nut rieng cua nhiem vu, nam tren thanh lenh
 	var w=g.war.tw; if w==null or g.state!="play" or g.sim.over>=0: return
@@ -237,7 +241,7 @@ func _twist(W:float,H:float)->void: # nut rieng cua nhiem vu, nam tren thanh len
 		if hv: var tw_:=f.get_string_size(q[2],0,-1,12).x+20; rec(Rect2(W/2-tw_/2,y-28,tw_,23),BG); t(Vector2(W/2-tw_/2+10,y-12),q[2],TX,12)
 	if md==0 and g.mode.begins_with("tw:") and not g.touch: t(g.mouse+Vector2(16,-6),Twist.AB[g.mode.substr(3)][2],ACC,12,true)
 func _goals(s:Sim,W:float)->void: # muc tieu nhiem vu, buoc huan luyen
-	var w:War=g.war; var y:=66.0 if not w.co else (114.0 if g.touch else 90.0)
+	var w:War=g.war; var y:=8.0 if not w.co else (63.0 if g.touch else 41.0)
 	if w.tut: return
 	elif not w.M.is_empty():
 		var st:=w.status(); var L:Array=w.M.goal; var tw:=250.0; for q in L: tw=maxf(tw,f.get_string_size(q,0,-1,12).x+44)
@@ -246,6 +250,7 @@ func _goals(s:Sim,W:float)->void: # muc tieu nhiem vu, buoc huan luyen
 		for i in L.size(): var c:=ACC if w.done[i] else TX; rec(Rect2(W/2-tw/2+12,y+11+i*19,9,9),c,w.done[i],1.4 if not w.done[i] else -1.0); t(Vector2(W/2-tw/2+30,y+20+i*19),L[i],c,12)
 		if st!="": t(Vector2(W/2-tw/2,y+20+L.size()*19),st,ACC,13,true,1,tw)
 		if nt!="": t(Vector2(W/2-tw/2,y+20+L.size()*19+(20 if st!="" else 0)),nt,Color(.55,.85,1),12,true,1,tw)
+func nhip(s:Sim)->String: return ("+%.1f/s"%s.rt[s.seat]).replace(".",",") if not s.puppet and s.rt[s.seat]>0 else ""
 func bars(s:Sim)->Array: # vong phao sap roi, ca hai may deu thay
 	if s.puppet: return s.nbars
 	var o:=[]; for a in s.ais: o.append_array(a.bars)
@@ -371,7 +376,7 @@ func _menu(W:float,H:float)->void:
 			m(Vector2(102,y),"Độ khó",TX,13,true); y+=12
 			for i in 4: var r:=Rect2(102+i*108,y,102,36); button(r,"df:%d"%i,g.diff==i); t(r.position+Vector2(0,23),War.DIFF[i],TX,13,true,1,102)
 			y+=62; for l in [["Địch bắn kém, chỉ có nửa số quân, đứng yên phút đầu.","Bạn được thêm nhiều điểm tiếp viện."],["Địch biết đánh vòng sườn, rút lui, xây công sự.",""],["Địch dùng pháo, chọn sườn yếu, chờ đủ quân mới đánh.","Quân địch gần ngang bạn."],["Như Khó, phản ứng nhanh hơn, bắn chính xác hơn","và đông ngang bạn."]][g.diff]: m(Vector2(102,y),l,DIM,13); y+=20
-			m(Vector2(102,y+14),"Giữ nhiều điểm A, B, C hơn địch để rút cạn quân lực của họ.",DIM,13); y+=44
+			m(Vector2(102,y+14),"Giữ nhiều cờ hơn để rút cạn quân lực địch, hoặc đánh tan họ.",DIM,13); y+=44
 			m(Vector2(102,y),"Bản đồ",TX,13,true); y+=12
 			for i in 5: var k:String=Biome.ORDER[i]; var r:=Rect2(102+i*92,y,87,54); st.cover(k,r,Color.WHITE if g.mapk==k else Color(.45,.45,.45)); rec(r,ACC if g.mapk==k else BD,false,2 if g.mapk==k else 1); btn.append([r,"mp:"+k,true]); m(Vector2(r.position.x,r.end.y+15),Biome.NAME[k],TX if g.mapk==k else DIM,10,false,1,87)
 			y+=92

@@ -58,7 +58,17 @@ func cover(b:Dictionary)->void: # man cho, song qua luc doi canh
 func uncover()->void:
 	if veil: veil.queue_free(); veil=null
 	if Net.web(): JavaScriptBridge.eval("window.vdbCho&&vdbCho('')",true)
-func roster()->Array: return sim.squads.filter(func(s): return s.seat==sim.seat and not s.living().is_empty())+sim.vehs.filter(func(v): return v.seat==sim.seat and not v.dead and not v.auto and v.kind!="hmg")
+func _doi()->Array: return sim.squads.filter(func(s): return s.seat==sim.seat and not s.living().is_empty())+sim.vehs.filter(func(v): return v.seat==sim.seat and not v.dead and not v.auto and v.kind!="hmg")
+func roster()->Array: # moi doi giu mot so tu dau toi cuoi; doi mat thi so do moi trao cho doi moi
+	var R:=_doi(); var U:={}
+	for q in R: if q.so>0 and not U.has(q.so): U[q.so]=q
+	for q in R:
+		if U.get(q.so)==q: continue
+		var n:=1
+		while U.has(n): n+=1
+		q.so=n; U[n]=q
+	R.sort_custom(func(a,b): return a.so<b.so); return R
+var rt_:=-9999; var rp:=Vector2.ZERO # lan bam chuot phai truoc: bam hai lan thi chay thang
 func held()->bool: return sel.size()>0 and sel[0].hold_fire
 func describe()->String:
 	if sel.size()>1: return "Đã chọn %d đội"%sel.size()
@@ -116,7 +126,8 @@ func order(p:Vector2,face:=Vector3.ZERO)->void:
 	var bw=pick_w(p) if face==Vector3.ZERO else null
 	if bw: cmd(["raze",ids(sel),bw.id]); mode=""; return
 	var b=pick_b(p); var w:Vector3=b.center() if b else rig.ground_at(p); if b: var hp=rig.ground_at(p); w=Vector3(clampf(hp.x,b.x0+1,b.x0+b.nx*3-1),0,clampf(hp.z,b.z0+1,b.z0+b.nz*3-1))
-	cmd(["move",ids(sel),w,mode=="attack",floor_ if b else -1,face]); mode=""
+	var now:=Time.get_ticks_msec(); var hai:bool=mode=="run" or face==Vector3.ZERO and now-rt_<380 and rp.distance_to(p)<(44 if touch else 20); rt_=now; rp=p
+	cmd(["move",ids(sel),w,not hai,floor_ if b else -1,face]); mode=""; if hai: fx.ui("click",-3)
 func ids(a:Array)->Array: return a.map(func(q): return [q is Squad,q.id])
 func cmd(c:Array)->bool: # moi lenh cua nguoi choi di qua day, de choi mang gui di duoc
 	if war.net and war.net.client(): war.net.send(c); return true
@@ -132,6 +143,7 @@ func act(id:String,r:=Rect2())->void:
 		"dv": hud.st.pick_vet(int(a[1]))
 		"da": hud.st.pick_open(hud.st.mi)
 		"mp": mapk=a[1]
+		"at": rig.tf=Vector3(float(a[1]),0,float(a[2]))
 		"cd": hud.cd.act(a)
 		"go": go({camp={mode="mission",id=int(a[2]) if a.size()>2 else 0},tut={mode="tutorial"},sk={mode="skirmish",diff=diff,map=mapk},hai={mode="hai",map=Net.mkey("")},load={mode="load",slot=a[2] if a.size()>2 else ""}}[a[1]])
 		"pg": page=a[1]; info=""
@@ -189,8 +201,8 @@ func act(id:String,r:=Rect2())->void:
 			elif war.co: mode=""; cmd(["tw",a[1],Vector3.ZERO])
 			else: mode=""; war.tw.use(a[1])
 		"sq":
-			var R:=roster(); var i:=int(a[1])-1
-			if i>=R.size(): return
+			var R:=roster().filter(func(q): return q.so==int(a[1])); var i:=0
+			if R.is_empty(): return
 			if sel==[R[i]]: rig.tf=(R[i].center() if R[i] is Squad else R[i].pos)*Vector3(1,0,1)
 			elif Input.is_key_pressed(KEY_SHIFT): sel.append(R[i])
 			else: sel=[R[i]]
@@ -200,7 +212,7 @@ func slide(r:Rect2)->void: Cfg.v[dragsl]=snappedf(clampf((mouse.x-r.position.x)/
 func key_order(o:String)->void:
 	if sel.is_empty(): return
 	match o:
-		"attack","fire": mode="" if mode==o else o
+		"run","fire": mode="" if mode==o else o
 		"stop": cmd(["stop",ids(sel)])
 		"hold": cmd(["hold",ids(sel),not held()])
 		"retreat": cmd(["retreat",ids(sel)])
@@ -244,7 +256,7 @@ func _input(e:InputEvent)->void:
 			"rotr": rig.tyaw+=PI/2
 			"up": if hover_b: floor_=mini(floor_+1,hover_b.fl-1)
 			"down": floor_=maxi(0,floor_-1)
-			"attack","fire","stop","hold","retreat","unload": key_order(ac)
+			"run","fire","stop","hold","retreat","unload": key_order(ac)
 			"slow": if not war.net: Engine.time_scale=.35 if Engine.time_scale>.9 else 1.0
 			"trench": mode="" if mode=="b:trench" else "b:trench"
 			"build": tab=(tab+1)%4
@@ -328,6 +340,7 @@ func _auto()->void:
 		while sim.time<tm and sim.over<0: await get_tree().process_frame; perf.append(get_process_delta_time()/Engine.time_scale)
 		if z[1]=="-": print("moc nv [%s] thang=%d"%[war.status(),sim.over]," %.0f ve %d/%d diem %d/%d quan %d/%d mat %s co %s that %.0fs khung %.0fms prof %s"%[sim.time,sim.tickets[0],sim.tickets[1],sim.pts[0],sim.pts[1],sim.pop(0),sim.pop(1),sim.lost,town.flags.map(func(f): return f.own),Time.get_ticks_msec()/1000.0,get_process_delta_time()/Engine.time_scale*1000,sim.prof]); continue
 		if z[1].begins_with("!"): _cmd(z[1].substr(1)); continue
+		if sim.over>=0: await _w(2.5)
 		var v:=z[1].split(",")
 		if v[0]=="b":
 			var hot=null
@@ -530,7 +543,7 @@ func _inp()->void: # menu
 	print("nhan dia chi: ",[Net.parse("100.101.2.3"),Net.parse(" 26.1.2.3:24555 "),Net.parse("may-ban"),Net.parse("a b"),Net.parse("1.2.3.4:x"),Net.parse("")]," ",[Net.label("100.100.1.1","x"),Net.label("26.1.1.1","x"),Net.label("10.147.1.1","ZeroTier One"),Net.label("169.254.1.1","x"),Net.label("172.20.0.1","vEthernet (WSL)"),Net.label("100.10.1.1","Eth")])
 	await _click(_btn("pg:set"),1); await _w(.1); var r:=Rect2(); for b in hud.btn: if b[1]=="sl:sfx": r=b[0]
 	await _click(r.position+Vector2(r.size.x*.9,8),1,r.position+Vector2(r.size.x*.3,8)); print("thanh keo sfx=",Cfg.v.sfx); await _click(_btn("op:shadow:0"),1); print("bong do=",Cfg.v.shadow); await _click(_btn("op:shadow:2"),1)
-	await _click(_btn("key:attack"),1); await _w(.1); await _key(KEY_J); print("phim tien cong=",Cfg.key("attack")); await _snap("m6"); await _click(_btn("defkeys"),1); print("mac dinh=",Cfg.key("attack")); await _click(_btn("pg:main"),1)
+	await _click(_btn("key:run"),1); await _w(.1); await _key(KEY_J); print("phim chay thang=",Cfg.key("run")); await _snap("m6"); await _click(_btn("defkeys"),1); print("mac dinh=",Cfg.key("run")); await _click(_btn("pg:main"),1)
 	await _click(_btn("pg:skir"),1); await _click(_btn("df:2"),1); stage=1; await _click(_btn("go:sk"),1)
 func _inp2()->void:
 	await _w(1); print("vao tran: ",state," do kho ",cf," quan ",roster().size()); sim.pts[0]=2000
@@ -592,6 +605,7 @@ func _cmd(c:String)->void:
 			var F:=sim.vehs.filter(func(v): return v.kind=="fpv" and v.team==0 and not v.dead); print("danh dau ",sim.marks.size()," cam tu ",F.size())
 			for id in sim.marks: rig.tf=sim.marks[id][0]; rig.focus=rig.tf; rig.apply(); var e=pick_e(hud.scr(sim.marks[id][0]+Vector3(0,1,0))); print("  nham trung ",e.kind+str(int(e.hp)) if e is Vehicle else "truot"," lo=",e.seen>0 if e else false); if e: cmd(["atk",ids(F),"v",e.id]); break
 		"raze": for i in works.items: if i.k=="hq" and i.team==1: rig.tf=i.p; rig.focus=i.p; rig.apply(); var e=pick_w(hud.scr(i.p)); print("bam trung ",e!=null); if e: order(hud.scr(i.p))
+		"ket": war.end(int(a[1]),"Địch giữ điểm A quá 40 giây.",War.TIP.giu)
 		"sou": sel=roster().filter(func(q): return q.kind==a[1]); print("chon ",a[1]," ",sel.size())
 		"thu":
 			for q in sel: print("t=%.0f %s con %d tai %s lenh %s vi %s raze %s"%[sim.time,q.kind,q.alive().size() if q is Squad else int(q.hp),(q.center() if q is Squad else q.pos).round(),q.order,(q.alive()[0].why if q is Squad and q.alive().size()>0 else ""),sim.raze.has(q)]," ",q.alive().map(func(u): return [u.w,u.rock,snappedf(u.cd,.1),snappedf(u.rel,.1),snappedf(u.supp,.1)]) if q is Squad else "")

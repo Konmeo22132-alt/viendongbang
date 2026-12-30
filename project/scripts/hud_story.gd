@@ -291,7 +291,7 @@ func finish(W:float,H:float)->void: # man ket thuc nhiem vu
 		for i in 3:
 			var k:=clampf((u-.8-i*.28)*4,0,1); star(Vector2(W*.5+(i-1)*62,y+154),lerpf(44,22,k) if k>0 else 22.0,k>0 and g.war.stars>i,Color(1,.84,.42,k))
 			if k<=0 or g.war.stars<=i: star(Vector2(W*.5+(i-1)*62,y+154),22,false,WH)
-	else: t(Vector2(0,y+156),"Tiểu đoàn Sói phải lùi lại. Thử cách khác xem.",17,Color(GR,a),false,1,W)
+	else: t(Vector2(0,y+152),g.war.why if g.war.why!="" else "Tiểu đoàn Sói phải lùi lại.",20,Color(WH,a),true,1,W); t(Vector2(0,y+180),g.war.tip,16,Color(GR,a),false,1,W)
 	var S:=[["Thời gian","%d:%02d"%[int(s.time)/60,int(s.time)%60]],["Ta mất","%d người"%s.lost[s.me]],["Địch mất","%d người"%s.lost[1-s.me]],["Cứu sống","%d người"%s.stat.healed]]
 	for i in 4: var x:=W*.5-320+i*160; t(Vector2(x,y+214),S[i][1],24,Color(WH,a),true,1,160); t(Vector2(x,y+234),S[i][0],13,Color(GR,a),false,1,160)
 	var q:Array=["vy" if not fin else M.end[0],C.out] if fin and u>7 else M.end

@@ -230,6 +230,7 @@ func threat(team:int,p:Vector3)->Vector3:
 	var b:=1e9; var d:=Biome.fwd(team)
 	for e in units: if e.team!=team and e.st==Unit.ALIVE and e.seen>0: var x:=e.pos.distance_squared_to(p); if x<b and x>4: b=x; d=(e.pos-p)*Vector3(1,0,1)
 	return d.normalized()
+var nguoi:=OS.get_environment("NGUOI") # do do kho: may phe ta ra lenh nhu nguoi choi, "cu" chuot phai chi chay, "moi" vua di vua ban
 func order_move(sel:Array,p:Vector3,attack:=false,floor_:=-1,face:=Vector3.ZERO)->void:
 	var n:=0
 	for s in sel:
@@ -238,7 +239,9 @@ func order_move(sel:Array,p:Vector3,attack:=false,floor_:=-1,face:=Vector3.ZERO)
 		if s is Vehicle and s.air: s.path=PackedVector3Array([(p+off)*Vector3(1,0,1)+Vector3(0,s.alt,0)]); s.pi=0; s.dest=p; s.dive=null; s.order="move"; continue
 		if s is Squad: s.jobs.clear(); if s.ride: s.ride=null; for u in s.m: if u.st==Unit.RIDE: _off(u)
 		if s is Vehicle: s.path=town.vpath(s.pos,p+off*1.3); s.pi=0; s.order="attack" if attack else "move"; s.gp=null; s.dest=p; continue
-		s.order="attack" if attack else "move"; s.atk=null; s.dest=p+off; var fd:=face if face!=Vector3.ZERO else threat(s.team,p); s.face=fd; assign(s,floor_)
+		s.order="attack" if attack else "move"; s.atk=null
+		if nguoi!="" and s.team==0: s.order="attack" if nguoi=="moi" else "move"; s.mem=nguoi=="moi"
+		s.dest=p+off; var fd:=face if face!=Vector3.ZERO else threat(s.team,p); s.face=fd; assign(s,floor_)
 func assign(s:Squad,floor_:=-1)->void:
 	var b:=town.bld_at(s.dest); var al:=s.alive(); var c:Array; var f:=0; for u in al: u.job=null
 	if b:
@@ -282,7 +285,7 @@ func think(u:Unit)->void:
 	if moving:
 		if u.supp>.95 and u.sq.order!="retreat" and not u.bld and randf()<.35: u.prone=true; u.why="Bị ghìm, nằm xuống bò"
 		elif u.supp<.5: u.prone=false
-		if u.sq.order=="attack" and valid(u.tgt) and u.supp<.9 and u.tgt.seen>0 and u.pos.distance_to(u.tgt.pos)<rng*.8 and not u.bld: _engage(u,rng); u.why="Dừng bắn khi tiến công"; if u.stuck<time: u.stuck=time+randf_range(3.5,7); if u.stuck-time<1.2: u.burst=0; u.react=1.3
+		if u.sq.order=="attack" and valid(u.tgt) and u.supp<.9 and u.tgt.seen>0 and u.pos.distance_to(u.tgt.pos)<rng*.8 and not u.bld and dung_ban(u): _engage(u,rng); u.why="Dừng bắn khi tiến công"; if u.stuck<time: u.stuck=time+(randf_range(3.5,7) if not u.sq.mem else randf_range(3.6,4.8)); if u.stuck-time<(1.2 if not u.sq.mem else 2.0): u.burst=0; u.react=1.3 if not u.sq.mem else 1.9
 		return
 	if u.sq.order!="hold" and u.sq.alive().all(func(x): return x.pi>=x.path.size()): u.sq.order="hold"
 	var exposed:=valid(u.tgt) and u.bld==null and town_cover(u.pos,u.tgt.pos)==0
@@ -293,6 +296,10 @@ func think(u:Unit)->void:
 	if u.supp>.92: u.why="Bị áp chế"; u.burst=0; return
 	if not u.sq.hold_fire: _engage(u,rng)
 	if not valid(u.tgt) and u.rel<=0: u.why="Cảnh giới"; if u.slot: u.tyaw=atan2(u.slot[2].x,u.slot[2].z)
+func dung_ban(u:Unit)->bool: # lenh chuot phai: khong dung lai khi dang nin sung, sap toi noi, hoac dich o sau lung (dang lui)
+	if not u.sq.mem: return true
+	if u.sq.hold_fire: return false
+	var a:Vector3=(u.sq.dest-u.pos)*Vector3(1,0,1); return a.length()>9 and a.normalized().dot(((u.tgt.pos-u.pos)*Vector3(1,0,1)).normalized())>-.2
 func _engage(u:Unit,rng:float)->void:
 	if u.rel>0 or u.react>0 or u.burst>0 or u.cd>0: return
 	if u.sq.atk and valid(u.sq.atk) and los(u.eye(),u.sq.atk.chest(),u.sq.atk): u.tgt=u.sq.atk
@@ -361,7 +368,7 @@ func upd(u:Unit,d:float)->void:
 			shoot(u,a,u.tgt,34 if u.w!=2 else 30,(.30 if u.w!=2 else .19)*(1.25 if ranked(u,"rifle",3) else 1.0)*(1-.6*minf(1,u.supp))); fx.muzzle(a,f,1.25 if u.w!=2 else 1.6,u.burst%3==0); fx.brass(a-f*.45,Vector3(-f.z,0,f.x)); fx.sound(("mg%d"%(randi()%2)) if u.w==2 else "rifle%d"%(randi()%3),a,-9); u.flash=.12
 			if u.ammo<=0: u.burst=0; u.rel=2.2 if u.w!=2 else (4.5 if not ranked(u,"mg",1) else 3.0); u.why="Thay đạn"
 			elif u.burst<=0: u.cd=randf_range(.5,1.5) if u.w!=2 else randf_range(.5,1.0)
-	var fire:=u.flash>0 or u.burst>0; var halted:bool=u.pi<u.path.size() and u.sq.order=="attack" and u.stuck-time>1.2 and valid(u.tgt) and not u.carried and u.help==null
+	var fire:=u.flash>0 or u.burst>0; var halted:bool=u.pi<u.path.size() and u.sq.order=="attack" and u.stuck-time>(1.2 if not u.sq.mem else 2.0) and valid(u.tgt) and dung_ban(u) and not u.carried and u.help==null
 	if u.pi>=u.path.size() or halted: u.vel=move_toward(u.vel,0,d*16)
 	if u.prone!=u.wasp: u.wasp=u.prone; u.pose="go_prone" if u.prone else ""
 	if u.pi<u.path.size() and not halted:
@@ -536,7 +543,7 @@ func step(d:float)->void:
 		for f in town.flags: f.node.rotation.y=.6+sin(time*2.1+f.p.x)*.16
 		if flagt>=.2: flags_(flagt); flagt=0.0
 		prof[2]+=Time.get_ticks_usec()-t0; prof[3]+=1
-		for t in 2: if tickets[t]<=0: over=1-t; fx.ui("radio",0)
+		if bleed>0: for t in 2: if tickets[t]<=0: over=1-t; fx.ui("radio",0)
 	if not fast: _t=Do.b(); _draw_units(d); Do.e("velinh",_t)
 	else: _marks()
 func _marks()->void:
@@ -563,14 +570,15 @@ func _draw_units(dt:=.016)->void:
 var caps:=[] # quan toi da rieng tung ghe (che do hai nguoi), rong thi dung limit
 func cap(n:int)->int: return caps[n] if n<caps.size() else limit
 var aided:=[0,0] # so lan da nhan vien binh khan cap
+var rt:=[0.0,0.0,0.0,0.0] # diem moi giay cua tung ghe, de hien o bang mua
 func economy(d:float,own:Array)->void:
 	for n in pts.size(): # moi ghe mot vi diem rieng
-		var t:=n&1; var gap:float=(tickets[1-t]-tickets[t])/maxf(60,tickets[0]+tickets[1]); var big:=pop(n)/float(cap(n)); pts[n]=minf(1500,pts[n]+d*(1.9+.35*own[t]*(.6 if pts.size()>2 else 1.0))*(1+clampf(gap*1.8,-.2,.9))*(1.55-1.15*big)*inc[n])
+		var t:=n&1; var gap:float=(tickets[1-t]-tickets[t])/maxf(60,tickets[0]+tickets[1]); var big:=pop(n)/float(cap(n)); rt[n]=(1.9+.35*own[t]*(.6 if pts.size()>2 else 1.0))*(1+clampf(gap*1.8,-.2,.9))*(1.55-1.15*big)*inc[n]; pts[n]=minf(1500,pts[n]+d*rt[n])
 	for t in 2:
 		var a0:int=aided[t]
 		if aided[t]<3 and bleed>0 and tickets[t]<tickets[1-t]*[.80,.60,.40][aided[t]] and time>150: aided[t]+=1; for n in range(t,pts.size(),2): pts[n]+=280*minf(1.2,inc[n])
 		if aided[t]!=a0: say("Viện binh khẩn cấp: thêm điểm tiếp viện",null,Color(.6,.9,.6),t)
-		tickets[1-t]=maxf(0,tickets[1-t]-d*bleed*[0,.07,.12,.16][clampi(own[t]-own[1-t],0,3)])
+		tickets[1-t]=maxf(0,tickets[1-t]-d*bleed*[0,.18,.36,.60][clampi(own[t]-own[1-t],0,3)])
 # ---------- cho linh
 func board(s:Squad,v:Vehicle)->bool:
 	var cap:=8 if v.kind=="apc" else (10 if v.kind=="truck" else 0)
@@ -661,6 +669,7 @@ func ranked(u,k:String,l:int)->bool: return u is Unit and u.sq.sk>=l and u.sq.ki
 func convoy(i:Dictionary)->void: # xe tai cho diem tu ria ban do
 	var v:Vehicle=spawn(i.seat,"truck",Biome.gate(i.seat)); v.auto=true; v.home=i; v.path=town.vpath(v.pos,i.p+Vector3(6,0,0)); v.pi=0; v.order="move"; v.name="Đoàn xe"; v.why="Chở tiếp tế"
 func _truck(v:Vehicle,d:float)->void:
+	if v.name=="Xe đón": return
 	v.bat-=0; if not v.auto:
 		if v.sp<.3: resupply(v.pos,v.team,12.0,d,true); repair(v.pos,v.team,10.0,d*8); v.why="Đang cấp đạn, sửa xe quanh đây"
 		else: v.why="Đang chạy"

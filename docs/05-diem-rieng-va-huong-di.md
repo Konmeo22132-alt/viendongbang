@@ -33,7 +33,7 @@ Mỗi phần có một bản đồ riêng và một điểm riêng. Điểm riê
 | V.3 Đường sống | Kênh qua phố, ba cầu | Hai cánh quân gặp nhau thì hồi sức |
 | V.4 Kẻ săn sói | Ga hàng hóa | Trùm săn đội làm nó đau nhất, có báo |
 | V.5 Tín hiệu cuối | Hào nước quanh sở chỉ huy | Bốn trạm cũ giúp: bão, dân quân, pháo, rút nước |
-| VI.1 Phá vây | Khe núi tuyết | Đưa 4 đội tới bãi rút khi vòng vây khép dần |
+| VI.1 Phá vây | Khe núi tuyết | Đưa 4 đội bất kỳ (lính hay xe) vào vòng bãi rút khi vòng vây khép dần; hai xe đón tự chạy tới |
 | VI.2 Chặn xe chỉ huy | Rừng thu, hai cầu | Xe Ilma chạy từng chặng, gài mìn cầu và phục kích |
 | VI.3 Đèn hiệu | Sa mạc, hai đường vòng | Điểm sáng đổi mỗi 45 giây, truyền đủ 120 giây |
 | VI.4 Dàn pháo | Ruộng, sông, ba cầu | Hai pháo tự hành của ta chống sáu đợt |

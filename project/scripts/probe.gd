@@ -199,3 +199,45 @@ func t_tuong()->void: # ep tung chi huy ra chieu dac trung
 			A.sig=0; await until(func(): return A.groups.any(func(z): return z.st=="flank" and z.get("fk",[]).size()>1),150); var z=null; for k in A.groups: if k.st=="flank": z=k
 			ck("hai canh",z!=null and z.fk.size()>1,"cach nhau %.0f m"%z.wp.distance_to(z.wq) if z else str(A.log_))
 		"korvin": var o:String=A.stl; A.swt=0; await until(func(): return A.stl!=o,12); ck("doi kieu",A.stl!=o,"%s -> %s"%[o,A.stl])
+func t_di()->void: # chuot phai vua di vua ban, bam hai lan chay thang, lui thi khong dung, nin sung thi khong ban
+	for k in ["toi","thang","lui","nin"]:
+		var q=sq("rifle",0,60); var e=sq("rifle",0,28,1); e.hold_fire=true
+		for u in e.m: u.hp=99999.0
+		q.hold_fire=k=="nin"
+		await until(func(): return false,3.0)
+		var n:=0; var L:={}; var t0:=s.time; var to:=Vector3(0,0,88) if k=="lui" else Vector3(34,0,52); g.war.run(0,["move",one(q),to,k!="thang",-1,Vector3.ZERO])
+		while s.time-t0<30.0 and q.alive().any(func(u): return u.pi<u.path.size()):
+			for u in q.alive():
+				if L.has(u) and u.ammo<L[u] and u.pi<u.path.size(): n+=L[u]-u.ammo
+				L[u]=u.ammo
+			await get_tree().process_frame
+		var tg:=s.time-t0; ck("di "+k,{toi=n>25 and tg<26.0,thang=n<12 and tg<12.0,lui=tg<12.0,nin=n==0 and tg<12.0}[k],"%d phat, toi noi sau %.1fs"%[n,tg])
+		for u in q.m+e.m: u.st=Unit.DEAD
+func t_so()->void: # so doi co dinh; tran nga ngu thi ket thuc; bleed
+	var R:Array=g.roster(); var a:Array=R.map(func(q): return q.so); ck("danh so lien tuc",a==range(1,R.size()+1),a)
+	var x=R[1]; var y=R[3]; var yo:int=y.so; for u in (x.m if x is Squad else []): u.st=Unit.DEAD
+	ck("doi khac giu so",g.roster().has(y) and y.so==yo and not g.roster().has(x),y.so); s.pts[0]=500; var z=s.buy(0,"rifle"); g.roster(); ck("doi moi lay so trong",z.so==2,z.so)
+	g.act("sq:%d"%yo); ck("phim so chon dung doi",g.sel==[y]); g.act("at:10:-20"); ck("bam tin bay toi",g.rig.tf.distance_to(Vector3(10,0,-20))<.1); await until(func(): return false,2); ck("nhip diem",s.rt[0]>0,s.rt)
+	if g.war.M.is_empty() and g.war.tut==null:
+		await until(func(): return s.time>241,250); for f in s.town.flags: g.war.setflag(f.name,0)
+		for u in s.units: if u.team==1: u.st=Unit.DEAD
+		for v in s.vehs: if v.team==1: v.dead=true
+		s.pts[1]=0; s.inc[1]=0; var t0:=s.time; await until(func(): return s.over>=0,90); ck("dich tan vo",s.over==0 and s.time-t0<60,"%.0fs %s"%[s.time-t0,g.war.why])
+func t_dau()->void: # hai doi bam chuot phai thang vao mot doi dich dang giu cho, lap lai de lay trung binh
+	s.skill=[1.1,.64]; for at in [false,true]:
+		var mat:=0; var ha:=0; var N:=8
+		for i in N:
+			var A:=[sq("rifle",-4,66),sq("rifle",6,66)]; var e=sq("rifle",0,18,1); await until(func(): return false,1.5)
+			for q in A: g.war.run(0,["move",one(q),Vector3(q.dest.x,0,22),at,-1,Vector3.ZERO])
+			await until(func(): return e.alive().is_empty() or A.all(func(q): return q.alive().is_empty()),45)
+			for q in A: mat+=6-q.alive().size()
+			ha+=int(e.alive().is_empty())
+			for q in A+[e]: for u in q.m: u.st=Unit.DEAD
+			s.units.clear(); s.squads.clear(); s.taken.clear()
+		print("chuot phai ","MOI" if at else "CU ",": ha duoc dich ",ha,"/",N,", mat trung binh ",snappedf(mat/float(N),.1),"/12 nguoi")
+func t_rut()->void: # man Pha vay: xe don co that, khong tinh vao so doi, chi can 4 doi linh
+	var w=g.war; await until(func(): return false,2); clear_(); s.ais.clear(); var n0:int=g.roster().size(); s.time=84.0; w.tw.x.cn=9999.0; await until(func(): return s.time>104,40)
+	var L:=s.vehs.filter(func(v): return v.name=="Xe đón"); ck("hai xe don dang cho",L.size()==2 and L.all(func(v): return v.pos.distance_to(w.dest())<18),L.map(func(v): return v.pos.round())); ck("xe don khong tinh, khong chiem quan",w.kills==0 and g.roster().size()==n0 and s.over<0,w.status())
+	var R:Array=s.squads.filter(func(q): return q.team==0).slice(0,4)
+	for i in 4: for u in R[i].m: u.pos=s.town.pos(s.town.near_free(s.town.cell(w.dest()+Vector3(-22,0,-6+i*4)))); u.path.clear(); u.pi=0; u.bld=null
+	g.war.run(0,["move",g.ids(R),w.dest(),true,-1,Vector3.ZERO]); await until(func(): return s.over>=0,40); ck("4 doi linh la thang",s.over==0,"%.0fs"%s.time)

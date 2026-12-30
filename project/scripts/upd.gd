@@ -1,7 +1,7 @@
 class_name Upd extends Node
 # Tu cap nhat: hoi GitHub Releases, tai goi du lieu moi, ghep voi phan engine cua chinh file .exe dang chay, lan mo sau thi doi.
 # Moi ban phat hanh gom Salient.zip (cho nguoi moi), Salient.pck va ban.json (cho nguoi da co game). Xem docs/09.
-const N:="1.2.1"
+const N:="1.2.2"
 const URL:="https://github.com/Konmeo22132-alt/viendongbang/releases/latest/download/"
 const TRANG:="https://github.com/Konmeo22132-alt/viendongbang/releases/latest"
 const GHI:="user://capnhat.json"; const TAM:="user://capnhat.pck"

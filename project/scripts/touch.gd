@@ -91,7 +91,7 @@ func key(r:Rect2,id:String,s:String,on:=false,en:=true,z:=14)->void:
 func squads(H:float)->void:
 	var h:Hud=g.hud; var R:Array=g.roster(); var ph:=minf(58,(H-120)/maxf(1,mini(R.size(),10))); var n:=0; var y:=8.0
 	for q in R.slice(0,10):
-		n+=1; var r:=Rect2(8,y,168,ph-6); var on:bool=g.sel.has(q); key(r,"sq:%d"%n,"",on); h.icon(q.kind,r.position+Vector2(20,r.size.y*.5),Hud.US,1.3); h.st.t(r.position+Vector2(40,r.size.y*.5-3),q.name,14); if q.sk>0: h.st.chev(r.position+Vector2(152,14),q.sk,Color(1,.84,.42),.9)
+		n+=1; var r:=Rect2(8,y,168,ph-6); var on:bool=g.sel.has(q); key(r,"sq:%d"%q.so,"",on); h.icon(q.kind,r.position+Vector2(20,r.size.y*.5),Hud.US,1.3); h.st.t(r.position+Vector2(40,r.size.y*.5-3),q.name,14); if q.sk>0: h.st.chev(r.position+Vector2(152,14),q.sk,Color(1,.84,.42),.9)
 		var k:float=q.hp/q.mhp if q is Vehicle else float(q.alive().size())/maxf(1,q.m.size()); h.bar(Rect2(r.position+Vector2(40,r.size.y*.5+5),Vector2(116,8)),k,Color(.45,.80,.45) if k>.5 else Color(1,.55,.2)); y+=ph
 func column(W:float,ms:float,tu)->void:
 	var x:=W-86; var y:=ms+18; var L:=[]
@@ -103,14 +103,14 @@ func column(W:float,ms:float,tu)->void:
 	for q in L: key(Rect2(x,y,78,54),q[0],q[1],q[2],true,13); y+=59
 func buy(W:float,ms:float)->void:
 	if not open: return
-	var h:Hud=g.hud; var s:Sim=g.sim; var w:=324.0; var x:=W-94-w; var y:=ms+18; var L:Array=Hud.LS[g.tab]; var me:int=s.me; h.panel(Rect2(x,y,w,86+ceilf(L.size()*.5)*62)); h.st.t(Vector2(x+10,y+20),"%d điểm"%int(s.pts[s.seat]),16,Hud.ACC); h.st.t(Vector2(x+150,y+20),"quân %d/%d"%[s.pop(s.seat),s.limit],14,Hud.DIM,false,2,164)
+	var h:Hud=g.hud; var s:Sim=g.sim; var w:=324.0; var x:=W-94-w; var y:=ms+18; var L:Array=Hud.LS[g.tab]; var me:int=s.me; h.panel(Rect2(x,y,w,86+ceilf(L.size()*.5)*62)); h.st.t(Vector2(x+10,y+20),"%d điểm"%int(s.pts[s.seat]),16,Hud.ACC); h.st.t(Vector2(x+100,y+20),h.nhip(s),13,Hud.DIM,false); h.st.t(Vector2(x+150,y+20),"quân %d/%d"%[s.pop(s.seat),s.limit],14,Hud.DIM if s.pop(s.seat)<s.limit else Hud.EN,false,2,164)
 	for i in 4: key(Rect2(x+6+i*79,y+28,75,46),"tab:%d"%i,["Quân","Xe","Công sự","Căn cứ"][i],g.tab==i)
 	for i in L.size():
 		var k:String=L[i]; var B:=Works.K.has(k); var c:int=Works.K[k].c if B else s.KIND[k][2]; var en:bool=s.pts[s.seat]>=c and (B or s.pop(s.seat)<s.limit); var r:=Rect2(x+6+(i%2)*158,y+80+(i/2)*62,154,57); key(r,("b:" if B else "buy:")+k,"",g.mode=="b:"+k,en)
-		h.icon(k,r.position+Vector2(20,28),Color.WHITE if en else Color(.4,.4,.4),1.2); h.st.t(r.position+Vector2(40,25),Works.K[k].n if B else s.KIND[k][0],14,Hud.TX if en else Color(.45,.45,.45)); h.st.t(r.position+Vector2(40,45),"%d điểm"%c,14,Hud.ACC if en else Color(.45,.4,.3))
+		h.icon(k,r.position+Vector2(20,28),Color.WHITE if en else Color(.4,.4,.4),1.2); h.st.t(r.position+Vector2(40,25),Works.K[k].n if B else s.KIND[k][0],14,Hud.TX if en else Color(.45,.45,.45)); h.st.t(r.position+Vector2(40,45),"%d điểm"%c,14,Hud.ACC if en else (Hud.EN if s.pts[s.seat]<c else Color(.45,.4,.3)))
 func bar(W:float,H:float)->void:
 	if g.sel.is_empty(): return
-	var h:Hud=g.hud; var L:=[["ord:attack","Tiến công",g.mode=="attack"],["ord:stop","Dừng lại",false],["ord:hold","Bắn tự do" if g.held() else "Ngừng bắn",g.held()],["ord:retreat","Rút lui",false]]
+	var h:Hud=g.hud; var L:=[["ord:run","Chạy thẳng",g.mode=="run"],["ord:stop","Dừng lại",false],["ord:hold","Bắn tự do" if g.held() else "Ngừng bắn",g.held()],["ord:retreat","Rút lui",false]]
 	if g.sel.any(func(q): return q is Vehicle and q.kind!="truck" and q.kind!="apc"): L.insert(1,["ord:fire","Bắn vào",g.mode=="fire"])
 	if g.sel.any(func(q): return q is Vehicle and q.cargo.size()>0): L.append(["ord:unload","Xuống xe",false])
 	if g.sel.any(func(q): return q is Squad and q.kind=="eng"): L.append(["tc:trench","Đào hào",g.mode=="b:trench"])
@@ -123,7 +123,7 @@ func hint(W:float,H:float)->void:
 	elif g.mode.begins_with("b:"): s=("Kéo ngón tay để vẽ %s" if Works.K[g.mode.substr(2)].l>0 else "Chạm chỗ muốn đặt %s, kéo để xoay hướng")%Works.K[g.mode.substr(2)].n.to_lower()
 	elif g.mode=="ping": s="Chạm nơi muốn chỉ cho đồng đội"
 	elif g.mode=="fire": s="Chạm vào điểm cần bắn"
-	elif g.mode=="attack": s="Chạm nơi muốn tiến công"
+	elif g.mode=="run": s="Chạm nơi cần chạy tới, đội sẽ không dừng lại bắn"
 	elif g.mode.begins_with("tw:"): s=Twist.AB[g.mode.substr(3)][2]
 	elif kind=="hold": s="Kéo để chọn hướng canh, thả tay để ra lệnh"
 	if s!="": var w:float=g.hud.st.wid(s,16)+30; var y:=H-(150.0 if g.sel.size()>0 else 70.0); g.hud.st.rr(Rect2(W/2-w/2,y,w,34),Color(.05,.06,.07,.92),8,Hud.ACC,1); g.hud.st.t(Vector2(0,y+23),s,16,Hud.ACC,true,1,W)

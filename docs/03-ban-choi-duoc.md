@@ -1,4 +1,4 @@
-# Salient: tình trạng bản chơi được (cập nhật 26/12/2026)
+# Salient: tình trạng bản chơi được (cập nhật 30/12/2026)
 
 Chạy: nhấp đúp `Choi game.bat`. Người mới nên vào **Huấn luyện** trước.
 
@@ -14,6 +14,14 @@ Chạy: nhấp đúp `Choi game.bat`. Người mới nên vào **Huấn luyện*
 
 - **Tiểu đoàn đi cùng**: đội sống sót giữ tên, lên bốn cấp, mỗi cấp một kỹ năng. Trước mỗi phần bạn chọn đội mang theo. Chi tiết ở `docs/05`.
 - **Năm chỉ huy địch** có kiểu đánh riêng, báo trước khi ra chiêu. Đánh nhanh gặp ngẫu nhiên một người.
+
+## Điều khiển và luật kết thúc (bản 1.2.2)
+- **Chuột phải là vừa đi vừa bắn** (`Squad.mem`): đội dừng từng nhịp ngắn để bắn. Không dừng khi sắp tới nơi, khi đang lui, khi đang nín súng (`Sim.dung_ban`). Bấm hai lần, phím C hoặc nút Chạy thẳng thì chạy không dừng. Tướng máy ra lệnh thẳng qua `order_move` nên không đổi sức.
+- **Số đội cố định** (`so` trên Squad và Vehicle, cấp trong `Main.roster()`): đội mất thì số trao cho đội mới.
+- **Quân lực** chỉ có trong đánh nhanh và chơi mạng. Nhiệm vụ không hiện và không xử thua theo quân lực. Hơn 1, 2, 3 cờ thì địch mất 0,18 / 0,36 / 0,60 mỗi giây; hai chống hai nhân 0,6.
+- **Tan vỡ** (`War._tan`): từ phút thứ 4, bên mất hết cờ và còn tối đa 8 người (người chơi đấu với máy thì 0 người), trong khi bên kia giữ từ 2 cờ, có từ 12 người và đông gấp 3, sẽ thua sau 40 giây có báo trước.
+- **Lý do thua**: `War.end(phe, lý do, gợi ý)`.
+- Đo tay chơi kiểu cũ và mới: `NGUOI=cu` hoặc `NGUOI=moi` (máy phe ta ra lệnh như người). Kiểm: `tools/probe.sh di,so,dau`.
 
 ## Chơi mạng
 Máy chủ tính toàn bộ trận, máy khách gửi lệnh (`net.gd`, cổng UDP 24555). Cùng LAN thì nhập địa chỉ hiện ở máy chủ. Windows sẽ hỏi quyền tường lửa ở lần tạo phòng đầu tiên. Hai máy phải cùng phiên bản game. Không có mã hóa hay máy chủ trung gian.

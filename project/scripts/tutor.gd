@@ -35,7 +35,7 @@ func what()->Dictionary:
 			var r=man("rifle"); var p:=Vector3(9,0,57); var fin:bool=r.center().distance_to(p)<11
 			if not g.sel.has(r) and not fin: return pick(r,"Chọn lại đội của bạn: bấm chuột trái vào họ.")
 			if r.order!="hold" and r.dest.distance_to(p)<9: return {say="Đúng rồi. Họ đang chạy tới đó.",act="wait",at=p,r=4.0,ok=fin}
-			return {say="Bấm chuột phải vào vòng sáng. Cả đội sẽ chạy tới.",act="rmb",at=p,r=4.0,ok=fin}
+			return {say="Bấm chuột phải vào vòng sáng. Cả đội sẽ tới đó, gặp địch thì bắn.",act="rmb",at=p,r=4.0,ok=fin}
 		4:
 			var r=man("rifle"); var b:=house(); var c:=b.center(); var fin:bool=r.m.any(func(u): return u.bld!=null)
 			if not g.sel.has(r) and not fin: return pick(r,"Chọn lại đội của bạn: bấm chuột trái vào họ.")
